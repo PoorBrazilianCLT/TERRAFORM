@@ -33,6 +33,20 @@ A cena principal mostra o mapa isométrico 24×24 com o caminho aprovado (etapa 
 - **Arrastar com o botão esquerdo:** move o mapa. No Android, o arraste com um dedo chega como arraste de mouse.
 - O pinch-to-zoom para toque ainda não foi implementado.
 
+### Construção em pontos de extração (etapa 3)
+- **Teclas 1, 2 e 3:** escolhem o tipo a construir (extrator de minério, produtor de biomassa, gerador de energia).
+- **Clique num ponto de extração:** constrói o tipo selecionado. Leva 10 s.
+- **Clique numa instalação ativa:** desmonta. Leva 10 s e devolve 50% do custo.
+- O painel no topo mostra o estoque e a última mensagem.
+- O painel no canto inferior direito mostra o progresso de cada operação (com tempo restante) e avisos de início, conclusão e devolução. Os avisos somem sozinhos após 3 s.
+- Os pontos de extração e suas posições são **provisórios** (pendência 9 do GDD).
+
+### Testes da construção
+```
+"CAMINHO\PARA\Godot_v4.8-stable_win64_console.exe" --headless --path . -s res://tests/test_construction.gd
+```
+Resultado esperado: `Falhas: 0`, com código 0. As linhas `ERROR:` na saída são esperadas: são testes de entradas inválidas.
+
 ### Testes automatizados
 A partir da pasta do projeto:
 ```
@@ -52,8 +66,10 @@ Resultado esperado: a última linha mostra `Falhas: 0` e o programa termina com 
 ```
 scenes/main/        cena principal (mapa + câmera)
 scripts/map/        grade, projeção isométrica, caminho, visualização e câmera
+scripts/construction/  instalações, regras de construção e desmontagem, camada visual
 data/map/           configuração do mapa (planet_01_map.tres)
-tests/              testes automatizados (test_map.gd)
+data/construction/  parâmetros de construção (construction_config.tres)
+tests/              testes automatizados (test_map.gd, test_construction.gd)
 ```
 As demais pastas previstas em `TECHNICAL_DESIGN.md` (`scripts/`, `data/`, `assets/`, `tests/`) serão criadas nas etapas em que forem necessárias.
 

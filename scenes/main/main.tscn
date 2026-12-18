@@ -1,8 +1,11 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/map/iso_map_view.gd" id="1_mapview"]
 [ext_resource type="Script" path="res://scripts/map/map_camera.gd" id="2_mapcam"]
 [ext_resource type="Resource" path="res://data/map/planet_01_map.tres" id="3_mapcfg"]
+[ext_resource type="Script" path="res://scripts/construction/construction_layer.gd" id="4_conlayer"]
+[ext_resource type="Resource" path="res://data/construction/construction_config.tres" id="5_concfg"]
+[ext_resource type="Script" path="res://scripts/construction/construction_feedback.gd" id="6_confb"]
 
 [node name="Main" type="Node2D"]
 
@@ -10,6 +13,27 @@
 script = ExtResource("1_mapview")
 config = ExtResource("3_mapcfg")
 
+[node name="Construction" type="Node2D" parent="."]
+script = ExtResource("4_conlayer")
+map_config = ExtResource("3_mapcfg")
+construction_config = ExtResource("5_concfg")
+
 [node name="Camera" type="Camera2D" parent="."]
 script = ExtResource("2_mapcam")
 config = ExtResource("3_mapcfg")
+
+[node name="Hud" type="CanvasLayer" parent="."]
+
+[node name="Feedback" type="VBoxContainer" parent="Hud"]
+script = ExtResource("6_confb")
+
+[node name="Status" type="Label" parent="Hud"]
+offset_left = 12.0
+offset_top = 8.0
+offset_right = 900.0
+offset_bottom = 110.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 16
+text = "..."

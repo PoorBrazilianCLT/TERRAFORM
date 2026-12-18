@@ -14,6 +14,10 @@ extends Resource
 ## Tamanho de um losango isométrico na tela, em pixels (largura, altura). PROVISIONAL: apenas renderização.
 @export var tile_size: Vector2i = Vector2i(64, 32)
 
+## Pontos de extração (âncoras). PROVISIONAL: quantidade e posição são pendência do GDD (seção 14, item 9).
+@export var ore_points: Array[Vector2i] = []
+@export var biomass_points: Array[Vector2i] = []
+
 ## Limites de zoom da câmera. PROVISIONAL.
 @export var zoom_min: float = 0.5
 @export var zoom_max: float = 2.0
@@ -46,6 +50,13 @@ func validate() -> PackedStringArray:
 		errors.append("zoom_step deve ser > 1; recebido %f." % zoom_step)
 	if initial_zoom < zoom_min or initial_zoom > zoom_max:
 		errors.append("initial_zoom %f fora dos limites [%f, %f]." % [initial_zoom, zoom_min, zoom_max])
+
+	for p in ore_points:
+		if not _is_inside_grid(p):
+			errors.append("Ponto de minério %s está fora da grade." % p)
+	for p in biomass_points:
+		if not _is_inside_grid(p):
+			errors.append("Ponto de biomassa %s está fora da grade." % p)
 
 	if waypoints.size() < 2:
 		errors.append("São necessários ao menos 2 waypoints; recebido %d." % waypoints.size())
