@@ -1,3 +1,15 @@
-[gd_scene format=3]
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/map/iso_map_view.gd" id="1_mapview"]
+[ext_resource type="Script" path="res://scripts/map/map_camera.gd" id="2_mapcam"]
+[ext_resource type="Resource" path="res://data/map/planet_01_map.tres" id="3_mapcfg"]
 
 [node name="Main" type="Node2D"]
+
+[node name="Map" type="Node2D" parent="."]
+script = ExtResource("1_mapview")
+config = ExtResource("3_mapcfg")
+
+[node name="Camera" type="Camera2D" parent="."]
+script = ExtResource("2_mapcam")
+config = ExtResource("3_mapcfg")
