@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="EconomyConfig" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/economy/economy_config.gd" id="1_econcfg"]
+[ext_resource type="Resource" path="res://data/economy/buildings/ore_extractor.tres" id="2_ore"]
+[ext_resource type="Resource" path="res://data/economy/buildings/biomass_producer.tres" id="3_bio"]
+[ext_resource type="Resource" path="res://data/economy/buildings/generator.tres" id="4_gen"]
+
+[resource]
+script = ExtResource("1_econcfg")
+; Ciclo e tabelas por nível (N1..N4): GDD seção 6.
+cycle_seconds = 10.0
+production_by_level = PackedInt32Array(10, 14, 18, 22)
+consumption_by_level = PackedInt32Array(1, 2, 3, 1)
+; Estoque inicial: GDD seção 6.
+initial_biomass = 50
+initial_energy = 300
+initial_ore = 300
+buildings = Array[BuildingData]([ExtResource("2_ore"), ExtResource("3_bio"), ExtResource("4_gen")])

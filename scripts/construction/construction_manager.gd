@@ -1,6 +1,6 @@
 ## Regras de instalações em pontos de extração: validação, custo, implantação, operação e desmontagem.
 ## Lógica pura (sem nós). O tempo é fornecido pelo chamador via advance(); pausa = não chamar advance.
-## ESTOQUE PROVISIONAL: este dicionário é substituído pelo EconomyManager na etapa 4.
+## O estoque pertence ao EconomyManager (etapa 4); aqui só é consultado e movimentado pelas regras de construção.
 class_name ConstructionManager
 extends RefCounted
 
@@ -13,13 +13,17 @@ signal construction_started(inst: Installation)
 signal construction_finished(inst: Installation)
 signal demolition_started(inst: Installation)
 signal demolition_finished(inst: Installation, refund: Dictionary)
+## Repassado do EconomyManager: instalação desligada por falta de energia.
+signal installation_shut_down(inst: Installation)
 
 var config: ConstructionConfig
 var layout: PathLayout
 var grid_size: Vector2i
 ## Pontos de extração: {anchor: Vector2i, kind: "ore" | "biomass"}. Índice = point_index.
 var points: Array[Dictionary] = []
-## Estoque: {biomass, energy, ore} -> int.
+## Economia dona do estoque central.
+var economy: EconomyManager
+## Mesmo dicionário do estoque da economia (leitura para a apresentação).
 var stock: Dictionary = {}
 var installations: Array[Installation] = []
 
@@ -28,7 +32,7 @@ var _next_order := 1
 
 
 ## Cria o gerenciador. Retorna null se alguma configuração for inválida.
-static func create(map_config: MapConfig, cfg: ConstructionConfig) -> ConstructionManager:
+static func create(map_config: MapConfig, cfg: ConstructionConfig, economy_cfg: EconomyConfig) -> ConstructionManager:
 	if map_config == null or cfg == null:
 		push_error("ConstructionManager: configuração nula.")
 		return null
@@ -39,12 +43,15 @@ static func create(map_config: MapConfig, cfg: ConstructionConfig) -> Constructi
 	var layout := PathLayout.create(map_config)
 	if layout == null:
 		return null
+	var economy_manager := EconomyManager.create(economy_cfg)
+	if economy_manager == null:
+		return null
 	var manager := ConstructionManager.new()
-	manager._setup(map_config, cfg, layout)
+	manager._setup(map_config, cfg, layout, economy_manager)
 	return manager
 
 
-func _setup(map_config: MapConfig, cfg: ConstructionConfig, lay: PathLayout) -> void:
+func _setup(map_config: MapConfig, cfg: ConstructionConfig, lay: PathLayout, econ: EconomyManager) -> void:
 	config = cfg
 	layout = lay
 	grid_size = map_config.grid_size
@@ -52,11 +59,9 @@ func _setup(map_config: MapConfig, cfg: ConstructionConfig, lay: PathLayout) -> 
 		points.append({"anchor": anchor, "kind": "ore"})
 	for anchor in map_config.biomass_points:
 		points.append({"anchor": anchor, "kind": "biomass"})
-	stock = {
-		"biomass": cfg.initial_biomass,
-		"energy": cfg.initial_energy,
-		"ore": cfg.initial_ore,
-	}
+	economy = econ
+	stock = econ.stock
+	econ.installation_shut_down.connect(func(inst): installation_shut_down.emit(inst))
 
 
 func allowed_types_for_point(point_index: int) -> PackedStringArray:
@@ -134,7 +139,8 @@ func demolish(point_index: int) -> String:
 	var inst := get_installation_at_point(point_index)
 	if inst == null:
 		return "no_installation"
-	if inst.state != Installation.State.ACTIVE:
+	# Ativa ou desligada por falta de energia (ambas já estão construídas).
+	if inst.state != Installation.State.ACTIVE and inst.state != Installation.State.INACTIVE:
 		return "not_active"
 	inst.state = Installation.State.DEMOLISHING
 	inst.timer = config.demolish_time
@@ -149,7 +155,7 @@ func advance(delta: float) -> void:
 		push_error("ConstructionManager.advance: delta negativo ignorado (%f)." % delta)
 		return
 	for inst in installations.duplicate():
-		if inst.state == Installation.State.ACTIVE:
+		if inst.state == Installation.State.ACTIVE or inst.state == Installation.State.INACTIVE:
 			continue
 		inst.timer -= delta
 		if inst.timer > EPS:
@@ -162,6 +168,8 @@ func advance(delta: float) -> void:
 			var refund := _refund()
 			installations.erase(inst)
 			demolition_finished.emit(inst, refund)
+	# Economia por último: usa os estados já atualizados neste instante.
+	economy.advance(delta, installations)
 
 
 ## Progresso da fase atual, de 0.0 a 1.0. Não altera nenhum estado.

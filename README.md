@@ -67,9 +67,11 @@ Resultado esperado: a última linha mostra `Falhas: 0` e o programa termina com 
 scenes/main/        cena principal (mapa + câmera)
 scripts/map/        grade, projeção isométrica, caminho, visualização e câmera
 scripts/construction/  instalações, regras de construção e desmontagem, camada visual
+scripts/economy/    estoque central, ciclo de 10 s, produção, consumo e desligamento por energia
+data/economy/       configuração econômica (economy_config.tres) e tipos de edifício (buildings/)
 data/map/           configuração do mapa (planet_01_map.tres)
 data/construction/  parâmetros de construção (construction_config.tres)
-tests/              testes automatizados (test_map.gd, test_construction.gd)
+tests/              testes automatizados (test_map.gd, test_construction.gd, test_economy.gd)
 ```
 As demais pastas previstas em `TECHNICAL_DESIGN.md` (`scripts/`, `data/`, `assets/`, `tests/`) serão criadas nas etapas em que forem necessárias.
 

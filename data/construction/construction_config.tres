@@ -15,7 +15,3 @@ cost_energy = 50
 cost_ore = 50
 ore_point_types = PackedStringArray("ore_extractor")
 biomass_point_types = PackedStringArray("biomass_producer", "generator")
-; Estoque inicial: GDD seção 6 (aprovado).
-initial_biomass = 50
-initial_energy = 300
-initial_ore = 300

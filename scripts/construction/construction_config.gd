@@ -34,11 +34,6 @@ const RESOURCE_LABELS := {
 @export var ore_point_types: PackedStringArray = PackedStringArray(["ore_extractor"])
 @export var biomass_point_types: PackedStringArray = PackedStringArray(["biomass_producer", "generator"])
 
-## Estoque inicial (GDD seção 6: biomassa 50, energia 300, minério 300).
-@export var initial_biomass: int = 50
-@export var initial_energy: int = 300
-@export var initial_ore: int = 300
-
 
 ## Retorna erros de configuração. Lista vazia = válida.
 func validate() -> PackedStringArray:
@@ -53,8 +48,6 @@ func validate() -> PackedStringArray:
 		errors.append("footprint_size deve ser positivo; recebido %s." % footprint_size)
 	if cost_biomass < 0 or cost_energy < 0 or cost_ore < 0:
 		errors.append("Custos não podem ser negativos.")
-	if initial_biomass < 0 or initial_energy < 0 or initial_ore < 0:
-		errors.append("Estoque inicial não pode ser negativo.")
 	if ore_point_types.is_empty():
 		errors.append("ore_point_types não pode ser vazio.")
 	if biomass_point_types.is_empty():

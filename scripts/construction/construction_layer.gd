@@ -24,6 +24,7 @@ const ERROR_TEXT := {
 
 @export var map_config: MapConfig
 @export var construction_config: ConstructionConfig
+@export var economy_config: EconomyConfig
 
 ## Cores de apresentação (PROVISIONAL, sem assets).
 @export var ore_point_color := Color(0.95, 0.80, 0.30, 0.25)
@@ -31,6 +32,7 @@ const ERROR_TEXT := {
 @export var implanting_color := Color(0.60, 0.60, 0.60, 0.55)
 @export var active_color := Color(0.25, 0.55, 0.95, 0.85)
 @export var demolishing_color := Color(0.90, 0.35, 0.25, 0.70)
+@export var inactive_color := Color(0.85, 0.65, 0.20, 0.70)
 @export var outline_color := Color(0, 0, 0, 0.6)
 
 var manager: ConstructionManager
@@ -43,7 +45,7 @@ var _status_label: Label
 
 
 func _ready() -> void:
-	manager = ConstructionManager.create(map_config, construction_config)
+	manager = ConstructionManager.create(map_config, construction_config, economy_config)
 	_status_label = get_node_or_null("../Hud/Status") as Label
 	if manager == null:
 		_message = "Erro de configuração: veja o console."
@@ -136,6 +138,8 @@ func _draw() -> void:
 				color = active_color
 			Installation.State.DEMOLISHING:
 				color = demolishing_color
+			Installation.State.INACTIVE:
+				color = inactive_color
 		_draw_area(inst.footprint, tile, color)
 
 

@@ -5,6 +5,7 @@ extends SceneTree
 
 const MAP_PATH := "res://data/map/planet_01_map.tres"
 const CON_PATH := "res://data/construction/construction_config.tres"
+const ECON_PATH := "res://data/economy/economy_config.tres"
 
 var _checks := 0
 var _failures := 0
@@ -44,11 +45,15 @@ func _manager_with(ore: Array[Vector2i], biomass: Array[Vector2i]) -> Constructi
 	var map := _map_config()
 	map.ore_points = ore
 	map.biomass_points = biomass
-	return ConstructionManager.create(map, _con_config())
+	return ConstructionManager.create(map, _con_config(), _econ_config())
 
 
 func _default_manager() -> ConstructionManager:
-	return ConstructionManager.create(_map_config(), _con_config())
+	return ConstructionManager.create(_map_config(), _con_config(), _econ_config())
+
+
+func _econ_config() -> EconomyConfig:
+	return load(ECON_PATH) as EconomyConfig
 
 
 # --- Configuração -----------------------------------------------------------
@@ -74,9 +79,9 @@ func _test_config() -> void:
 	map.ore_points = out
 	_check(not map.validate().is_empty(), "ponto de extração fora da grade deve ser inválido")
 
-	_check(ConstructionManager.create(map, _con_config()) == null,
+	_check(ConstructionManager.create(map, _con_config(), _econ_config()) == null,
 		"gerenciador não deve ser criado com mapa inválido")
-	_check(ConstructionManager.create(_map_config(), bad_time) == null,
+	_check(ConstructionManager.create(_map_config(), bad_time, _econ_config()) == null,
 		"gerenciador não deve ser criado com configuração inválida")
 
 	var m := _default_manager()
@@ -170,14 +175,19 @@ func _test_demolition_and_refund() -> void:
 	var inst := m.get_installation_at_point(0)
 	_check(inst.state == Installation.State.DEMOLISHING, "desmontagem deve entrar no estado DEMOLISHING")
 
+	# Estoque ao iniciar a desmontagem. Durante a desmontagem a instalação não produz nem consome,
+	# então o estoque não pode mudar até a devolução (o primeiro ciclo já ocorreu com ela ativa).
+	var energy_before: int = m.stock["energy"]
+	var ore_before: int = m.stock["ore"]
 	m.advance(9.99)
 	_check(m.get_installation_at_point(0) != null, "ponto deve continuar ocupado durante a desmontagem")
-	_check(m.stock["energy"] == 250, "devolução só ocorre ao concluir a desmontagem")
+	_check(m.stock["energy"] == energy_before, "durante a desmontagem o estoque não pode mudar")
+	_check(m.stock["ore"] == ore_before, "durante a desmontagem não pode haver produção")
 
 	m.advance(0.01)
 	_check(m.get_installation_at_point(0) == null, "após 10 s a instalação deve ser removida")
 	# Devolução de 50% do custo original (50 energia, 50 minério): +25 cada.
-	_check(m.stock["energy"] == 275 and m.stock["ore"] == 275,
+	_check(m.stock["energy"] == energy_before + 25 and m.stock["ore"] == ore_before + 25,
 		"devolução deve ser 50%% do custo: %s" % m.stock)
 	_check(m.validate_placement(0, "ore_extractor") == "",
 		"ponto deve ficar livre após a desmontagem")

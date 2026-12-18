@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/map/iso_map_view.gd" id="1_mapview"]
 [ext_resource type="Script" path="res://scripts/map/map_camera.gd" id="2_mapcam"]
@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scripts/construction/construction_layer.gd" id="4_conlayer"]
 [ext_resource type="Resource" path="res://data/construction/construction_config.tres" id="5_concfg"]
 [ext_resource type="Script" path="res://scripts/construction/construction_feedback.gd" id="6_confb"]
+[ext_resource type="Resource" path="res://data/economy/economy_config.tres" id="7_econcfg"]
 
 [node name="Main" type="Node2D"]
 
@@ -17,6 +18,7 @@ config = ExtResource("3_mapcfg")
 script = ExtResource("4_conlayer")
 map_config = ExtResource("3_mapcfg")
 construction_config = ExtResource("5_concfg")
+economy_config = ExtResource("7_econcfg")
 
 [node name="Camera" type="Camera2D" parent="."]
 script = ExtResource("2_mapcam")
