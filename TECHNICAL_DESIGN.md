@@ -1,0 +1,103 @@
+# TERRAFORM — Technical Design Document
+**Versão:** 0.1 | **Godot:** 4.8 | **GDScript** | **Plataforma:** Android landscape/touch
+
+## 1. Objetivo e princípios
+Este documento define a implementação do `GDD.md`; não altera regras. Separar responsabilidades, dados e interface; manter simulação independente de FPS; testar regras sem depender de animações; evitar overengineering; entregar etapas executáveis. Usar APIs compatíveis com Godot 4.8.
+
+## 2. Estrutura sugerida
+```text
+TERRAFORM/
+├── CLAUDE.md
+├── GDD.md
+├── TECHNICAL_DESIGN.md
+├── README.md
+├── project.godot
+├── scenes/{main,planet,buildings,creatures,towers,interface}/
+├── scripts/{core,economy,construction,map,movement,combat,waves,resources,ui}/
+├── data/{economy,buildings,creatures,towers,waves,missions}/
+├── assets/{environment,buildings,creatures,effects,interface}/
+└── tests/
+```
+Ajustar somente com justificativa e atualizar a documentação. Não criar pastas vazias sem necessidade.
+
+## 3. Sistemas
+- **GameManager:** estado da sessão (preparação, execução, pausa, vitória, derrota), reinício e coordenação.
+- **MapManager/PathManager:** grade 24×24, conversão grade/tela, rota por waypoints, corredor de largura 4, máscara de células bloqueadas, ocupação e validação de construção.
+- **EconomyManager:** estoque central de biomassa/energia/minério, créditos/débitos, ciclo de 10s, produção/consumo e política de energia.
+- **ConstructionManager:** validação, custos, temporizadores, estados de construção/evolução/desmontagem, ordem de criação e limite de uma instalação por ponto.
+- **BuildingData:** dados por tipo/nível, custo, consumo, produção e estado.
+- **Creature/CreatureData:** HP, velocidade, categoria, capacidade, progresso na rota, estado e seleção de recurso.
+- **CombatManager/Tower:** aquisição de alvo, alcance, dano temporal, área do lança-chamas e mísseis com retarget.
+- **OrbRecoveryManager:** cargas roubadas, retorno pela rota, recolhimento por criatura e crédito no estoque central.
+- **WaveManager:** agenda de ondas, composição, intervalo, progresso.
+- **SpaceElevator:** fila única de pedidos para os três recursos, validação de saldo, limite e capacidade.
+- **MatterConverter:** filas independentes, lotes de 10, conversão e temporização.
+- **UIManager:** apresentação de estoque, ondas, metas, estados e comandos; não contém regras econômicas/de combate.
+
+Não criar um script monolítico. Também não criar uma classe para cada função trivial sem necessidade.
+
+## 4. Grade e projeção
+A lógica usa coordenadas inteiras de grade; pixels são apenas renderização. Converter coordenadas para isométrico e vice-versa em funções centralizadas. Rasterizar o corredor inteiro (inclusive curvas) como células bloqueadas, a partir dos waypoints aprovados. Footprint comum 4×4. Pontos de extração são âncoras e aceitam uma instalação. Testar limites, curvas, sobreposição e bordas. A geometria exata da largura 4 deve ser validada visualmente, sem alterar waypoints.
+
+## 5. Dados configuráveis
+Preferir Godot `Resource` (`.tres`) tipado e editável no Inspector; JSON pode ser usado para tabelas simples com validação. Uma única fonte de verdade por parâmetro. Sugestão:
+- `data/economy/economy_config.tres`
+- `data/buildings/*.tres`
+- `data/creatures/*.tres`
+- `data/towers/*.tres`
+- `data/waves/planet_01_waves.tres`
+- `data/missions/planet_01_mission.tres`
+
+Externalizar estoque inicial, custos, produção/consumo, geradores, conversão, fila/limites do elevador, tempos, HP/velocidade/carga, dano/intervalos/alcances, ondas, metas e bônus de recuperação. Dados indefinidos devem ser marcados `PROVISIONAL`. Não espalhar números de balanceamento no código nem duplicá-los em arquivos diferentes.
+
+## 6. Simulação temporal
+Tempos de referência: economia 10s; construção/evolução/desmontagem 10s; conversor 5s/lote; dano contínuo 0,5s; lançamento de míssil 1,5s; criatura 1 bloco/s; intervalo de onda 120s. Pausa congela toda simulação. Velocidade acelerada deve acelerar todos os relógios de jogo consistentemente. Usar relógio de jogo centralizado ou timers que respeitem pausa/escala. Definir e testar se o primeiro ciclo ocorre no início ou após 10s; decisão ainda não registrada.
+
+## 7. Economia determinística
+Não depender da ordem de atualização de nós. Em cada ciclo:
+1. Capturar snapshot de estados e estoques.
+2. Calcular produção de produtores e geradores.
+3. Calcular consumo das instalações operacionais.
+4. Aplicar regra especial dos geradores e política de desligamento.
+5. Comitar o resultado no estoque central.
+6. Emitir sinais de atualização.
+
+Impedir energia negativa. Construções inativas não produzem/consomem. A interpretação determinística da produção/consumo simultâneos deve ser documentada e testada, sem vantagem arbitrária baseada na ordem dos nós.
+
+## 8. Construção e estados
+Estados mínimos: planejada/implantando, ativa, inativa, desmontando. Construções só operam após completar 10s. Uma instalação por ponto de extração. Validar custos, nível permitido e Centro de Pesquisa. Desmontagem leva 10s e devolve 50% do custo original conforme GDD. Registrar ordem de criação para desligamento por antiguidade.
+
+## 9. Criaturas, combate e orbes
+Movimento baseado em progresso ao longo da rota, não navegação livre/física complexa. Dano contínuo por delta/intervalo acumulado, independente de FPS. Torres selecionam alvo mais próximo individualmente. Lança-chamas atinge todos na área. Míssil aplica dano no impacto e segue retarget conforme GDD. Estoque central é autoritativo; orbes no cenário são representação visual. Roubo e recuperação obedecem estritamente ao GDD.
+
+## 10. Interface Android
+Landscape, botões/alvos de toque confortáveis, painéis contextuais, zoom e arraste, sem rotação. Sem depender de hover. Exibir alcance da torre selecionada. Validar safe areas, proporções e legibilidade em diferentes resoluções. Interface emite comandos para sistemas.
+
+## 11. Salvamento
+Separar estado persistente da nave-mãe e estado temporário da missão. O esquema definitivo depende da regra pendente sobre falha e saldo pré-existente. Não persistir estados intermediários desnecessários nem consolidar recursos de missão antes da vitória.
+
+## 12. Testes mínimos
+Testar: conversão grade/tela; rota e bloqueio; ponto com uma instalação; custos/tempos; ciclo econômico; falta de energia e ordem; geradores protegidos; roubo por categoria e proibição de roubo de minério; recuperação; seleção de alvo/dano; fila do elevador; vitória/derrota. Incluir casos-limite.
+
+## 13. Etapas de implementação
+1. Bootstrap: projeto Godot, configurações, cena principal, pastas, Git.
+2. Mapa: grade, isométrico, câmera, rota e bloqueio.
+3. Extração/construção: pontos, validação, temporizadores e desmontagem.
+4. Economia: três recursos, estoques, ciclos, geradores e desligamento.
+5. Auxiliares: Centro de Pesquisa, conversor e elevador.
+6. Criaturas: rota, HP e categorias iniciais.
+7. Combate: torre, aquisição de alvo e dano.
+8. Roubo/recuperação.
+9. Ondas, metas, vitória/derrota.
+10. UI e exportação Android.
+
+Cada etapa termina com versão executável/testável e relatório. A ordem pode mudar por dependência técnica, mas requisitos não podem ser removidos sem aprovação.
+
+## 14. Desempenho
+Priorizar Android modesto. Evitar física complexa para caminho fixo, limitar efeitos simultâneos, separar simulação de efeitos. Usar pooling somente se medições justificarem. Medir FPS/memória em dispositivo real antes de otimização prematura.
+
+## 15. Pendências técnicas
+Consultar a seção de pendências do GDD. Não decidir silenciosamente fila/débito do elevador, saldo da nave após falha, cancelamento do conversor, alcances de torres, expiração de mísseis, posições de extração ou custo de evolução.
+
+## 16. Relatório por etapa
+Claude deve informar: objetivo; arquivos criados/modificados; decisões técnicas; como executar/testar; resultados; limitações; pendências/riscos; confirmação de que regras aprovadas não foram alteradas.
