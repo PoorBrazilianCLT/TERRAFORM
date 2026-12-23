@@ -1,9 +1,17 @@
-[gd_resource type="Resource" script_class="EconomyConfig" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="EconomyConfig" load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://scripts/economy/economy_config.gd" id="1_econcfg"]
 [ext_resource type="Resource" path="res://data/economy/buildings/ore_extractor.tres" id="2_ore"]
 [ext_resource type="Resource" path="res://data/economy/buildings/biomass_producer.tres" id="3_bio"]
 [ext_resource type="Resource" path="res://data/economy/buildings/generator.tres" id="4_gen"]
+[ext_resource type="Resource" path="res://data/economy/buildings/research_center.tres" id="5_rc"]
+[ext_resource type="Resource" path="res://data/economy/buildings/matter_converter.tres" id="6_conv"]
+[ext_resource type="Resource" path="res://data/economy/buildings/space_elevator.tres" id="7_elev"]
+[ext_resource type="Resource" path="res://data/economy/buildings/machine_gun.tres" id="8_mg"]
+[ext_resource type="Resource" path="res://data/economy/buildings/laser.tres" id="9_laser"]
+[ext_resource type="Resource" path="res://data/economy/buildings/flamethrower.tres" id="10_flame"]
+[ext_resource type="Resource" path="res://data/economy/buildings/missile_launcher.tres" id="11_missile"]
+[ext_resource type="Resource" path="res://data/economy/buildings/recovery_station.tres" id="12_rec"]
 
 [resource]
 script = ExtResource("1_econcfg")
@@ -15,4 +23,14 @@ consumption_by_level = PackedInt32Array(1, 2, 3, 1)
 initial_biomass = 50
 initial_energy = 300
 initial_ore = 300
-buildings = Array[BuildingData]([ExtResource("2_ore"), ExtResource("3_bio"), ExtResource("4_gen")])
+buildings = Array[BuildingData]([ExtResource("2_ore"), ExtResource("3_bio"), ExtResource("4_gen"), ExtResource("5_rc"), ExtResource("6_conv"), ExtResource("7_elev"), ExtResource("8_mg"), ExtResource("9_laser"), ExtResource("10_flame"), ExtResource("11_missile"), ExtResource("12_rec")])
+; Conversor (GDD seção 7).
+converter_batch_units = 10
+converter_batch_seconds = 5.0
+converter_queue_limit = 50
+converter_output_by_level = PackedInt32Array(5, 7, 9, 10)
+; Elevador (GDD seção 7). elevator_batch_seconds é PROVISIONAL (o GDD não define).
+elevator_batch_units = 10
+elevator_batch_seconds = 5.0
+elevator_queue_limit = 50
+elevator_phase_limit = 1000

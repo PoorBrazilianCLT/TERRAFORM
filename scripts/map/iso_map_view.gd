@@ -35,14 +35,21 @@ func _draw() -> void:
 			_draw_diamond(center, half, color)
 			_draw_diamond_outline(center, half, config.grid_line_color)
 
-	# Linha central dos waypoints aprovados, para conferir a geometria.
+	# Corredor além da grade (entrada e saída estendidas): mesma faixa, mesma lógica da rota.
+	for cell in layout.get_outside_path_cells():
+		_draw_diamond(IsoProjection.grid_to_screen(Vector2(cell), tile), half, config.path_color)
+
+	# Linha central da rota completa (com extensão) com brilho, para a sinalização.
+	var entry := layout.get_entrance()
+	var exit_cell := layout.get_exit()
 	var route := PackedVector2Array()
-	for wp in layout.waypoints:
+	for wp in layout.get_route_waypoints():
 		route.append(IsoProjection.grid_to_screen(Vector2(wp), tile))
+	draw_polyline(route, config.route_glow_color, 8.0)
 	draw_polyline(route, config.route_line_color, 2.0)
 
-	_draw_marker(layout.get_entrance(), config.entrance_color, "E", tile)
-	_draw_marker(layout.get_exit(), config.exit_color, "S", tile)
+	_draw_marker(entry, config.entrance_color, "E", tile)
+	_draw_marker(exit_cell, config.exit_color, "S", tile)
 
 
 func _draw_diamond(center: Vector2, half: Vector2, color: Color) -> void:

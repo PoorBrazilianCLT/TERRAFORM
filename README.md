@@ -71,7 +71,7 @@ scripts/economy/    estoque central, ciclo de 10 s, produção, consumo e deslig
 data/economy/       configuração econômica (economy_config.tres) e tipos de edifício (buildings/)
 data/map/           configuração do mapa (planet_01_map.tres)
 data/construction/  parâmetros de construção (construction_config.tres)
-tests/              testes automatizados (test_map.gd, test_construction.gd, test_economy.gd)
+tests/              testes automatizados (test_map.gd, test_construction.gd, test_economy.gd, test_auxiliary.gd, test_placement.gd, test_menu.gd)
 ```
 As demais pastas previstas em `TECHNICAL_DESIGN.md` (`scripts/`, `data/`, `assets/`, `tests/`) serão criadas nas etapas em que forem necessárias.
 

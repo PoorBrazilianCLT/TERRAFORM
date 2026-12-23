@@ -6,21 +6,31 @@
 script = ExtResource("1_mapcfg")
 ; Grade e rota aprovadas no GDD (seção 4). Não alterar sem autorização.
 grid_size = Vector2i(24, 24)
-waypoints = Array[Vector2i]([Vector2i(0, 3), Vector2i(8, 3), Vector2i(8, 9), Vector2i(16, 9), Vector2i(16, 15), Vector2i(23, 15)])
+; Proposta 3 aprovada pelo usuário: entra pelo topo (módulo (1,0)), sai pela base (módulo (4,5)).
+; Módulos da rota: (1,0),(1,1),(2,1),(2,2),(3,2),(3,3),(4,3),(4,4),(4,5). Centros: módulo (c, r) → (4c+1, 4r+1).
+; Waypoints antigos (alternativa C) foram substituídos com autorização explícita.
+waypoints = Array[Vector2i]([Vector2i(5, 1), Vector2i(5, 5), Vector2i(9, 5), Vector2i(9, 9), Vector2i(13, 9), Vector2i(13, 13), Vector2i(17, 13), Vector2i(17, 21)])
 path_width = 4
-; PROVISIONAL: pontos de extração (pendência 9 do GDD). Posições próximas ao caminho, fora do corredor.
-ore_points = Array[Vector2i]([Vector2i(2, 7)])
-biomass_points = Array[Vector2i]([Vector2i(2, 16), Vector2i(20, 4)])
+; PROVISIONAL: pontos de extração (pendência 9 do GDD). Reposicionados junto ao caminho (uma faixa livre de 1 bloco
+; da rota); quantidade mantida em 3. Cada área 4×4 fica fora do corredor e sem sobreposição.
+; Módulos de extração da proposta 3: minério (0,1); biomassa (2,3) e (5,4). Alinhados à grade.
+ore_points = Array[Vector2i]([Vector2i(0, 4)])
+biomass_points = Array[Vector2i]([Vector2i(8, 12), Vector2i(20, 16)])
 ; PROVISIONAL: valores visuais e de câmera para avaliação da geometria.
 tile_size = Vector2i(64, 32)
 zoom_min = 0.5
 zoom_max = 2.0
 zoom_step = 1.15
 initial_zoom = 0.8
-terrain_color_a = Color(0.36, 0.42, 0.4, 1)
-terrain_color_b = Color(0.32, 0.38, 0.36, 1)
-path_color = Color(0.62, 0.36, 0.24, 1)
-grid_line_color = Color(0, 0, 0, 0.25)
-route_line_color = Color(0.95, 0.85, 0.35, 1)
+; PROVISIONAL: paleta da referência aprovada (terreno verde escuro). Apenas visual.
+terrain_color_a = Color(0.15, 0.33, 0.20, 1)
+terrain_color_b = Color(0.13, 0.29, 0.18, 1)
+path_color = Color(0.72, 0.42, 0.20, 1)
+grid_line_color = Color(0.03, 0.10, 0.05, 0.45)
+route_line_color = Color(1.0, 0.72, 0.30, 1)
+; PROVISIONAL: sinalização luminosa do caminho (apenas visual).
+route_glow_color = Color(1.0, 0.55, 0.15, 0.35)
+; Quantas células a rota avança além da grade, na entrada e na saída (apenas visual).
+route_extension_cells = 6
 entrance_color = Color(0.3, 0.75, 0.95, 1)
 exit_color = Color(0.85, 0.3, 0.3, 1)

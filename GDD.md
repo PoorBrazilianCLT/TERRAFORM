@@ -1,5 +1,5 @@
 # TERRAFORM — Game Design Document
-**Versão:** 0.1 (MVP) | **Motor:** Godot 4.8 | **Linguagem:** GDScript | **Plataforma:** Android, landscape, touch
+**Versão:** 0.2 (MVP) | **Motor:** Godot 4.8 | **Linguagem:** GDScript | **Plataforma:** Android, landscape, touch
 
 > Este documento registra regras aprovadas e pendências. Não inventar regras para preencher lacunas. Valores explicitamente provisórios devem permanecer configuráveis.
 
@@ -20,19 +20,33 @@ Ficção científica estilizada, detalhada, sem realismo extremo ou aparência i
 - Não adicionar mecânicas/edifícios sem aprovação. Assets finais e monetização real ficam fora do MVP.
 
 ## 4. Mapa e rota
-Mapa inicial 24×24 blocos; origem (0,0) no canto superior esquerdo. Câmera isométrica fixa. Caminho predeterminado e imutável, largura de referência 4 blocos, com segmentos e curvas de 90°. Não construir no caminho. Fora dele, terreno livre para construções comuns, respeitando grade e sem sobreposição. Construções de produção só nos pontos de extração. Footprint de referência de edifícios: 4×4 blocos.
+Mapa de 24×24 blocos, dividido em **6×6 módulos de 4×4 blocos** (36 módulos). Origem (0,0) no canto superior esquerdo da matriz. Câmera isométrica fixa. Cada módulo é indivisível e tem um único uso:
 
-### Rota aprovada
-| Ordem | Ponto | Coordenada |
-|---:|---|---|
-| 1 | Entrada | (0,3) |
-| 2 | Curva 1 | (8,3) |
-| 3 | Curva 2 | (8,9) |
-| 4 | Curva 3 | (16,9) |
-| 5 | Curva 4 | (16,15) |
-| 6 | Saída | (23,15) |
+| Código | Uso |
+|---|---|
+| P | Caminho das criaturas; não recebe construção |
+| M | Extração de minério |
+| B | Extração de biomassa (produtor de biomassa ou gerador) |
+| L | Livre para torres e auxiliares |
 
-A largura/corredor completo, inclusive curvas, deve ser rasterizado e bloqueado para construção. Os waypoints não representam apenas as células ocupadas.
+Construções ocupam um módulo inteiro, alinhado à grade, sem sobreposição. O caminho ocupa módulos inteiros, é contínuo pelas laterais (nunca só na diagonal) e tem curvas de 90°. Entrada e saída se estendem além da grade e fazem parte da rota.
+
+### Direção da rota
+Cada fase tem sua própria rota, fixa durante a partida. **Na tela, em perspectiva isométrica, as criaturas sempre vêm do alto à esquerda e seguem para baixo à direita.** Na matriz, isso equivale a entrar pela borda esquerda (coluna 0) e sair pela borda direita (coluna 5) ou combinação que produza o mesmo sentido na tela.
+
+### Rota aprovada do primeiro planeta
+```
+     c0 c1 c2 c3 c4 c5
+r0:   L  M  L  L  L  L
+r1:   P  P  L  L  L  L    entrada (alto, à esquerda da tela)
+r2:   L  P  P  B  L  L
+r3:   L  L  P  P  L  L
+r4:   L  L  L  P  P  P    saída (embaixo, à direita da tela)
+r5:   L  L  L  L  B  L
+```
+Waypoints em blocos: (1,5) → (5,5) → (5,9) → (9,9) → (9,13) → (13,13) → (13,17) → (21,17). Largura 4. Totais: 9 P, 1 M, 2 B, 24 L.
+
+A quantidade e a posição dos pontos M e B são **PROVISÓRIAS** até a simulação da economia. O corredor completo, inclusive curvas, é bloqueado para construção.
 
 ## 5. Extração e construção
 - Pontos de extração específicos, em quantidade variável por mapa e próximos ao caminho.
@@ -40,7 +54,8 @@ A largura/corredor completo, inclusive curvas, deve ser rasterizado e bloqueado 
 - Ponto de minério recebe extrator de minério refinado.
 - Ponto de biomassa permite escolher entre produtor de biomassa ou gerador de energia.
 - Produtores/extratores não podem ser posicionados livremente.
-- Construção/evolução: 10 segundos. Desmontagem: 10 segundos e devolução de 50% do custo original.
+- Construção/evolução: 10 segundos. Desmontagem: 10 segundos e devolução, ao estoque local da fase, de 50% de todos os recursos gastos no prédio, incluindo evoluções. O item premium não é devolvido.
+- Conversor e elevador só podem ser desmontados depois que toda a fila terminar.
 - Instalações em implantação não produzem nem consomem.
 - Criaturas não atacam nem destroem construções.
 
@@ -66,7 +81,7 @@ Estoque centralizado e ilimitado. Toda produção é creditada no estoque centra
 | N3 | 150 | 150 |
 | N4 Premium | 50 | 50 |
 
-A interpretação de que se paga o custo integral do nível adquirido (não a diferença) ainda precisa de confirmação. N1–N3 são acessíveis sem pagamento real; N4 é premium. O jogo deve ser integralmente jogável sem gastar dinheiro.
+Paga-se o custo integral do nível de destino, não a diferença (N1→N2 = 100 de cada; N2→N3 = 150 de cada). Valores **PROVISÓRIOS**, sujeitos a balanceamento. N1–N3 são acessíveis sem pagamento real; N4 é premium (seção 12). O jogo deve ser integralmente jogável sem gastar dinheiro.
 
 ### Produção por ciclo de 10s
 | Nível | Produção |
@@ -96,7 +111,15 @@ Todas as construções operacionais, inclusive elevador, consomem energia. Inati
 | N3 | 3 | 18 | +15 |
 | N4 | 1 | 22 | +21 |
 
-Geradores nunca desligam automaticamente. Por falta de energia, desligar nesta ordem: (1) torres, mais recente primeiro; (2) auxiliares, mais recente primeiro; (3) extratores e produtores de biomassa, mais recente primeiro; (4) geradores nunca. Parar quando a energia gerada superar o consumo restante. Construções desligadas não reativam automaticamente. Centro de Pesquisa desligado impede novas construções/evoluções N2–N4, mas não rebaixa edifícios existentes.
+### Falta de energia
+O jogador decide o que construir; o jogo administra a falta de energia.
+
+- O HUD mostra o estoque e o saldo por ciclo (ex.: "259, +3 por ciclo") e avisa antes de faltar.
+- **Desligamento automático**, quando estoque mais geração não cobrem o consumo do ciclo: (1) auxiliares; (2) extratores e produtores de biomassa; (3) torres, por último. Em cada grupo, o mais recente primeiro. Geradores nunca desligam automaticamente.
+- **Religamento automático**, um prédio por vez, na ordem inversa (torres primeiro), quando houver energia para cerca de 3 ciclos (**PROVISÓRIO**).
+- **Ligar/Desligar manual**, opcional, com um toque. O que o jogador desligou só o jogador religa.
+- Filas de conversor e elevador ficam paradas enquanto o prédio está desligado e continuam de onde pararam.
+- Centro de Pesquisa desligado impede o que depende dele, mas não rebaixa edifícios existentes.
 
 ## 7. Edificações
 Categorias:
@@ -107,7 +130,12 @@ Categorias:
 Não adicionar radar, centro logístico ou outras construções sem aprovação.
 
 ### Centro de Pesquisa e Desenvolvimento
-Pelo menos um é necessário para evoluir qualquer construção. Centro N1 libera N1; N2 libera N2; N3 libera N3 e N4 premium. Desligado, bloqueia novas construções/evoluções N2–N4; níveis existentes permanecem.
+Construção de pré-requisito: não produz nada. O próprio Centro evolui sem depender de outro.
+
+- **Nível 1:** só as torres comuns exigem um Centro N1 ativo. Produção e auxiliares N1 podem ser construídos desde o início.
+- **Níveis 2 e 3:** evoluir qualquer edificação exige um Centro ativo do mesmo nível ou superior.
+
+As **torres N4 (premium)** são construídas diretamente, sem Centro de Pesquisa.
 
 ### Conversor de matéria
 Conversão manual de biomassa ou minério em energia:
@@ -118,10 +146,14 @@ Conversão manual de biomassa ou minério em energia:
 | N3 | 10 | 9 |
 | N4 | 10 | 10 |
 
-Lotes de 10; cada lote leva 5s; fila máxima 50 unidades por conversor. Filas independentes; múltiplos conversores operam em paralelo. Biomassa e minério podem entrar na mesma fila em lotes separados, processados sequencialmente. Momento do débito e cancelamento ainda pendentes.
+Lotes de 10; cada lote leva 5s; fila máxima 50 unidades por conversor. Filas independentes; múltiplos conversores operam em paralelo. Biomassa e minério podem entrar na mesma fila em lotes separados, processados sequencialmente. A entrada é debitada ao enfileirar; não há cancelamento nem reembolso.
 
 ### Elevador espacial
-Um único elevador envia **biomassa, energia e minério**, a critério do jogador; não há um elevador por recurso. Envio manual por fila, em lotes. Consumo de energia por ciclo de 10s, não por lote. Limite de envio por recurso/fase: 1.000 orbes. Não pode enviar e retirar durante a mesma fase. Recursos enviados durante missão fracassada são perdidos; preservação do saldo que já existia na nave ainda precisa ser definida. Recursos produzidos na fase só são consolidados na nave se vencer. Saldo da nave pode apoiar fases seguintes, com limite inicial adicional de 300 por categoria (ajustável). Também pode haver objetivos secundários/desbloqueios.
+Um único elevador envia **biomassa, energia e minério**, a critério do jogador; não há um elevador por recurso. Envio manual por fila, em lotes. Consumo de energia por ciclo de 10s, não por lote. Limite de envio por recurso/fase: 1.000 orbes. Não pode enviar e retirar durante a mesma fase.
+
+Há uma fila única para os três recursos, na ordem dos pedidos; o débito ocorre ao enfileirar. Tempo por lote: 5s (**PROVISÓRIO**). O total enviado e o limite de 1.000 pertencem à fase, não ao prédio: desmontar o elevador não os apaga nem devolve os orbes enviados.
+
+Os orbes enviados só ficam disponíveis na nave-mãe se a fase for vencida (seção 11); caso contrário, são descartados. O saldo que a nave já tinha é preservado. Saldo da nave pode apoiar fases seguintes, com limite inicial adicional de 300 por categoria (ajustável).
 
 | Nível | Fila | Capacidade |
 |---|---:|---:|
@@ -129,8 +161,6 @@ Um único elevador envia **biomassa, energia e minério**, a critério do jogado
 | N2 | 5 × 15 | 75 |
 | N3 | 5 × 30 | 150 |
 | N4 | 5 × 50 | 250 |
-
-A semântica exata da fila compartilhada entre recursos e o momento do débito precisam ser confirmados.
 
 ### Estação de Recuperação
 Acelera retorno de orbes roubados. Bônus cumulativo calculado sobre velocidade original, não composto. Máximo duas por fase.
@@ -178,32 +208,36 @@ Alcance medido em blocos. Metralhadora: base aproximada 1,5 bloco. Progressão: 
 10 ondas por fase; quantidades: 2, 4, 6, 8, 10, 12, 14, 16, 18, 20. Intervalo padrão 2 minutos, configurável. Composição pode variar; protótipo pode usar somente Infiltradoras. Painel mostra ondas e quantidade. Pausa, velocidade normal e acelerada. Duração-alvo 10–30 minutos. Rota única no MVP; bifurcações futuras.
 
 ## 11. Vitória e derrota
-Vitória exige completar as ondas e simultaneamente enviar à nave-mãe e manter no estoque local:
-| Recurso | Enviado | Estoque local final |
-|---|---:|---:|
-| Biomassa | 300 | 500 |
-| Minério | 300 | 500 |
-| Energia | 300 | 500 |
+Ao fim das ondas, o resultado depende da quantidade de orbes enviados à nave-mãe durante a partida. Valores **PROVISÓRIOS**, a definir no balanceamento:
 
-Valores iniciais/provisórios para todos os mapas. Falha se não cumprir tudo ao fim. Bronze/Prata/Ouro fora do MVP. Itens premium consumidos em missão fracassada são perdidos. Envios da missão fracassada também são perdidos; saldo prévio da nave ainda precisa de definição.
+| Nível | Enviar de cada recurso |
+|---|---:|
+| Bronze (vence a fase) | 300 |
+| Prata | 600 |
+| Ouro | 1.000 |
 
-## 12. Monetização e progressão futura
-Free-to-play com compras opcionais, instalações/conteúdos premium e consumíveis. N4 premium. O jogo deve ser completo sem gastar dinheiro e evitar pay-to-win severo. Não implementar pagamentos reais no MVP.
+Se nem o Bronze for atingido, a fase não é concluída e todos os orbes enviados nela são descartados. Não há exigência de estoque local mínimo ao final.
+
+## 12. Monetização e progressão
+Jogo gratuito com compras opcionais: itens estéticos e torres premium (N4). Todas as conquistas podem ser obtidas sem dinheiro real.
+
+- **Loja:** fica na nave-mãe. As torres premium podem ser compradas com orbes acumulados na nave ou com dinheiro real.
+- **Consumível:** cada torre premium é um item do inventário, gasto ao ser usado na partida. Perder ou reiniciar a fase não devolve o item.
+- **Vantagens:** em geral, torres N4 são mais fortes e têm menor custo de operação.
+- **Uso:** construção direta em módulo livre, sem Centro de Pesquisa, gastando o item e o custo N4 da seção 6.
+
+No MVP, N4 vale só para torres; os valores N4 das demais edificações ficam como referência futura. Evitar pay-to-win severo. Não implementar pagamentos reais no MVP.
 
 ## 13. Fora do MVP
-Múltiplos planetas completos, bifurcações, IA complexa, todas as criaturas, medalhas, loja/pagamentos, assets finais e edifícios não aprovados.
+Múltiplos planetas completos, bifurcações, IA complexa, todas as criaturas, loja/pagamentos, assets finais e edifícios não aprovados.
 
 ## 14. Pendências — não inventar
-1. Custo de evolução: custo integral do nível adquirido ou diferença?
-2. Elevador: fila compartilhada, ordem de processamento e momento do débito?
-3. Falha: saldo pré-existente da nave é preservado?
-4. Conversor: débito dos recursos e cancelamento de lote/fila?
-5. Alcance-base de laser, lança-chamas e mísseis; centro ou borda?
-6. Míssil sem alvo alternativo: regra de expiração?
-7. Quantidade exata de orbes por criatura dentro das faixas; resistências por torre?
-8. Quais instalações podem acessar N4 desde N1, se houver exceções?
-9. Quantidade e posição dos pontos de extração no primeiro mapa?
-10. Confirmar metas e ondas iguais para a primeira fase?
+1. Alcance-base das torres; medição pelo centro ou pela borda. O alcance atual da metralhadora (1,5 a 1,95 bloco) não chega à rota a partir do centro de um módulo vizinho.
+2. Míssil sem alvo alternativo: regra de expiração?
+3. Quantidade exata de orbes por criatura dentro das faixas; resistências por torre?
+4. Quantidade e posição finais dos pontos de extração do primeiro planeta (simular a economia).
+5. Valores finais de Bronze, Prata e Ouro e composição das ondas.
+6. Preços da loja e detalhes do inventário premium.
 
 ## 15. Critérios de aceite
 Mapa/rota corretos; caminho bloqueado; uma instalação por ponto; escolha biomassa/energia no ponto adequado; extrator de minério; tempos/custos corretos; três estoques; ciclos e falta de energia; combate; criaturas e roubo restrito; recuperação; elevador único com três recursos; ondas; vitória/derrota; interface landscape/touch; exportação e execução em Android.

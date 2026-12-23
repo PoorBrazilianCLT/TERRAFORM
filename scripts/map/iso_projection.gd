@@ -10,12 +10,18 @@ static func grid_to_screen(cell: Vector2, tile_size: Vector2) -> Vector2:
 	return Vector2((cell.x - cell.y) * half.x, (cell.x + cell.y) * half.y)
 
 
-## Retorna a célula de grade cujo losango contém o ponto de tela.
-static func screen_to_grid(point: Vector2, tile_size: Vector2) -> Vector2i:
+## Coordenada de grade fracionária (sem arredondar) do ponto de tela.
+static func screen_to_grid_f(point: Vector2, tile_size: Vector2) -> Vector2:
 	var half := tile_size * 0.5
 	var u := (point.x / half.x + point.y / half.y) * 0.5
 	var v := (point.y / half.y - point.x / half.x) * 0.5
-	return Vector2i(roundi(u), roundi(v))
+	return Vector2(u, v)
+
+
+## Retorna a célula de grade cujo losango contém o ponto de tela.
+static func screen_to_grid(point: Vector2, tile_size: Vector2) -> Vector2i:
+	var g := screen_to_grid_f(point, tile_size)
+	return Vector2i(roundi(g.x), roundi(g.y))
 
 
 ## Retângulo, em tela, que envolve todos os losangos da grade.

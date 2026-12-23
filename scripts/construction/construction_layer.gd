@@ -1,59 +1,72 @@
-## Camada de construção: desenha pontos e instalações, converte cliques em comandos e mostra o estado.
-## Não contém regras: delega tudo ao ConstructionManager. Textos e cores são de apresentação.
+## Camada de construção: desenha pontos e instalações e encaminha os toques.
+## Construção por módulo 4×4: toque no módulo → menu de tipos → pré-visualização (verde/vermelho) → Confirmar.
+## Nada é debitado antes de Confirmar. Não contém regras: validação e execução são do ConstructionManager.
+## Toque, clique de mouse e teclas passam pelo mesmo caminho (process_tap). Teclas são complemento.
 class_name ConstructionLayer
 extends Node2D
 
 const CLICK_TOLERANCE := 10.0
 
-const TYPE_KEYS := {
+const QUICK_KEYS := {
 	KEY_1: "ore_extractor",
 	KEY_2: "biomass_producer",
 	KEY_3: "generator",
-}
-const ERROR_TEXT := {
-	"unknown_point": "Ponto inválido.",
-	"type_not_allowed": "Este tipo não pode ser instalado neste ponto.",
-	"point_occupied": "Este ponto já tem uma instalação.",
-	"footprint_out_of_grid": "A área da instalação sairia do mapa.",
-	"footprint_on_path": "A área da instalação invadiria o caminho.",
-	"footprint_overlap": "A área da instalação sobrepõe outra instalação.",
-	"insufficient_resources": "Recursos insuficientes.",
-	"no_installation": "Não há instalação neste ponto.",
-	"not_active": "Só é possível desmontar instalação ativa.",
 }
 
 @export var map_config: MapConfig
 @export var construction_config: ConstructionConfig
 @export var economy_config: EconomyConfig
 
-## Cores de apresentação (PROVISIONAL, sem assets).
-@export var ore_point_color := Color(0.95, 0.80, 0.30, 0.25)
-@export var biomass_point_color := Color(0.35, 0.85, 0.40, 0.25)
+## Cores de apresentação das áreas (PROVISIONAL, sem assets).
 @export var implanting_color := Color(0.60, 0.60, 0.60, 0.55)
-@export var active_color := Color(0.25, 0.55, 0.95, 0.85)
+@export var active_color := Color(0.30, 0.90, 1.00, 0.95)
 @export var demolishing_color := Color(0.90, 0.35, 0.25, 0.70)
 @export var inactive_color := Color(0.85, 0.65, 0.20, 0.70)
 @export var outline_color := Color(0, 0, 0, 0.6)
+@export var selection_color := Color(1, 1, 1, 0.9)
+@export var valid_color := Color(0.30, 1.00, 0.45)
+@export var invalid_color := Color(1.00, 0.30, 0.25)
 
 var manager: ConstructionManager
-var selected_type := "ore_extractor"
-
+## Tipo definido por atalho de teclado. Vazio = toque sempre abre o menu.
+var quick_type := ""
+## Último aviso mostrado (também enviado ao painel de avisos do HUD).
 var _message := ""
+
 var _pressing := false
 var _press_pos := Vector2.ZERO
-var _status_label: Label
+var _hud: HudPanels
+var _menu: ConstructionMenu
+## Alvo do menu aberto: {kind: "point", index, module} | {kind: "terrain", cell, module} |
+## {kind: "installation", id} | {kind: "preview"}. Vazio = nenhum.
+var _target: Dictionary = {}
+## Área destacada enquanto o menu está aberto (módulo ou instalação).
+var _selection := Rect2i()
+var _has_selection := false
+var _selection_tint := Color.WHITE
+## Pré-visualização: {module: Vector2i, type_id: String}. Vazio = nenhuma. Nada é debitado enquanto existir.
+var _preview: Dictionary = {}
 
 
 func _ready() -> void:
 	manager = ConstructionManager.create(map_config, construction_config, economy_config)
-	_status_label = get_node_or_null("../Hud/Status") as Label
+	_hud = get_node_or_null("../Hud/HudPanels") as HudPanels
+	_menu = get_node_or_null("../Hud/Menu") as ConstructionMenu
 	if manager == null:
-		_message = "Erro de configuração: veja o console."
+		_report_text("Erro de configuração: veja o console.")
 	else:
-		var feedback := get_node_or_null("../Hud/Feedback") as ConstructionFeedback
-		if feedback != null:
-			feedback.bind(manager)
+		# Diferido: o painel de avisos é criado no _ready do HUD, que roda depois deste.
+		call_deferred("_bind_feedback")
+		if _menu != null:
+			_menu.action_chosen.connect(_on_action_chosen)
+			_menu.closed.connect(_on_menu_closed)
 	_refresh()
+
+
+func _bind_feedback() -> void:
+	var feedback := _feedback()
+	if feedback != null and manager != null:
+		feedback.bind(manager)
 
 
 func _process(delta: float) -> void:
@@ -68,58 +81,276 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey:
 		var key := event as InputEventKey
-		if key.pressed and not key.echo and TYPE_KEYS.has(key.keycode):
-			selected_type = TYPE_KEYS[key.keycode]
-			_message = ""
-			_refresh()
+		if not key.pressed or key.echo:
+			return
+		if QUICK_KEYS.has(key.keycode):
+			quick_type = QUICK_KEYS[key.keycode]
+			_report_text("Atalho ativo: %s. Toque em um módulo livre." % ConstructionConfig.TYPE_LABELS[quick_type])
+		elif key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER:
+			confirm_preview()
+		elif key.keycode == KEY_ESCAPE:
+			_cancel_all()
+	elif event is InputEventScreenTouch:
+		var touch := event as InputEventScreenTouch
+		if touch.index == 0:
+			_handle_pointer(touch.pressed, touch.position)
 	elif event is InputEventMouseButton:
 		var button := event as InputEventMouseButton
-		if button.button_index != MOUSE_BUTTON_LEFT:
+		# Mouse emulado a partir do toque chega com device de emulação: o toque real já foi tratado acima.
+		if button.device == InputEvent.DEVICE_ID_EMULATION or button.button_index != MOUSE_BUTTON_LEFT:
 			return
-		if button.pressed:
-			_pressing = true
-			_press_pos = button.position
-		elif _pressing:
-			_pressing = false
-			# Soltar longe do ponto de pressão é arraste da câmera, não clique.
-			if button.position.distance_to(_press_pos) <= CLICK_TOLERANCE:
-				_on_click(button.position)
+		_handle_pointer(button.pressed, button.position)
 
 
-## Converte posição de tela do evento em célula de grade (usa o evento, não o cursor do sistema).
-func _on_click(screen_pos: Vector2) -> void:
-	var world := get_viewport().get_canvas_transform().affine_inverse() * screen_pos
-	var cell := IsoProjection.screen_to_grid(to_local(world), Vector2(map_config.tile_size))
-	var idx := manager.point_index_at_cell(cell)
-	if idx < 0:
-		_message = "Nenhum ponto de extração aqui."
-		_refresh()
+## Toque ou clique: registra a pressão e, na soltura perto do ponto, dispara process_tap.
+func _handle_pointer(pressed: bool, pos: Vector2) -> void:
+	if pressed:
+		_pressing = true
+		_press_pos = pos
+	elif _pressing:
+		_pressing = false
+		# Soltar longe do ponto de pressão é arraste da câmera, não toque.
+		if pos.distance_to(_press_pos) <= CLICK_TOLERANCE:
+			process_tap(pos)
+
+
+## Ponto de entrada único para toque e clique. Coordenadas de tela do evento.
+func process_tap(screen_pos: Vector2) -> void:
+	if manager == null:
 		return
-	var err: String
-	if manager.get_installation_at_point(idx) == null:
-		err = manager.place(idx, selected_type)
+	if _menu != null and _menu.contains_screen_point(screen_pos):
+		return
+	# Toque fora de um menu aberto só o fecha (e cancela a pré-visualização); o próximo toque abre outro local.
+	if _menu != null and _menu.is_open():
+		_menu.close(false)
+		_cancel_all()
+		return
+
+	var grid := grid_at_screen(screen_pos)
+	var cell := Vector2i(roundi(grid.x), roundi(grid.y))
+	if not manager.is_inside_grid(cell):
+		return
+
+	# 1) Instalação que ocupa a célula (qualquer local). Não exige toque dentro do módulo.
+	var inst := manager.installation_at_cell(cell)
+	if inst != null:
+		_open_installation_menu(inst)
+		return
+
+	# 2) Linha divisória: a construção não é iniciada.
+	var size := manager.module_size()
+	if ModuleGrid.is_on_divider(grid, size, manager.config.divider_tolerance):
+		_report_text("Toque dentro de um módulo para construir.")
+		return
+
+	# 3) Módulo: ponto de extração ou terreno livre.
+	var module := ModuleGrid.module_of(cell, size)
+	if quick_type != "":
+		_start_preview(module, quick_type)
+		return
+	var idx := manager.point_index_at_cell(cell)
+	if idx >= 0:
+		_open_point_menu(idx)
 	else:
-		err = manager.demolish(idx)
-	# Sucesso é comunicado pelo painel de feedback; aqui só erros.
-	_message = "" if err == "" else ERROR_TEXT.get(err, err)
+		_open_terrain_menu(ModuleGrid.origin_of(module, size))
+
+
+## Coordenada de grade fracionária sob a posição de tela (pode estar fora do mapa).
+func grid_at_screen(screen_pos: Vector2) -> Vector2:
+	var world := get_viewport().get_canvas_transform().affine_inverse() * screen_pos
+	return IsoProjection.screen_to_grid_f(to_local(world), Vector2(map_config.tile_size))
+
+
+## Célula da grade sob a posição de tela (pode estar fora do mapa).
+func cell_at_screen(screen_pos: Vector2) -> Vector2i:
+	var g := grid_at_screen(screen_pos)
+	return Vector2i(roundi(g.x), roundi(g.y))
+
+
+## Posição de tela de um ponto da grade (coordenadas fracionárias).
+func grid_point_screen(grid_pos: Vector2) -> Vector2:
+	var world := IsoProjection.grid_to_screen(grid_pos, Vector2(map_config.tile_size))
+	return get_viewport().get_canvas_transform() * to_global(world)
+
+
+## Posição de tela do centro de uma área (em células).
+func area_screen_center(area: Rect2i) -> Vector2:
+	return grid_point_screen(Vector2(area.position) + Vector2(area.size - Vector2i.ONE) * 0.5)
+
+
+func point_screen_center(idx: int) -> Vector2:
+	return area_screen_center(manager.footprint_for(idx))
+
+
+func _open_point_menu(idx: int) -> void:
+	var actions := ConstructionMenu.free_point_actions(manager, idx)
+	var kind := "minério" if manager.points[idx].kind == "ore" else "biomassa"
+	var area := manager.footprint_for(idx)
+	var module := ModuleGrid.module_of(manager.points[idx].anchor, manager.module_size())
+	_open_menu({"kind": "point", "index": idx, "module": module}, "Ponto de %s" % kind, actions,
+		area, _tint_for_actions(actions))
+
+
+func _open_terrain_menu(origin: Vector2i) -> void:
+	var actions := ConstructionMenu.free_terrain_actions(manager, origin)
+	var area := Rect2i(origin, manager.config.footprint_size)
+	var module := ModuleGrid.module_of(origin, manager.module_size())
+	_open_menu({"kind": "terrain", "cell": origin, "module": module}, "Terreno livre", actions,
+		area, _tint_for_actions(actions))
+
+
+func _open_installation_menu(inst: Installation) -> void:
+	var actions := ConstructionMenu.installation_actions(manager, inst.id)
+	if actions.is_empty():
+		_report_text("Em andamento: %d%%." % int(manager.get_progress(inst) * 100.0))
+		return
+	var title := "%s (%s)" % [ConstructionConfig.TYPE_LABELS.get(inst.type_id, inst.type_id), _state_text(inst)]
+	_open_menu({"kind": "installation", "id": inst.id}, title, actions, inst.footprint, selection_color)
+
+
+## Verde se algum tipo do módulo pode ser construído; vermelho se nenhum.
+func _tint_for_actions(actions: Array[Dictionary]) -> Color:
+	for a in actions:
+		if a.get("enabled", false):
+			return valid_color
+	return invalid_color
+
+
+func _open_menu(target: Dictionary, title: String, actions: Array[Dictionary], area: Rect2i, tint: Color) -> void:
+	if _menu == null:
+		_report_text("Menu indisponível.")
+		return
+	_target = target
+	_selection = area
+	_has_selection = true
+	_selection_tint = tint
+	_menu.open(title, actions, area_screen_center(area), get_viewport().get_visible_rect().size, _reserved_rects())
 	_refresh()
+
+
+## Inicia a pré-visualização: destaca o módulo e abre o menu com Confirmar e Cancelar. Não debita.
+func _start_preview(module: Vector2i, type_id: String) -> void:
+	if manager == null:
+		return
+	_preview = {"module": module, "type_id": type_id}
+	var err := manager.validate_module(module, type_id)
+	var actions: Array[Dictionary] = [ConstructionMenu.confirm_action(manager, module, type_id)]
+	var origin := ModuleGrid.origin_of(module, manager.module_size())
+	var area := Rect2i(origin, manager.config.footprint_size)
+	var title := ConstructionMenu.preview_title(manager.config, type_id, err)
+	var tint := valid_color if err == "" else invalid_color
+	_open_menu({"kind": "preview"}, title, actions, area, tint)
+	_report_text("Pré-visualização: %s. Confirme para construir." % ConstructionConfig.TYPE_LABELS.get(type_id, type_id)
+		if err == "" else ConstructionMenu.error_text(err))
+
+
+## Confirma a pré-visualização: única etapa que valida de novo e debita os recursos.
+func confirm_preview() -> void:
+	if _preview.is_empty() or manager == null:
+		return
+	var module: Vector2i = _preview.module
+	var type_id: String = _preview.type_id
+	_preview = {}
+	if _menu != null:
+		_menu.close(false)
+	_clear_target()
+	var err := manager.place_module(module, type_id)
+	_report(err, "Construção iniciada: %s." % ConstructionConfig.TYPE_LABELS.get(type_id, type_id))
+
+
+## Cancela a pré-visualização (nada é gasto) e fecha o menu, se estiver aberto.
+func _cancel_all() -> void:
+	_preview = {}
+	if _menu != null and _menu.is_open():
+		_menu.close(false)
+	_clear_target()
+	_refresh()
+
+
+func _clear_target() -> void:
+	_target = {}
+	_has_selection = false
+
+
+## Áreas que o menu não deve cobrir: painéis fixos do HUD.
+func _reserved_rects() -> Array[Rect2]:
+	if _hud != null:
+		return _hud.reserved_rects()
+	return []
+
+
+func _on_action_chosen(action: Dictionary) -> void:
+	if manager == null:
+		return
+	match action.get("kind", ""):
+		"build":
+			# Escolher o tipo abre a pré-visualização; a construção só começa na confirmação.
+			if _target.has("module"):
+				_start_preview(_target.module, action.type_id)
+			return
+		"confirm":
+			confirm_preview()
+			return
+	if _target.is_empty():
+		return
+	var err := ""
+	var ok := ""
+	match action.get("kind", ""):
+		"demolish":
+			err = manager.demolish_by_id(action.inst_id)
+			ok = "Desmontagem iniciada."
+		"convert":
+			err = manager.converter_enqueue_by_id(action.inst_id, action.resource)
+			ok = "Lote enfileirado no conversor."
+		"send":
+			err = manager.elevator_send_by_id(action.inst_id, action.resource)
+			ok = "Lote enfileirado para envio."
+		_:
+			err = "unknown_action"
+	_clear_target()
+	_report(err, ok)
+
+
+func _on_menu_closed() -> void:
+	_preview = {}
+	_clear_target()
+	_refresh()
+
+
+func _report(err: String, ok_text := "") -> void:
+	_report_text(ok_text if err == "" else ConstructionMenu.error_text(err))
+
+
+## Envia o aviso ao painel de avisos (base esquerda). Sem HUD, guarda só em _message.
+func _report_text(text: String) -> void:
+	_message = text
+	if _hud != null and text != "":
+		_hud.show_message(text)
+	_refresh()
+
+
+func _feedback() -> ConstructionFeedback:
+	if _hud == null:
+		return null
+	return _hud.feedback
+
+
+func _state_text(inst: Installation) -> String:
+	match inst.state:
+		Installation.State.ACTIVE:
+			return "ativa"
+		Installation.State.INACTIVE:
+			return "desligada"
+		Installation.State.DEMOLISHING:
+			return "desmontando"
+		_:
+			return "implantando"
 
 
 func _refresh() -> void:
 	queue_redraw()
-	if _status_label != null and manager != null:
-		_status_label.text = _status_text()
-
-
-func _status_text() -> String:
-	var lines := PackedStringArray()
-	lines.append("Selecionado: %s   [1 minério | 2 biomassa | 3 energia]" % ConstructionConfig.TYPE_LABELS[selected_type])
-	lines.append("Biomassa %d   Energia %d   Minério %d" % [
-		manager.stock["biomass"], manager.stock["energy"], manager.stock["ore"]])
-	lines.append("Clique num ponto para construir; clique numa instalação ativa para desmontar.")
-	if _message != "":
-		lines.append(_message)
-	return "\n".join(lines)
+	if _hud != null and manager != null and economy_config != null:
+		_hud.refresh(manager, economy_config.elevator_phase_limit)
 
 
 func _draw() -> void:
@@ -127,34 +358,86 @@ func _draw() -> void:
 		return
 	var tile := Vector2(map_config.tile_size)
 
+	# Pontos de extração: minério com cristal azul; biomassa/energia com globo (cor pela instalação).
 	for i in manager.points.size():
-		var color := ore_point_color if manager.points[i].kind == "ore" else biomass_point_color
-		_draw_area(manager.footprint_for(i), tile, color)
+		var area := manager.footprint_for(i)
+		var center := IsoProjection.grid_to_screen(Vector2(area.position) + Vector2(area.size - Vector2i.ONE) * 0.5, tile)
+		if manager.points[i].kind == "ore":
+			ConstructionArt.draw_crystal(self, center, tile.y * 0.55, ConstructionArt.COLOR_ORE)
+		else:
+			var inst := manager.get_installation_at_point(i)
+			var installed := inst.type_id if inst != null else ""
+			ConstructionArt.draw_orb(self, center, tile.y * 0.42, ConstructionArt.orb_color(installed))
 
+	# Instalações: área com a cor do estado, desenho do tipo e ícone discreto na base.
 	for inst in manager.installations:
-		var color := implanting_color
-		match inst.state:
-			Installation.State.ACTIVE:
-				color = active_color
-			Installation.State.DEMOLISHING:
-				color = demolishing_color
-			Installation.State.INACTIVE:
-				color = inactive_color
-		_draw_area(inst.footprint, tile, color)
+		_draw_area(inst.footprint, tile, _state_color(inst))
+		var alpha := 0.55 if inst.state == Installation.State.IMPLANTING else 1.0
+		ConstructionArt.draw_building(self, inst.footprint, tile, inst.type_id, alpha)
+		var base := _base_point(inst.footprint, tile)
+		ConstructionArt.draw_category_icon(self, base, ConstructionArt.category_for_type(inst.type_id), tile.y * 0.32)
+
+	# Pré-visualização: módulo verde (válido) ou vermelho (inválido), com o nome acima.
+	if not _preview.is_empty():
+		var module: Vector2i = _preview.module
+		var origin := ModuleGrid.origin_of(module, manager.module_size())
+		var area := Rect2i(origin, manager.config.footprint_size)
+		var ok := manager.validate_module(module, _preview.type_id) == ""
+		var color := valid_color if ok else invalid_color
+		draw_colored_polygon(_area_corners(area, tile), Color(color.r, color.g, color.b, 0.30))
+		_draw_area_outline(area, tile, Color(color.r, color.g, color.b, 1.0))
+		var name_pos := _base_point(area, tile) + Vector2(-tile.x * 0.5, -tile.y * 2.6)
+		draw_string(ThemeDB.fallback_font, name_pos,
+			ConstructionConfig.TYPE_LABELS.get(_preview.type_id, _preview.type_id),
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
+
+	# Seleção: módulo tocado (verde/vermelho conforme haja opção válida) e nome só da construção escolhida.
+	if _has_selection and _target.get("kind", "") != "preview":
+		_draw_area_outline(_selection, tile, _selection_tint)
+	if _target.get("kind", "") == "installation":
+		var sel := manager.installation_by_id(_target.id)
+		if sel != null:
+			var label_pos := _base_point(sel.footprint, tile) + Vector2(-tile.x, -tile.y * 2.2)
+			var label_text: String = ConstructionConfig.TYPE_LABELS.get(sel.type_id, sel.type_id)
+			draw_string(ThemeDB.fallback_font, label_pos, label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
 
 
+func _state_color(inst: Installation) -> Color:
+	match inst.state:
+		Installation.State.ACTIVE:
+			return active_color
+		Installation.State.DEMOLISHING:
+			return demolishing_color
+		Installation.State.INACTIVE:
+			return inactive_color
+	return implanting_color
+
+
+## Vértice inferior de uma área isométrica (onde fica o ícone).
+func _base_point(area: Rect2i, tile: Vector2) -> Vector2:
+	return IsoProjection.grid_to_screen(Vector2(area.end.x - 0.5, area.end.y - 0.5), tile) + Vector2(0, -tile.y * 0.1)
+
+
+## Área com preenchimento translúcido e contorno na cor do estado.
 func _draw_area(area: Rect2i, tile: Vector2, color: Color) -> void:
+	draw_colored_polygon(_area_corners(area, tile), Color(color.r, color.g, color.b, 0.22))
+	_draw_area_outline(area, tile, Color(color.r, color.g, color.b, 0.95))
+
+
+func _draw_area_outline(area: Rect2i, tile: Vector2, color: Color) -> void:
+	var outline := _area_corners(area, tile)
+	outline.append(outline[0])
+	draw_polyline(outline, color, 1.5)
+
+
+func _area_corners(area: Rect2i, tile: Vector2) -> PackedVector2Array:
 	var x0 := area.position.x - 0.5
 	var y0 := area.position.y - 0.5
 	var x1 := area.end.x - 0.5
 	var y1 := area.end.y - 0.5
-	var corners := PackedVector2Array([
+	return PackedVector2Array([
 		IsoProjection.grid_to_screen(Vector2(x0, y0), tile),
 		IsoProjection.grid_to_screen(Vector2(x1, y0), tile),
 		IsoProjection.grid_to_screen(Vector2(x1, y1), tile),
 		IsoProjection.grid_to_screen(Vector2(x0, y1), tile),
 	])
-	draw_colored_polygon(corners, color)
-	var outline := corners.duplicate()
-	outline.append(corners[0])
-	draw_polyline(outline, outline_color, 1.5)

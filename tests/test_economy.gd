@@ -289,4 +289,4 @@ func _test_integration_with_construction() -> void:
 	_check(inst.state == Installation.State.INACTIVE, "sem energia, a instalação deve ser desligada pelo gerenciador")
 	_check(shut == [inst.id], "gerenciador deve repassar o sinal de desligamento")
 	_check(m.demolish(0) == "", "instalação desligada pode ser desmontada")
-	_check(m.point_index_at_cell(Vector2i(3, 8)) == 0, "área do ponto continua mapeada")
+	_check(m.point_index_at_cell(Vector2i(1, 5)) == 0, "área do ponto continua mapeada")

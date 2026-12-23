@@ -1,5 +1,5 @@
 # TERRAFORM — Technical Design Document
-**Versão:** 0.1 | **Godot:** 4.8 | **GDScript** | **Plataforma:** Android landscape/touch
+**Versão:** 0.2 | **Godot:** 4.8 | **GDScript** | **Plataforma:** Android landscape/touch
 
 ## 1. Objetivo e princípios
 Este documento define a implementação do `GDD.md`; não altera regras. Separar responsabilidades, dados e interface; manter simulação independente de FPS; testar regras sem depender de animações; evitar overengineering; entregar etapas executáveis. Usar APIs compatíveis com Godot 4.8.
@@ -37,7 +37,7 @@ Ajustar somente com justificativa e atualizar a documentação. Não criar pasta
 Não criar um script monolítico. Também não criar uma classe para cada função trivial sem necessidade.
 
 ## 4. Grade e projeção
-A lógica usa coordenadas inteiras de grade; pixels são apenas renderização. Converter coordenadas para isométrico e vice-versa em funções centralizadas. Rasterizar o corredor inteiro (inclusive curvas) como células bloqueadas, a partir dos waypoints aprovados. Footprint comum 4×4. Pontos de extração são âncoras e aceitam uma instalação. Testar limites, curvas, sobreposição e bordas. A geometria exata da largura 4 deve ser validada visualmente, sem alterar waypoints.
+A lógica usa coordenadas inteiras de grade; pixels são apenas renderização. Converter coordenadas para isométrico e vice-versa em funções centralizadas. A ocupação é validada na grade de 6×6 módulos de 4×4 blocos (`ModuleGrid`): toda construção começa no canto de um módulo. Módulo (c, r) tem canto no bloco (4c, 4r) e waypoint em (4c+1, 4r+1). Na tela, x cresce com (coluna − linha) e y com (coluna + linha); validar com essa projeção que a rota vai do alto à esquerda para baixo à direita. Rasterizar o corredor inteiro (inclusive curvas) como células bloqueadas, a partir dos waypoints aprovados. Footprint comum 4×4. Pontos de extração são âncoras e aceitam uma instalação. Testar limites, curvas, sobreposição e bordas. Cada fase tem seu próprio recurso de mapa.
 
 ## 5. Dados configuráveis
 Preferir Godot `Resource` (`.tres`) tipado e editável no Inspector; JSON pode ser usado para tabelas simples com validação. Uma única fonte de verdade por parâmetro. Sugestão:
@@ -62,10 +62,12 @@ Não depender da ordem de atualização de nós. Em cada ciclo:
 5. Comitar o resultado no estoque central.
 6. Emitir sinais de atualização.
 
+Ordem de desligamento: auxiliares, extratores/produtores, torres; o mais recente primeiro em cada grupo. Religamento automático na ordem inversa, um por ciclo, quando a energia cobrir cerca de 3 ciclos (`PROVISIONAL`, configurável). Distinguir desligamento automático de manual: só o automático religa sozinho.
+
 Impedir energia negativa. Construções inativas não produzem/consomem. A interpretação determinística da produção/consumo simultâneos deve ser documentada e testada, sem vantagem arbitrária baseada na ordem dos nós.
 
 ## 8. Construção e estados
-Estados mínimos: planejada/implantando, ativa, inativa, desmontando. Construções só operam após completar 10s. Uma instalação por ponto de extração. Validar custos, nível permitido e Centro de Pesquisa. Desmontagem leva 10s e devolve 50% do custo original conforme GDD. Registrar ordem de criação para desligamento por antiguidade.
+Estados mínimos: planejada/implantando, ativa, inativa, desmontando. Construções só operam após completar 10s. Uma instalação por ponto de extração. Validar custos, nível permitido e Centro de Pesquisa. Desmontagem leva 10s e devolve 50% de tudo o que foi gasto no prédio; registrar o total pago por instalação. Bloquear desmontagem com fila pendente. Total enviado à nave e limite de 1.000 pertencem ao estado da fase, não ao serviço do elevador. Centro de Pesquisa ativo: exigido para construir torres N1 e para evoluir qualquer edificação a N2/N3 (nível do Centro ≥ nível de destino), exceto o próprio Centro. Torres N4 dispensam o Centro. Registrar ordem de criação para desligamento por antiguidade.
 
 ## 9. Criaturas, combate e orbes
 Movimento baseado em progresso ao longo da rota, não navegação livre/física complexa. Dano contínuo por delta/intervalo acumulado, independente de FPS. Torres selecionam alvo mais próximo individualmente. Lança-chamas atinge todos na área. Míssil aplica dano no impacto e segue retarget conforme GDD. Estoque central é autoritativo; orbes no cenário são representação visual. Roubo e recuperação obedecem estritamente ao GDD.
@@ -74,7 +76,7 @@ Movimento baseado em progresso ao longo da rota, não navegação livre/física 
 Landscape, botões/alvos de toque confortáveis, painéis contextuais, zoom e arraste, sem rotação. Sem depender de hover. Exibir alcance da torre selecionada. Validar safe areas, proporções e legibilidade em diferentes resoluções. Interface emite comandos para sistemas.
 
 ## 11. Salvamento
-Separar estado persistente da nave-mãe e estado temporário da missão. O esquema definitivo depende da regra pendente sobre falha e saldo pré-existente. Não persistir estados intermediários desnecessários nem consolidar recursos de missão antes da vitória.
+Separar estado persistente da nave-mãe e estado temporário da missão. O saldo da nave é preservado em caso de falha; só os envios da fase são descartados. Creditar os envios à nave apenas quando o Bronze for atingido. Não persistir estados intermediários desnecessários nem consolidar recursos de missão antes da vitória.
 
 ## 12. Testes mínimos
 Testar: conversão grade/tela; rota e bloqueio; ponto com uma instalação; custos/tempos; ciclo econômico; falta de energia e ordem; geradores protegidos; roubo por categoria e proibição de roubo de minério; recuperação; seleção de alvo/dano; fila do elevador; vitória/derrota. Incluir casos-limite.
@@ -84,7 +86,7 @@ Testar: conversão grade/tela; rota e bloqueio; ponto com uma instalação; cust
 2. Mapa: grade, isométrico, câmera, rota e bloqueio.
 3. Extração/construção: pontos, validação, temporizadores e desmontagem.
 4. Economia: três recursos, estoques, ciclos, geradores e desligamento.
-5. Auxiliares: Centro de Pesquisa, conversor e elevador.
+5. Auxiliares: Centro de Pesquisa, conversor, elevador, evolução N1–N3 e ligar/religar.
 6. Criaturas: rota, HP e categorias iniciais.
 7. Combate: torre, aquisição de alvo e dano.
 8. Roubo/recuperação.
@@ -97,7 +99,7 @@ Cada etapa termina com versão executável/testável e relatório. A ordem pode 
 Priorizar Android modesto. Evitar física complexa para caminho fixo, limitar efeitos simultâneos, separar simulação de efeitos. Usar pooling somente se medições justificarem. Medir FPS/memória em dispositivo real antes de otimização prematura.
 
 ## 15. Pendências técnicas
-Consultar a seção de pendências do GDD. Não decidir silenciosamente fila/débito do elevador, saldo da nave após falha, cancelamento do conversor, alcances de torres, expiração de mísseis, posições de extração ou custo de evolução.
+Consultar a seção de pendências do GDD. Não decidir silenciosamente alcances de torres, expiração de mísseis, posições finais de extração ou metas finais.
 
 ## 16. Relatório por etapa
 Claude deve informar: objetivo; arquivos criados/modificados; decisões técnicas; como executar/testar; resultados; limitações; pendências/riscos; confirmação de que regras aprovadas não foram alteradas.

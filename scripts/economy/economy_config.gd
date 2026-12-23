@@ -22,6 +22,20 @@ const LEVEL_COUNT := 4
 ## Tipos de edifício operacionais conhecidos pela economia.
 @export var buildings: Array[BuildingData] = []
 
+## Conversor de matéria (GDD seção 7). Lotes de 10; cada lote leva 5 s; fila máxima 50 unidades.
+@export var converter_batch_units: int = 10
+@export var converter_batch_seconds: float = 5.0
+@export var converter_queue_limit: int = 50
+## Energia gerada por lote, por nível N1..N4 (GDD: 5, 7, 9, 10).
+@export var converter_output_by_level: PackedInt32Array = PackedInt32Array([5, 7, 9, 10])
+
+## Elevador espacial (GDD seção 7). Lotes de 10; fila 5 × 10 = capacidade 50 (N1); limite de 1.000 por recurso e fase.
+@export var elevator_batch_units: int = 10
+## PROVISIONAL: o GDD não define o tempo de envio de um lote.
+@export var elevator_batch_seconds: float = 5.0
+@export var elevator_queue_limit: int = 50
+@export var elevator_phase_limit: int = 1000
+
 
 ## Retorna erros de configuração. Lista vazia = válida.
 func validate() -> PackedStringArray:
@@ -40,6 +54,14 @@ func validate() -> PackedStringArray:
 			errors.append("Consumo não pode ser negativo.")
 	if initial_biomass < 0 or initial_energy < 0 or initial_ore < 0:
 		errors.append("Estoque inicial não pode ser negativo.")
+	if converter_batch_units <= 0 or converter_batch_seconds <= 0.0 or converter_queue_limit < converter_batch_units:
+		errors.append("Parâmetros do conversor inválidos.")
+	if converter_output_by_level.size() != LEVEL_COUNT:
+		errors.append("converter_output_by_level deve ter %d valores." % LEVEL_COUNT)
+	if elevator_batch_units <= 0 or elevator_batch_seconds <= 0.0 or elevator_queue_limit < elevator_batch_units:
+		errors.append("Parâmetros do elevador inválidos.")
+	if elevator_phase_limit < elevator_batch_units:
+		errors.append("elevator_phase_limit deve ser pelo menos um lote.")
 	var seen := {}
 	for b in buildings:
 		if b == null or b.type_id == "":

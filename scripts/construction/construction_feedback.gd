@@ -20,17 +20,22 @@ var _operations: Dictionary = {}
 var _toasts: Array = []
 
 
+## Posição é definida pelo painel que hospeda este nó (HudPanels); aqui só o comportamento interno.
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	offset_right = -panel_margin
-	offset_bottom = -panel_margin
-	offset_left = -panel_width - panel_margin
-	offset_top = -360.0
-	grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	grow_vertical = Control.GROW_DIRECTION_BEGIN
 	alignment = BoxContainer.ALIGNMENT_END
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ensure_blocks()
+
+
+## Mostra ou esconde a lista de operações (aba Instalações). Os avisos continuam visíveis.
+func set_operations_visible(shown: bool) -> void:
+	_ensure_blocks()
+	_ops_box.visible = shown
+
+
+## Aviso curto e temporário no painel (mesmo tratamento dos avisos de construção).
+func show_message(text: String) -> void:
+	_add_toast(text)
 
 
 ## Cria os blocos internos na primeira necessidade. Não depende de _ready, que pode não rodar
@@ -87,8 +92,8 @@ func refresh() -> void:
 		var inst: Installation = op.inst
 		var progress := _manager.get_progress(inst)
 		op.bar.value = progress * 100.0
-		op.label.text = "%s: %s (%d s restantes)" % [
-			op.verb, _type_name(inst), ceili(inst.timer)]
+		op.label.text = "%s: %s N%d (%d s restantes)" % [
+			op.verb, _type_name(inst), inst.level, ceili(inst.timer)]
 
 
 func operation_count() -> int:

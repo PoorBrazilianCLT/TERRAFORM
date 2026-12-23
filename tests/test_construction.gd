@@ -117,18 +117,16 @@ func _test_placement_rules() -> void:
 	_check(m.place(2, "generator") == "", "gerador deve ser aceito em ponto de biomassa")
 	_check(m.installations.size() == 2, "devem existir 2 instalações")
 
-	# Área fora da grade: âncora (22,22) com footprint 4×4.
-	var out_map := _manager_with([Vector2i(22, 22)], [])
-	_check(out_map.place(0, "ore_extractor") == "footprint_out_of_grid",
-		"área que sai da grade deve ser recusada")
+	# Ponto fora da grade é rejeitado pela configuração do mapa (o gerenciador não é criado).
+	_check(_manager_with([Vector2i(24, 24)], []) == null, "ponto fora da grade deve invalidar a configuração")
 
-	# Área sobre o caminho: âncora (6,0) cobre (6,2), que está no corredor.
-	var path_map := _manager_with([Vector2i(6, 0)], [])
+	# Área sobre o caminho: módulo (4,0) inteiramente no corredor.
+	var path_map := _manager_with([Vector2i(4, 0)], [])
 	_check(path_map.place(0, "ore_extractor") == "footprint_on_path",
 		"área que invade o caminho deve ser recusada")
 
-	# Sobreposição: ponto de biomassa (3,8) sobrepõe a área do ponto de minério (2,7).
-	var overlap := _manager_with([Vector2i(2, 7)], [Vector2i(3, 8)])
+	# Sobreposição: dois pontos no mesmo módulo (0,8) — o segundo deve ser recusado por área ocupada.
+	var overlap := _manager_with([Vector2i(0, 8)], [Vector2i(0, 8)])
 	_check(overlap.place(0, "ore_extractor") == "", "primeira instalação deve ser aceita")
 	_check(overlap.place(1, "biomass_producer") == "footprint_overlap",
 		"área sobreposta a outra instalação deve ser recusada")
@@ -358,7 +356,8 @@ func _test_feedback_panel() -> void:
 
 func _test_cell_lookup() -> void:
 	var m := _default_manager()
-	_check(m.point_index_at_cell(Vector2i(3, 8)) == 0, "célula dentro da área do ponto 0 deve retornar 0")
-	_check(m.point_index_at_cell(Vector2i(5, 10)) == 0, "canto da área do ponto 0 deve retornar 0")
-	_check(m.point_index_at_cell(Vector2i(6, 7)) == -1, "célula fora de qualquer área deve retornar -1")
+	# Ponto 0 de minério agora em (0,4): área 0..3 × 4..7.
+	_check(m.point_index_at_cell(Vector2i(1, 5)) == 0, "célula dentro da área do ponto 0 deve retornar 0")
+	_check(m.point_index_at_cell(Vector2i(3, 7)) == 0, "canto da área do ponto 0 deve retornar 0")
+	_check(m.point_index_at_cell(Vector2i(4, 4)) == -1, "célula fora de qualquer área deve retornar -1")
 	_check(m.point_index_at_cell(Vector2i(0, 0)) == -1, "célula sem ponto deve retornar -1")

@@ -109,39 +109,36 @@ func _test_path_layout() -> void:
 	for wp in layout.waypoints:
 		_check(layout.is_path_cell(wp), "waypoint %s deve estar no corredor" % wp)
 
-	_check(layout.get_entrance() == Vector2i(0, 3), "entrada deve ser (0,3)")
-	_check(layout.get_exit() == Vector2i(23, 15), "saída deve ser (23,15)")
+	_check(layout.get_entrance() == Vector2i(5, 1), "entrada aprovada deve ser (5,1), módulo (1,0) no topo")
+	_check(layout.get_exit() == Vector2i(17, 21), "saída aprovada deve ser (17,21), módulo (4,5) na base")
 
-	# Segmento horizontal y=3: corredor nas linhas 2..5 (largura 4).
-	_check(layout.is_path_cell(Vector2i(4, 2)), "linha 2 deve estar no corredor horizontal")
-	_check(layout.is_path_cell(Vector2i(4, 5)), "linha 5 deve estar no corredor horizontal")
-	_check(not layout.is_path_cell(Vector2i(4, 1)), "linha 1 não deve estar no corredor")
-	_check(not layout.is_path_cell(Vector2i(4, 6)), "linha 6 não deve estar no corredor")
+	# Primeiro trecho vertical (x=5): colunas 4..7, linhas 0..3 no módulo (1,0).
+	_check(layout.is_path_cell(Vector2i(5, 0)), "linha 0 deve estar no primeiro trecho")
+	_check(layout.is_path_cell(Vector2i(4, 3)), "coluna 4 deve estar no primeiro trecho")
+	_check(not layout.is_path_cell(Vector2i(8, 3)), "coluna 8 não deve estar no primeiro trecho")
 
-	# Curva externa (canto superior direito do primeiro trecho) deve estar fechada.
-	_check(layout.is_path_cell(Vector2i(10, 2)), "canto externo da curva 1 deve estar no corredor")
-	# Canto interno da curva 1 deve ficar livre.
-	_check(not layout.is_path_cell(Vector2i(6, 6)), "canto interno da curva 1 deve estar livre")
+	# Entrada estendida acima da grade (y<0): parte da rota, fora dos limites do mapa.
+	_check(layout.is_path_cell(Vector2i(5, -3)), "entrada estendida (y<0) deve estar no corredor")
+	_check(layout.is_path_cell(Vector2i(4, -6)), "início da entrada estendida deve estar no corredor")
+	_check(not layout.is_path_cell(Vector2i(3, -3)), "fora da faixa da entrada estendida não deve haver corredor")
 
-	# Segmento vertical x=8 (de y=3 a y=9): colunas 7..10.
-	_check(layout.is_path_cell(Vector2i(8, 6)), "centro do trecho vertical deve estar no corredor")
-	_check(layout.is_path_cell(Vector2i(7, 6)), "coluna 7 deve estar no corredor vertical")
-	_check(layout.is_path_cell(Vector2i(10, 6)), "coluna 10 deve estar no corredor vertical")
-	_check(not layout.is_path_cell(Vector2i(6, 6)), "coluna 6 não deve estar no corredor vertical")
-	_check(not layout.is_path_cell(Vector2i(11, 6)), "coluna 11 não deve estar no corredor vertical")
+	# Saída estendida abaixo da grade (y>=24).
+	_check(layout.is_path_cell(Vector2i(17, 25)), "saída estendida (y>=24) deve estar no corredor")
+	_check(layout.is_path_cell(Vector2i(16, 28)), "fim da saída estendida deve estar no corredor")
+	_check(not layout.is_path_cell(Vector2i(15, 25)), "fora da faixa da saída estendida não deve haver corredor")
 
-	# Última reta horizontal y=15: linhas 14..17 até a saída.
-	_check(layout.is_path_cell(Vector2i(20, 14)), "linha 14 deve estar no último trecho")
-	_check(layout.is_path_cell(Vector2i(20, 17)), "linha 17 deve estar no último trecho")
-	_check(not layout.is_path_cell(Vector2i(20, 13)), "linha 13 não deve estar no último trecho")
-	_check(not layout.is_path_cell(Vector2i(20, 18)), "linha 18 não deve estar no último trecho")
+	# Degraus da escada: o waypoint (9,9) pertence ao corredor; a área entre degraus fica livre.
+	_check(layout.is_path_cell(Vector2i(9, 9)), "waypoint (9,9) deve estar no corredor")
+	_check(not layout.is_path_cell(Vector2i(0, 12)), "área fora da rota deve ficar livre")
 
-	var outside_count := 0
-	for cell in layout.get_path_cells():
-		if not layout.is_inside(cell):
-			outside_count += 1
-	_check(outside_count == 0, "nenhuma célula do corredor pode estar fora da grade")
-	_check(layout.get_path_cells().size() > 0, "corredor não pode estar vazio")
+	var route := layout.get_route_waypoints()
+	_check(route.size() == 10, "rota completa deve ter 10 pontos (8 waypoints + 2 extensões)")
+	_check(route[0] == Vector2i(5, -5) and route[route.size() - 1] == Vector2i(17, 27),
+		"rota deve começar em (5,-5) e terminar em (17,27)")
+
+	# Extensões: 6 linhas de 4 células acima e abaixo da grade (6 × 4 × 2 = 48 fora da grade).
+	_check(layout.get_outside_path_cells().size() == 48, "extensões fora da grade devem somar 48 células")
+	_check(layout.get_path_cells().size() == 144, "corredor dentro da grade deve ter 144 células (9 módulos)")
 
 
 func _test_buildable_cells() -> void:
@@ -149,11 +146,12 @@ func _test_buildable_cells() -> void:
 	if layout == null:
 		_check(false, "layout necessário para testar construção")
 		return
-	_check(layout.is_buildable(Vector2i(0, 0)), "canto (0,0) deve ser construível")
+	_check(layout.is_buildable(Vector2i(0, 0)), "canto (0,0), módulo (0,0) livre, deve ser construível")
+	_check(layout.is_buildable(Vector2i(0, 8)), "célula livre (0,8) deve ser construível")
 	_check(layout.is_buildable(Vector2i(23, 23)), "canto (23,23) deve ser construível")
 	_check(layout.is_buildable(Vector2i(0, 23)), "canto (0,23) deve ser construível")
-	_check(not layout.is_buildable(Vector2i(3, 3)), "célula do corredor não deve ser construível")
-	_check(not layout.is_buildable(Vector2i(8, 3)), "waypoint não deve ser construível")
+	_check(not layout.is_buildable(Vector2i(5, 3)), "célula do corredor não deve ser construível")
+	_check(not layout.is_buildable(Vector2i(5, 5)), "waypoint não deve ser construível")
 	_check(not layout.is_buildable(Vector2i(-1, 0)), "fora da grade (x<0) não deve ser construível")
 	_check(not layout.is_buildable(Vector2i(24, 0)), "fora da grade (x=24) não deve ser construível")
 	_check(not layout.is_buildable(Vector2i(0, 24)), "fora da grade (y=24) não deve ser construível")

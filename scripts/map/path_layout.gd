@@ -1,4 +1,6 @@
 ## Rasteriza o corredor do caminho em células bloqueadas para construção.
+## A rota avança além da grade na entrada e na saída (route_extension_cells). Essa extensão faz parte da
+## rota lógica, e não só do desenho: a movimentação futura das criaturas deve usar get_route_waypoints().
 ## Lógica pura (sem nós): usada pela visualização e pelos testes.
 class_name PathLayout
 extends RefCounted
@@ -6,8 +8,10 @@ extends RefCounted
 var grid_size: Vector2i
 var waypoints: Array[Vector2i] = []
 var path_width: int
+var extension: int = 0
 
-var _path_cells: Dictionary = {}  # Vector2i -> true
+var _path_cells: Dictionary = {}  # Vector2i -> true (pode incluir células fora da grade)
+var _route: Array[Vector2i] = []  # waypoints com extensão de entrada e saída
 
 
 ## Cria o layout a partir de uma configuração válida. Retorna null se a configuração for inválida.
@@ -28,6 +32,8 @@ func _setup(config: MapConfig) -> void:
 	grid_size = config.grid_size
 	waypoints = config.waypoints.duplicate()
 	path_width = config.path_width
+	extension = maxi(config.route_extension_cells, 0)
+	_build_route()
 	_rasterize()
 
 
@@ -39,12 +45,27 @@ func _offset_range() -> Vector2i:
 	return Vector2i(lo, hi)
 
 
+## Rota completa: entrada estendida, waypoints aprovados e saída estendida, na direção de cada trecho de borda.
+func _build_route() -> void:
+	_route.clear()
+	var first := waypoints[0]
+	var second := waypoints[1]
+	var last := waypoints[waypoints.size() - 1]
+	var before_last := waypoints[waypoints.size() - 2]
+	var d_in := Vector2i(signi(second.x - first.x), signi(second.y - first.y))
+	var d_out := Vector2i(signi(last.x - before_last.x), signi(last.y - before_last.y))
+	_route.append(first - d_in * extension)
+	for wp in waypoints:
+		_route.append(wp)
+	_route.append(last + d_out * extension)
+
+
 func _rasterize() -> void:
 	_path_cells.clear()
 	var off := _offset_range()
-	for i in waypoints.size() - 1:
-		var a := waypoints[i]
-		var b := waypoints[i + 1]
+	for i in _route.size() - 1:
+		var a := _route[i]
+		var b := _route[i + 1]
 		var rect_min: Vector2i
 		var rect_max: Vector2i
 		if a.y == b.y:
@@ -55,9 +76,14 @@ func _rasterize() -> void:
 		else:
 			rect_min = Vector2i(a.x + off.x, mini(a.y, b.y) + off.x)
 			rect_max = Vector2i(a.x + off.y, maxi(a.y, b.y) + off.y)
-		for y in range(maxi(rect_min.y, 0), mini(rect_max.y, grid_size.y - 1) + 1):
-			for x in range(maxi(rect_min.x, 0), mini(rect_max.x, grid_size.x - 1) + 1):
+		for y in range(rect_min.y, rect_max.y + 1):
+			for x in range(rect_min.x, rect_max.x + 1):
 				_path_cells[Vector2i(x, y)] = true
+
+
+## Waypoints da rota incluindo a extensão além da grade. Use esta lista para a movimentação das criaturas.
+func get_route_waypoints() -> Array[Vector2i]:
+	return _route.duplicate()
 
 
 func is_inside(cell: Vector2i) -> bool:
@@ -73,10 +99,21 @@ func is_buildable(cell: Vector2i) -> bool:
 	return is_inside(cell) and not is_path_cell(cell)
 
 
+## Células do corredor dentro da grade (o que a construção e a visualização usam).
 func get_path_cells() -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
 	for cell: Vector2i in _path_cells:
-		cells.append(cell)
+		if is_inside(cell):
+			cells.append(cell)
+	return cells
+
+
+## Células do corredor fora da grade (entrada e saída estendidas).
+func get_outside_path_cells() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for cell: Vector2i in _path_cells:
+		if not is_inside(cell):
+			cells.append(cell)
 	return cells
 
 

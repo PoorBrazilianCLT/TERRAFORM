@@ -10,8 +10,15 @@ demolish_time = 10.0
 refund_ratio = 0.5
 ; Custo N1 do GDD (aprovado). Footprint 4×4 é referência do GDD; a âncora (canto superior esquerdo) é PROVISIONAL.
 footprint_size = Vector2i(4, 4)
+; PROVISIONAL: toque a menos de 0,2 célula de uma linha divisória de módulo não inicia construção.
+divider_tolerance = 0.2
 cost_biomass = 0
 cost_energy = 50
 cost_ore = 50
+; Pontos de extração: minério → extrator; biomassa → produtor ou gerador (GDD seção 5).
 ore_point_types = PackedStringArray("ore_extractor")
 biomass_point_types = PackedStringArray("biomass_producer", "generator")
+; Terreno livre: torres e auxiliares (GDD seção 3 e 7).
+terrain_types = PackedStringArray("machine_gun", "laser", "flamethrower", "missile_launcher", "research_center", "matter_converter", "space_elevator", "recovery_station")
+; PROVISIONAL: limite de Estações de Recuperação (GDD: máximo duas por fase).
+recovery_station_limit = 2

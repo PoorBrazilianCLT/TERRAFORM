@@ -32,6 +32,9 @@ extends Resource
 @export var route_line_color: Color = Color(0.95, 0.85, 0.35)
 @export var entrance_color: Color = Color(0.30, 0.75, 0.95)
 @export var exit_color: Color = Color(0.85, 0.30, 0.30)
+## PROVISIONAL: brilho da rota e extensão visual além da grade (não afetam regras).
+@export var route_glow_color: Color = Color(1.0, 0.55, 0.15, 0.35)
+@export var route_extension_cells: int = 6
 
 
 ## Retorna a lista de erros de configuração. Lista vazia = configuração válida.

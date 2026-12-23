@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/map/iso_map_view.gd" id="1_mapview"]
 [ext_resource type="Script" path="res://scripts/map/map_camera.gd" id="2_mapcam"]
@@ -7,6 +7,8 @@
 [ext_resource type="Resource" path="res://data/construction/construction_config.tres" id="5_concfg"]
 [ext_resource type="Script" path="res://scripts/construction/construction_feedback.gd" id="6_confb"]
 [ext_resource type="Resource" path="res://data/economy/economy_config.tres" id="7_econcfg"]
+[ext_resource type="Script" path="res://scripts/construction/construction_menu.gd" id="8_menu"]
+[ext_resource type="Script" path="res://scripts/ui/hud_panels.gd" id="9_hud"]
 
 [node name="Main" type="Node2D"]
 
@@ -26,16 +28,12 @@ config = ExtResource("3_mapcfg")
 
 [node name="Hud" type="CanvasLayer" parent="."]
 
-[node name="Feedback" type="VBoxContainer" parent="Hud"]
+[node name="HudPanels" type="Control" parent="Hud"]
+script = ExtResource("9_hud")
+
+[node name="Feedback" type="VBoxContainer" parent="Hud/HudPanels"]
 script = ExtResource("6_confb")
 
-[node name="Status" type="Label" parent="Hud"]
-offset_left = 12.0
-offset_top = 8.0
-offset_right = 900.0
-offset_bottom = 110.0
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 16
-text = "..."
+[node name="Menu" type="PanelContainer" parent="Hud"]
+visible = false
+script = ExtResource("8_menu")
