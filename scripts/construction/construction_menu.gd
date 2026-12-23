@@ -274,6 +274,13 @@ func close(emit_closed := true) -> void:
 func _ensure_ui() -> void:
 	if _title != null:
 		return
+	# Fundo opaco: o mapa atrás não pode atrapalhar a leitura dos botões.
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.05, 0.09, 0.12, 0.97)
+	style.border_color = Color(0.20, 0.85, 0.95, 0.75)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(6)
+	add_theme_stylebox_override("panel", style)
 	var margin := MarginContainer.new()
 	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
 		margin.add_theme_constant_override(side, PADDING)

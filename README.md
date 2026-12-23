@@ -26,33 +26,27 @@ Na primeira abertura, o Godot cria a pasta `.godot/` com arquivos de cache. Ela 
   "CAMINHO\PARA\Godot_v4.8-stable_win64_console.exe" --path .
   ```
 
-A cena principal mostra o mapa isométrico 24×24 com o caminho aprovado (etapa 2). Nenhuma construção, economia, criatura ou torre foi implementada ainda.
+A cena principal mostra o mapa com a rota do primeiro planeta, a construção por módulos, a economia e os auxiliares (etapas 1 a 5). Criaturas, combate e ondas ainda não existem.
 
 ### Controles do mapa
 - **Roda do mouse:** zoom in/out.
 - **Arrastar com o botão esquerdo:** move o mapa. No Android, o arraste com um dedo chega como arraste de mouse.
 - O pinch-to-zoom para toque ainda não foi implementado.
 
-### Construção em pontos de extração (etapa 3)
-- **Teclas 1, 2 e 3:** escolhem o tipo a construir (extrator de minério, produtor de biomassa, gerador de energia).
-- **Clique num ponto de extração:** constrói o tipo selecionado. Leva 10 s.
-- **Clique numa instalação ativa:** desmonta. Leva 10 s e devolve 50% do custo.
-- O painel no topo mostra o estoque e a última mensagem.
-- O painel no canto inferior direito mostra o progresso de cada operação (com tempo restante) e avisos de início, conclusão e devolução. Os avisos somem sozinhos após 3 s.
-- Os pontos de extração e suas posições são **provisórios** (pendência 9 do GDD).
-
-### Testes da construção
-```
-"CAMINHO\PARA\Godot_v4.8-stable_win64_console.exe" --headless --path . -s res://tests/test_construction.gd
-```
-Resultado esperado: `Falhas: 0`, com código 0. As linhas `ERROR:` na saída são esperadas: são testes de entradas inválidas.
+### Como jogar o que já existe
+- **Toque ou clique num módulo livre ou ponto de extração:** abre o menu. Escolha o tipo e confirme; só a confirmação gasta recursos.
+- **Torres** exigem um Centro de Pesquisa ativo. As demais construções N1 são livres.
+- **Toque numa instalação pronta:** evoluir (até N3), ligar/desligar, desmontar e, conforme o tipo, converter ou enviar à nave.
+- **Energia:** o topo da tela mostra o estoque e o saldo por ciclo de 10 s. Sem energia, prédios desligam (auxiliares, extração, torres) e religam sozinhos quando ela volta.
+- **Teclas 1, 2 e 3:** atalhos de teste no PC para extrator, produtor e gerador.
+- Pontos de extração e valores de balanceamento são **provisórios** (GDD, seção 14).
 
 ### Testes automatizados
-A partir da pasta do projeto:
+A partir da pasta do projeto, para cada arquivo `tests/test_*.gd`:
 ```
 "CAMINHO\PARA\Godot_v4.8-stable_win64_console.exe" --headless --path . -s res://tests/test_map.gd
 ```
-Resultado esperado: a última linha mostra `Falhas: 0` e o programa termina com código 0. A linha `ERROR: PathLayout: configuração inválida` na saída é esperada, pois um teste verifica que uma configuração inválida é rejeitada.
+Resultado esperado: a última linha mostra `Falhas: 0`, com código 0. Linhas `ERROR:` são esperadas: alguns testes usam entradas inválidas de propósito.
 
 ## Configurações principais
 | Item | Valor | Motivo |
@@ -71,7 +65,7 @@ scripts/economy/    estoque central, ciclo de 10 s, produção, consumo e deslig
 data/economy/       configuração econômica (economy_config.tres) e tipos de edifício (buildings/)
 data/map/           configuração do mapa (planet_01_map.tres)
 data/construction/  parâmetros de construção (construction_config.tres)
-tests/              testes automatizados (test_map.gd, test_construction.gd, test_economy.gd, test_auxiliary.gd, test_placement.gd, test_menu.gd)
+tests/              testes automatizados (um arquivo test_*.gd por sistema)
 ```
 As demais pastas previstas em `TECHNICAL_DESIGN.md` (`scripts/`, `data/`, `assets/`, `tests/`) serão criadas nas etapas em que forem necessárias.
 
