@@ -6,5 +6,5 @@
 script = ExtResource("1_bdata")
 type_id = "research_center"
 output_resource = ""
-; Auxiliar (GDD seção 6): desligado por último, depois de torres.
-shutdown_rank = 2
+; Auxiliar (GDD seção 6): desliga primeiro.
+shutdown_rank = 1

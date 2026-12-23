@@ -37,6 +37,8 @@ const ERROR_TEXT := {
 	"phase_limit": "Limite de envio desta fase atingido.",
 	"elevator_limit": "Só é permitido um elevador espacial.",
 	"recovery_limit": "Limite de Estações de Recuperação atingido.",
+	"insufficient_energy": "Energia insuficiente para o próximo ciclo.",
+	"invalid_power_state": "A instalação já está nesse estado.",
 	"max_level": "Nível máximo atingido.",
 	"research_required_1": "Requer Centro de Pesquisa N1 ativo.",
 	"research_required_2": "Requer Centro de Pesquisa N2 ativo.",
@@ -50,6 +52,7 @@ const KIND_COLORS := {
 	"build": Color(0.35, 0.80, 0.45),
 	"confirm": Color(0.30, 0.90, 0.50),
 	"upgrade": Color(0.75, 0.55, 1.00),
+	"power": Color(1.00, 0.85, 0.20),
 	"convert": Color(0.95, 0.80, 0.30),
 	"send": Color(0.35, 0.65, 0.95),
 	"demolish": Color(0.90, 0.35, 0.30),
@@ -162,6 +165,15 @@ static func installation_actions(manager: ConstructionManager, inst_id: int) -> 
 			"enabled": err == "",
 			"reason": err,
 		})
+	var power_err := manager.validate_power(inst_id, not active)
+	actions.append({
+		"kind": "power",
+		"inst_id": inst_id,
+		"on": not active,
+		"label": "Desligar" if active else "Ligar",
+		"enabled": power_err == "",
+		"reason": power_err,
+	})
 	var pending := manager.has_pending_items(inst)
 	actions.append({
 		"kind": "demolish",

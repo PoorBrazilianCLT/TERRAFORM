@@ -69,6 +69,7 @@ func bind(manager: ConstructionManager) -> void:
 	manager.demolition_started.connect(_on_demolition_started)
 	manager.demolition_finished.connect(_on_demolition_finished)
 	manager.installation_shut_down.connect(_on_shut_down)
+	manager.installation_restarted.connect(_on_restarted)
 
 
 func _process(delta: float) -> void:
@@ -155,6 +156,10 @@ func _on_demolition_finished(inst: Installation, refund: Dictionary) -> void:
 
 func _on_shut_down(inst: Installation) -> void:
 	_add_toast("Desligado por falta de energia: %s." % _type_name(inst))
+
+
+func _on_restarted(inst: Installation) -> void:
+	_add_toast("Religado: %s." % _type_name(inst))
 
 
 func _add_operation(inst: Installation, verb: String) -> void:

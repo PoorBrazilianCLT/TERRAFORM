@@ -144,7 +144,16 @@ func _test_hud_scene() -> void:
 	# 3) Painel superior direito: estoque local com os números do gerenciador.
 	hud.refresh(manager, 1000)
 	_check(hud._stock_values["ore"].text == str(manager.stock["ore"]), "estoque local de minério deve bater")
-	_check(hud._stock_values["energy"].text == str(manager.stock["energy"]), "estoque local de energia deve bater")
+	_check(hud._stock_values["energy"].text == "%d (-1 por ciclo)" % manager.stock["energy"],
+		"energia deve mostrar estoque e saldo por ciclo (recebido '%s')" % hud._stock_values["energy"].text)
+	var saved: int = manager.stock["energy"]
+	manager.stock["energy"] = 2
+	hud.refresh(manager, 1000)
+	_check(feedback.last_toast_text().begins_with("A energia vai acabar"), "energia baixa deve gerar aviso")
+	var toasts := feedback.toast_count()
+	hud.refresh(manager, 1000)
+	_check(feedback.toast_count() == toasts, "o aviso não se repete a cada quadro")
+	manager.stock["energy"] = saved
 
 	# 4) Painel inferior esquerdo: abas Instalações / Conversões.
 	_check(hud.current_tab() == 0, "aba padrão deve ser Instalações")

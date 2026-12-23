@@ -302,6 +302,9 @@ func _on_action_chosen(action: Dictionary) -> void:
 		"upgrade":
 			err = manager.upgrade_by_id(action.inst_id)
 			ok = "Evolução iniciada."
+		"power":
+			err = manager.set_power(action.inst_id, action.on)
+			ok = "Instalação ligada." if action.on else "Instalação desligada. Ela só religa pelo seu comando."
 		"convert":
 			err = manager.converter_enqueue_by_id(action.inst_id, action.resource)
 			ok = "Lote enfileirado no conversor."
@@ -343,7 +346,7 @@ func _state_text(inst: Installation) -> String:
 		Installation.State.ACTIVE:
 			return "ativa"
 		Installation.State.INACTIVE:
-			return "desligada"
+			return "desligada por você" if inst.manual_off else "sem energia"
 		Installation.State.DEMOLISHING:
 			return "desmontando"
 		Installation.State.UPGRADING:

@@ -6,4 +6,4 @@
 script = ExtResource("1_bdata")
 type_id = "biomass_producer"
 output_resource = "biomass"
-shutdown_rank = 3
+shutdown_rank = 2

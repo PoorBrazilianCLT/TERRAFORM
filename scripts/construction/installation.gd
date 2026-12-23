@@ -3,7 +3,7 @@ class_name Installation
 extends RefCounted
 
 ## Implantando: não produz nem consome. Ativa: operacional. Desligada: sem energia, não produz nem consome,
-## e não reativa sozinha (GDD seção 6). Desmontando: ainda ocupa o ponto.
+## e religa sozinha quando houver energia, salvo se foi o jogador que desligou (GDD seção 6). Desmontando: ainda ocupa o ponto.
 ## Evoluindo: não opera até concluir.
 enum State { IMPLANTING, ACTIVE, INACTIVE, DEMOLISHING, UPGRADING }
 
@@ -16,6 +16,8 @@ var invested: Dictionary = {"biomass": 0, "energy": 0, "ore": 0}
 var point_index: int
 var footprint: Rect2i
 var state: State = State.IMPLANTING
+## Verdadeiro se o jogador desligou: só ele religa.
+var manual_off := false
 ## Segundos restantes da fase atual (implantação, evolução ou desmontagem).
 var timer: float = 0.0
 ## Duração total da fase atual, para calcular o progresso (apenas leitura para a apresentação).

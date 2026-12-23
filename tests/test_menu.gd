@@ -99,8 +99,8 @@ func _test_installation_actions() -> void:
 	_check(ConstructionMenu.installation_actions(m, id).is_empty(), "conversor implantando não tem ações")
 	m.advance(10.0)
 	var conv := ConstructionMenu.installation_actions(m, id)
-	_check(conv.size() == 4 and conv[0].kind == "convert" and conv[1].kind == "convert", "conversor ativo: 2 conversões + evoluir + desmontar")
-	_check(conv[3].kind == "demolish" and conv[3].enabled, "conversor vazio pode ser desmontado")
+	_check(conv.size() == 5 and conv[0].kind == "convert" and conv[1].kind == "convert", "conversor ativo: 2 conversões + evoluir + desligar + desmontar")
+	_check(conv[4].kind == "demolish" and conv[4].enabled, "conversor vazio pode ser desmontado")
 
 	m.converter_enqueue_by_id(id, "biomass")
 	var pending := ConstructionMenu.installation_actions(m, id)
@@ -110,13 +110,14 @@ func _test_installation_actions() -> void:
 	var eid := m.installation_at_cell(Vector2i(16, 0)).id
 	m.advance(10.0)
 	var elev := ConstructionMenu.installation_actions(m, eid)
-	_check(elev.size() == 5 and elev[0].kind == "send", "elevador ativo: 3 envios + evoluir + desmontar")
+	_check(elev.size() == 6 and elev[0].kind == "send", "elevador ativo: 3 envios + evoluir + desligar + desmontar")
 
 	m.place(2, "generator")
 	var gid := m.installation_at_cell(Vector2i(16, 20)).id
 	m.advance(10.0)
 	var gen := ConstructionMenu.installation_actions(m, gid)
-	_check(gen.size() == 2 and gen[0].kind == "upgrade" and gen[1].kind == "demolish", "gerador ativo: evoluir + desmontar")
+	_check(gen.size() == 3 and gen[0].kind == "upgrade" and gen[1].kind == "power" and gen[2].kind == "demolish",
+		"gerador ativo: evoluir + desligar + desmontar")
 
 
 # --- Tamanho e posição dinâmicos -------------------------------------------------------
@@ -299,10 +300,17 @@ func _test_layer_installation_menu() -> void:
 	layer.manager.advance(10.0)
 	layer.process_tap(center)
 	_check(menu.is_open() and layer._target.kind == "installation", "torre ativa abre menu de ações")
-	_check(_buttons(menu).size() == 3, "torre ativa: evoluir + desmontar + Cancelar")
+	_check(_buttons(menu).size() == 4, "torre ativa: evoluir + desligar + desmontar + Cancelar")
 	_check(_buttons(menu)[0].disabled and _buttons(menu)[0].text.contains("Requer Centro de Pesquisa N2"),
 		"evoluir sem Centro deve aparecer desabilitado com o motivo no botão")
 	_buttons(menu)[1].pressed.emit()
+	_check(layer.manager.installation_at_cell(TERRAIN_CELL).manual_off, "Desligar pelo menu deve desligar a torre")
+	layer.process_tap(center)
+	_check(_buttons(menu)[1].text == "Ligar", "torre desligada deve oferecer Ligar")
+	_buttons(menu)[1].pressed.emit()
+	_check(layer.manager.installation_at_cell(TERRAIN_CELL).state == Installation.State.ACTIVE, "Ligar deve religar")
+	layer.process_tap(center)
+	_buttons(menu)[2].pressed.emit()
 	_check(layer.manager.installation_at_cell(TERRAIN_CELL).state == Installation.State.DEMOLISHING,
 		"desmontar pelo menu deve iniciar a desmontagem")
 

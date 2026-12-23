@@ -7,8 +7,11 @@
 ##   3. Enquanto o consumo das instalações restantes superar a energia disponível, desliga uma
 ##      instalação na ordem do GDD: menor shutdown_rank primeiro; dentro do mesmo rank, a mais recente.
 ##      Geradores (rank 0) nunca são desligados.
+##      (Ordem: auxiliares, extratores e produtores, torres.)
 ##   4. Commit: a produção das instalações que continuam ativas é creditada e o consumo é debitado.
 ##      O estoque de energia nunca fica negativo, pois a etapa 3 garante consumo ≤ disponível.
+##   5. Religamento: sem desligamentos no ciclo, religa no máximo uma instalação, na ordem inversa, se a energia
+##      cobrir energy_reserve_cycles ciclos com ela ligada. As desligadas pelo jogador ficam de fora.
 class_name EconomyManager
 extends RefCounted
 
@@ -19,6 +22,8 @@ const EPS := 0.000001
 signal cycle_completed(report: Dictionary)
 ## Emitido quando uma instalação é desligada por falta de energia.
 signal installation_shut_down(inst: Installation)
+## Emitido quando uma instalação religa sozinha.
+signal installation_restarted(inst: Installation)
 
 var config: EconomyConfig
 ## Estoque central: {biomass, energy, ore} -> int.
@@ -97,11 +102,55 @@ func run_cycle(installations: Array) -> void:
 	for inst in active:
 		if shut.has(inst.id):
 			inst.state = Installation.State.INACTIVE
+			inst.manual_off = false
 			shutdowns += 1
 			installation_shut_down.emit(inst)
 
+	if shutdowns == 0:
+		var candidate := _pick_restart_candidate(installations)
+		if candidate != null and can_sustain(installations, candidate, config.energy_reserve_cycles):
+			candidate.state = Installation.State.ACTIVE
+			installation_restarted.emit(candidate)
+
 	cycles_run += 1
 	cycle_completed.emit({"produced": produced, "consumed_energy": consumed, "shutdowns": shutdowns})
+
+
+## Saldo de energia por ciclo com as instalações ativas agora (geração − consumo).
+func energy_balance(installations: Array) -> int:
+	var total := 0
+	for inst in installations:
+		if inst.state == Installation.State.ACTIVE:
+			total += _net_energy(inst)
+	return total
+
+
+## Verdadeiro se o estoque acaba em menos de energy_reserve_cycles ciclos no saldo atual.
+func is_energy_low(installations: Array) -> bool:
+	return stock["energy"] + energy_balance(installations) * config.energy_reserve_cycles < 0
+
+
+## Verdadeiro se a energia cobre `cycles` ciclos com a instalação `extra` também ligada.
+func can_sustain(installations: Array, extra: Installation, cycles: int) -> bool:
+	return stock["energy"] + (energy_balance(installations) + _net_energy(extra)) * cycles >= 0
+
+
+func _net_energy(inst: Installation) -> int:
+	var building := _building(inst)
+	if building == null:
+		return 0
+	return (_output(inst) if building.output_resource == "energy" else 0) - _consumption_of(inst)
+
+
+## Próxima a religar, na ordem inversa do desligamento: maior rank; empate pela mais antiga. null se nenhuma.
+func _pick_restart_candidate(installations: Array) -> Installation:
+	var best: Installation = null
+	for inst in installations:
+		if inst.state != Installation.State.INACTIVE or inst.manual_off:
+			continue
+		if best == null or _rank(inst) > _rank(best) or (_rank(inst) == _rank(best) and inst.order < best.order):
+			best = inst
+	return best
 
 
 ## Energia disponível no ciclo: estoque + geração das instalações que continuam ativas.

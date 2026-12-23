@@ -19,6 +19,8 @@ signal demolition_started(inst: Installation)
 signal demolition_finished(inst: Installation, refund: Dictionary)
 ## Repassado do EconomyManager: instalação desligada por falta de energia.
 signal installation_shut_down(inst: Installation)
+## Repassado do EconomyManager: instalação que religou sozinha.
+signal installation_restarted(inst: Installation)
 
 var config: ConstructionConfig
 var layout: PathLayout
@@ -72,6 +74,7 @@ func _setup(map_config: MapConfig, cfg: ConstructionConfig, lay: PathLayout, eco
 	economy = econ
 	stock = econ.stock
 	econ.installation_shut_down.connect(func(inst): installation_shut_down.emit(inst))
+	econ.installation_restarted.connect(func(inst): installation_restarted.emit(inst))
 
 
 # --- Consultas de tipo e posição -------------------------------------------------
@@ -283,6 +286,31 @@ func upgrade_by_id(inst_id: int) -> String:
 	inst.timer = config.upgrade_time
 	inst.duration = config.upgrade_time
 	upgrade_started.emit(inst)
+	return ""
+
+
+# --- Ligar e desligar -----------------------------------------------------------------
+
+## Código de erro para ligar (on) ou desligar a instalação ("" = pode). Não altera estado.
+func validate_power(inst_id: int, on: bool) -> String:
+	var inst := installation_by_id(inst_id)
+	if inst == null:
+		return "no_installation"
+	if inst.state != (Installation.State.INACTIVE if on else Installation.State.ACTIVE):
+		return "invalid_power_state"
+	if on and not economy.can_sustain(installations, inst, 1):
+		return "insufficient_energy"
+	return ""
+
+
+## Liga ou desliga por escolha do jogador. O que ele desliga não religa sozinho. Retorna código de erro.
+func set_power(inst_id: int, on: bool) -> String:
+	var err := validate_power(inst_id, on)
+	if err != "":
+		return err
+	var inst := installation_by_id(inst_id)
+	inst.state = Installation.State.ACTIVE if on else Installation.State.INACTIVE
+	inst.manual_off = not on
 	return ""
 
 

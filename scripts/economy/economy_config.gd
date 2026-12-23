@@ -14,6 +14,9 @@ const LEVEL_COUNT := 4
 ## Consumo de energia por ciclo de toda instalação operacional (GDD).
 @export var consumption_by_level: PackedInt32Array = PackedInt32Array([1, 2, 3, 1])
 
+## Reserva de energia, em ciclos, para religar um prédio e para o aviso de falta (GDD seção 6). PROVISIONAL.
+@export var energy_reserve_cycles: int = 3
+
 ## Estoque inicial (GDD seção 6, aprovado).
 @export var initial_biomass: int = 50
 @export var initial_energy: int = 300
@@ -65,6 +68,8 @@ func validate() -> PackedStringArray:
 			errors.append("Lote do elevador deve ser positivo.")
 	if elevator_batch_seconds <= 0.0 or elevator_queue_batches <= 0 or elevator_phase_limit <= 0:
 		errors.append("Parâmetros do elevador inválidos.")
+	if energy_reserve_cycles < 1:
+		errors.append("energy_reserve_cycles deve ser pelo menos 1.")
 	var seen := {}
 	for b in buildings:
 		if b == null or b.type_id == "":

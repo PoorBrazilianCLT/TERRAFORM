@@ -6,5 +6,5 @@
 script = ExtResource("1_bdata")
 type_id = "recovery_station"
 output_resource = ""
-; Auxiliar (GDD seção 6). Efeito de bônus de recuperação ainda não implementado (depende de roubo).
-shutdown_rank = 2
+; Auxiliar (GDD seção 6): desliga primeiro.
+shutdown_rank = 1

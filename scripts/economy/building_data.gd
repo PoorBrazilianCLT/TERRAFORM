@@ -10,5 +10,5 @@ extends Resource
 @export var output_resource: String = ""
 
 ## Ordem de desligamento por falta de energia (GDD seção 6):
-## 1 = torres, 2 = auxiliares, 3 = extratores e produtores de biomassa, 0 = nunca desliga (geradores).
+## 1 = auxiliares, 2 = extratores e produtores de biomassa, 3 = torres (por último), 0 = nunca desliga (geradores).
 @export var shutdown_rank: int = 0

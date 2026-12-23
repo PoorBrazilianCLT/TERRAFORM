@@ -9,6 +9,8 @@ const MARGIN := 10.0
 const PANEL_BG := Color(0.04, 0.07, 0.10, 0.82)
 const PANEL_EDGE := Color(0.20, 0.85, 0.95, 0.75)
 
+const COLOR_WARNING := Color(1.00, 0.35, 0.30)
+
 @export var feedback_path: NodePath = ^"Feedback"
 
 var feedback: ConstructionFeedback
@@ -17,6 +19,8 @@ var _ship_values := {}
 var _stock_values := {}
 var _tab_buttons: Array[Button] = []
 var _tab_index := 0
+## Aviso de energia baixa já mostrado (evita repetir a cada quadro).
+var _energy_low := false
 var _panels: Array[PanelContainer] = []
 
 
@@ -44,8 +48,20 @@ func refresh(manager: ConstructionManager, phase_limit: int) -> void:
 		var sent: int = manager.ship_stock[resource]
 		_ship_values[resource].text = "%d / %d" % [sent, phase_limit]
 		_stock_values[resource].text = str(manager.stock[resource])
+	_refresh_energy(manager)
 	if conversions != null and conversions.visible:
 		conversions.refresh(manager)
+
+
+## Energia: estoque, saldo por ciclo e aviso antes de faltar.
+func _refresh_energy(manager: ConstructionManager) -> void:
+	var label: Label = _stock_values["energy"]
+	label.text = "%d (%+d por ciclo)" % [manager.stock["energy"], manager.economy.energy_balance(manager.installations)]
+	var low := manager.economy.is_energy_low(manager.installations)
+	label.add_theme_color_override("font_color", COLOR_WARNING if low else _resource_color("energy"))
+	if low and not _energy_low:
+		show_message("A energia vai acabar. Construa um gerador ou desligue algo.")
+	_energy_low = low
 
 
 func show_message(text: String) -> void:

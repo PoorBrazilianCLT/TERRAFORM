@@ -6,4 +6,4 @@
 script = ExtResource("1_bdata")
 type_id = "flamethrower"
 output_resource = ""
-shutdown_rank = 1
+shutdown_rank = 3

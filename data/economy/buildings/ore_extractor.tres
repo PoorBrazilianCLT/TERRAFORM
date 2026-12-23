@@ -6,5 +6,5 @@
 script = ExtResource("1_bdata")
 type_id = "ore_extractor"
 output_resource = "ore"
-; Desliga por falta de energia: rank 3 (extratores e produtores, GDD seção 6).
-shutdown_rank = 3
+; Desliga por falta de energia: rank 2 (extratores e produtores, GDD seção 6).
+shutdown_rank = 2

@@ -212,6 +212,25 @@ func _test_integration_services() -> void:
 	_check(e.elevator_service().ship_stock["energy"] == 10 and e.elevator_service().phase_committed["energy"] == 10,
 		"elevador reconstruído continua do total e do limite da fase")
 
+	# Conversor sem energia com fila: não trava. Religa pelo comando e a fila continua.
+	var c := _manager()
+	c.place_on_terrain(CONV_CELL, "matter_converter")
+	c.advance(10.0)
+	var cid := c.installation_at_cell(CONV_CELL).id
+	c.converter_enqueue_by_id(cid, "ore")
+	c.stock["energy"] = 0
+	c.advance(2.0)
+	_check(c.set_power(cid, false) == "", "o jogador pode desligar")
+	c.advance(20.0)
+	_check(c.has_pending_items(c.installation_by_id(cid)), "fila parada enquanto desligado")
+	_check(c.set_power(cid, true) == "insufficient_energy", "sem energia não liga")
+	c.stock["energy"] = 1
+	_check(c.set_power(cid, true) == "", "com energia para o ciclo, liga")
+	_check(c.set_power(cid, true) == "invalid_power_state", "ligar o que já está ligado é recusado")
+	c.advance(3.0)
+	_check(c.stock["energy"] == 6 and not c.has_pending_items(c.installation_by_id(cid)),
+		"o lote continua dos 2 s já processados e gera 5 de energia")
+
 	var g := _manager()
 	_check(g.place(2, "generator") == "", "gerador deve continuar aceito no ponto de biomassa")
 	_check(g.place_on_terrain(Vector2i(16, 20), "generator") == "not_terrain_type", "gerador não vai ao terreno livre")

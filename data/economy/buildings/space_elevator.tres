@@ -6,4 +6,4 @@
 script = ExtResource("1_bdata")
 type_id = "space_elevator"
 output_resource = ""
-shutdown_rank = 2
+shutdown_rank = 1

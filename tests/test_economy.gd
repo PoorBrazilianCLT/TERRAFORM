@@ -22,7 +22,8 @@ func _initialize() -> void:
 	_test_generator_never_shut_down()
 	_test_shutdown_priority()
 	_test_determinism_independent_of_list_order()
-	_test_no_automatic_reactivation()
+	_test_automatic_restart()
+	_test_balance_and_warning()
 	_test_stock_never_negative()
 	_test_integration_with_construction()
 
@@ -198,22 +199,20 @@ func _test_generator_never_shut_down() -> void:
 
 
 func _test_shutdown_priority() -> void:
-	# Torre (rank 1) deve ser desligada antes do extrator (rank 3), mesmo sendo mais recente.
-	var cfg := _econ_config()
-	var tower := BuildingData.new()
-	tower.type_id = "tower"
-	tower.output_resource = ""
-	tower.shutdown_rank = 1
-	cfg.buildings.append(tower)
-	var e := EconomyManager.create(cfg)
-	e.stock["energy"] = 1
-	var extractor := _inst("ore_extractor", 1, Installation.State.ACTIVE)
-	var t := _inst("tower", 2, Installation.State.ACTIVE)
-	e.run_cycle([extractor, t])
-	# Consumo 2, disponível 1: desliga a torre (rank 1) e sobra consumo 1 ≤ 1.
-	_check(t.state == Installation.State.INACTIVE, "torre (rank 1) deve ser desligada primeiro")
-	_check(extractor.state == Installation.State.ACTIVE, "extrator não deve ser desligado se a torre já resolve")
-	_check(e.stock["energy"] == 0, "energia final deve ser 0")
+	# GDD seção 6: auxiliares, depois extratores e produtores, e torres por último, seja qual for a ordem de criação.
+	var tower := _inst("laser", 4, Installation.State.ACTIVE)
+	var extractor := _inst("ore_extractor", 3, Installation.State.ACTIVE)
+	var aux_old := _inst("space_elevator", 1, Installation.State.ACTIVE)
+	var aux_new := _inst("matter_converter", 2, Installation.State.ACTIVE)
+	var list := [tower, extractor, aux_old, aux_new]
+	var expected := [aux_new, aux_old, extractor, tower]
+	for i in 4:
+		for inst in list:
+			inst.state = Installation.State.ACTIVE
+		_economy(3 - i).run_cycle(list)
+		for j in 4:
+			_check((expected[j].state == Installation.State.INACTIVE) == (j <= i),
+				"com %d de energia, desligamento %d deve seguir a ordem do GDD" % [3 - i, j + 1])
 
 
 # --- Determinismo -------------------------------------------------------------
@@ -234,17 +233,49 @@ func _test_determinism_independent_of_list_order() -> void:
 		_check(list_a[i].state == list_b[2 - i].state, "estados devem ser iguais independentemente da ordem")
 
 
-# --- Sem religamento automático -------------------------------------------------
+# --- Religamento automático -----------------------------------------------------
 
-func _test_no_automatic_reactivation() -> void:
+func _test_automatic_restart() -> void:
 	var e := _economy(0)
+	var tower_old := _inst("laser", 2, Installation.State.ACTIVE)
+	var tower_new := _inst("laser", 4, Installation.State.ACTIVE)
 	var ore := _inst("ore_extractor", 1, Installation.State.ACTIVE)
-	e.run_cycle([ore])
-	_check(ore.state == Installation.State.INACTIVE, "pré-condição: desligado")
+	var aux := _inst("space_elevator", 3, Installation.State.ACTIVE)
+	var list := [aux, ore, tower_new, tower_old]
+	var restarted := []
+	e.installation_restarted.connect(func(i): restarted.append(i))
+	e.run_cycle(list)
+	_check(list.all(func(i): return i.state == Installation.State.INACTIVE), "pré-condição: tudo desligado")
+	e.run_cycle(list)
+	_check(restarted.is_empty(), "sem energia nada religa")
+	e.stock["energy"] = 2
+	e.run_cycle(list)
+	_check(restarted.is_empty(), "2 de energia não cobrem 3 ciclos de consumo 1")
+	e.stock["energy"] = 3
+	e.run_cycle(list)
+	_check(restarted == [tower_old], "3 de energia religam a torre mais antiga")
 	e.stock["energy"] = 500
-	e.run_cycle([ore])
-	e.run_cycle([ore])
-	_check(ore.state == Installation.State.INACTIVE, "desligada não pode religar sozinha, mesmo com energia disponível")
+	for i in 3:
+		e.run_cycle(list)
+		_check(restarted.size() == 2 + i, "religa uma por ciclo")
+	_check(restarted == [tower_old, tower_new, ore, aux], "ordem de religamento: torres, extrator, auxiliar")
+
+	var manual := _inst("laser", 1, Installation.State.INACTIVE)
+	manual.manual_off = true
+	var rich := _economy()
+	rich.run_cycle([manual])
+	_check(manual.state == Installation.State.INACTIVE, "o que o jogador desligou não religa sozinho")
+
+
+func _test_balance_and_warning() -> void:
+	var e := _economy(5)
+	var list := [_inst("generator", 1, Installation.State.ACTIVE), _inst("ore_extractor", 2, Installation.State.ACTIVE, 3)]
+	_check(e.energy_balance(list) == 6, "gerador N1 (+9) e extrator N3 (-3) = +6")
+	_check(not e.is_energy_low(list), "saldo positivo não avisa")
+	list[0].state = Installation.State.INACTIVE
+	_check(e.energy_balance(list) == -3 and e.is_energy_low(list), "5 de energia a -3 por ciclo deve avisar")
+	e.stock["energy"] = 9
+	_check(not e.is_energy_low(list), "9 de energia cobrem 3 ciclos")
 
 
 # --- Estoque nunca negativo ----------------------------------------------------
