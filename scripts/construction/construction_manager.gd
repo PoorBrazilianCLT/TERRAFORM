@@ -13,6 +13,8 @@ const EPS := 0.000001
 ## Eventos para a apresentação. Só informam; nunca alteram regras.
 signal construction_started(inst: Installation)
 signal construction_finished(inst: Installation)
+signal upgrade_started(inst: Installation)
+signal upgrade_finished(inst: Installation)
 signal demolition_started(inst: Installation)
 signal demolition_finished(inst: Installation, refund: Dictionary)
 ## Repassado do EconomyManager: instalação desligada por falta de energia.
@@ -187,6 +189,8 @@ func _validate_footprint(fp: Rect2i, type_id: String) -> String:
 	for inst in installations:
 		if inst.footprint.intersects(fp):
 			return "footprint_overlap"
+	if config.research_required_types.has(type_id) and active_research_level() < 1:
+		return "research_required_1"
 	if not can_afford(cost()):
 		return "insufficient_resources"
 	return ""
@@ -225,6 +229,7 @@ func _create(type_id: String, point_index: int, fp: Rect2i) -> void:
 	inst.state = Installation.State.IMPLANTING
 	inst.timer = config.build_time
 	inst.duration = config.build_time
+	inst.invested = price
 	inst.order = _next_order
 	_next_order += 1
 	installations.append(inst)
@@ -233,6 +238,52 @@ func _create(type_id: String, point_index: int, fp: Rect2i) -> void:
 	elif type_id == "space_elevator":
 		_services[inst.id] = SpaceElevator.new(inst.id, ship_stock, phase_committed)
 	construction_started.emit(inst)
+
+
+# --- Evolução ----------------------------------------------------------------------
+
+## Maior nível entre os Centros de Pesquisa ativos; 0 se nenhum.
+func active_research_level() -> int:
+	var best := 0
+	for inst in installations:
+		if inst.type_id == "research_center" and inst.state == Installation.State.ACTIVE:
+			best = maxi(best, inst.level)
+	return best
+
+
+## Código de erro para evoluir a instalação ao próximo nível ("" = pode). Não altera estado.
+func validate_upgrade(inst_id: int) -> String:
+	var inst := installation_by_id(inst_id)
+	if inst == null:
+		return "no_installation"
+	if inst.state != Installation.State.ACTIVE:
+		return "not_active"
+	var target := inst.level + 1
+	if target > config.max_upgrade_level():
+		return "max_level"
+	# O próprio Centro evolui sem depender de outro.
+	if inst.type_id != "research_center" and active_research_level() < target:
+		return "research_required_%d" % target
+	if not can_afford(config.upgrade_cost(target)):
+		return "insufficient_resources"
+	return ""
+
+
+## Inicia a evolução e debita o custo. A instalação não opera até concluir. Retorna código de erro.
+func upgrade_by_id(inst_id: int) -> String:
+	var err := validate_upgrade(inst_id)
+	if err != "":
+		return err
+	var inst := installation_by_id(inst_id)
+	var price := config.upgrade_cost(inst.level + 1)
+	for resource in RESOURCES:
+		stock[resource] -= price[resource]
+		inst.invested[resource] += price[resource]
+	inst.state = Installation.State.UPGRADING
+	inst.timer = config.upgrade_time
+	inst.duration = config.upgrade_time
+	upgrade_started.emit(inst)
+	return ""
 
 
 # --- Desmontagem -------------------------------------------------------------------
@@ -280,8 +331,13 @@ func advance(delta: float) -> void:
 			inst.state = Installation.State.ACTIVE
 			inst.timer = 0.0
 			construction_finished.emit(inst)
+		elif inst.state == Installation.State.UPGRADING:
+			inst.level += 1
+			inst.state = Installation.State.ACTIVE
+			inst.timer = 0.0
+			upgrade_finished.emit(inst)
 		else:
-			var refund := _refund()
+			var refund := _refund(inst)
 			installations.erase(inst)
 			_services.erase(inst.id)
 			demolition_finished.emit(inst, refund)
@@ -418,11 +474,10 @@ func elevator_service() -> SpaceElevator:
 	return null
 
 
-func _refund() -> Dictionary:
-	var price := cost()
+func _refund(inst: Installation) -> Dictionary:
 	var refund := {}
 	for resource in RESOURCES:
-		refund[resource] = floori(price[resource] * config.refund_ratio)
+		refund[resource] = floori(inst.invested[resource] * config.refund_ratio)
 		stock[resource] += refund[resource]
 	return refund
 

@@ -27,7 +27,9 @@ const RESOURCE_LABELS := {
 @export var build_time: float = 10.0
 ## Desmontagem: 10 s (GDD seção 5).
 @export var demolish_time: float = 10.0
-## Devolução na desmontagem: 50% do custo original (GDD seção 5).
+## Evolução: 10 s (GDD seção 5).
+@export var upgrade_time: float = 10.0
+## Devolução na desmontagem: 50% de tudo o que foi gasto no prédio (GDD seção 5).
 @export var refund_ratio: float = 0.5
 
 ## Footprint de referência 4×4 (GDD seção 4). PROVISIONAL: âncora no canto superior esquerdo.
@@ -39,6 +41,16 @@ const RESOURCE_LABELS := {
 @export var cost_biomass: int = 0
 @export var cost_energy: int = 50
 @export var cost_ore: int = 50
+
+## Custo integral do nível de destino, a partir do N2 (GDD seção 6). O tamanho define o nível máximo por evolução (N3).
+## PROVISIONAL: valores sujeitos a balanceamento.
+@export var upgrade_energy: PackedInt32Array = PackedInt32Array([100, 150])
+@export var upgrade_ore: PackedInt32Array = PackedInt32Array([100, 150])
+
+## Tipos que exigem Centro de Pesquisa N1 ativo para serem construídos (GDD seção 7: só as torres comuns).
+@export var research_required_types: PackedStringArray = PackedStringArray([
+	"machine_gun", "laser", "flamethrower", "missile_launcher",
+])
 
 ## Tipos permitidos por ponto de extração (GDD seções 5 e 6: produção só nos pontos).
 @export var ore_point_types: PackedStringArray = PackedStringArray(["ore_extractor"])
@@ -52,6 +64,16 @@ const RESOURCE_LABELS := {
 @export var recovery_station_limit: int = 2
 
 
+## Nível máximo alcançável por evolução.
+func max_upgrade_level() -> int:
+	return upgrade_energy.size() + 1
+
+
+## Custo para evoluir até target_level (2..max_upgrade_level).
+func upgrade_cost(target_level: int) -> Dictionary:
+	return {"biomass": 0, "energy": upgrade_energy[target_level - 2], "ore": upgrade_ore[target_level - 2]}
+
+
 ## Retorna erros de configuração. Lista vazia = válida.
 func validate() -> PackedStringArray:
 	var errors := PackedStringArray()
@@ -59,6 +81,13 @@ func validate() -> PackedStringArray:
 		errors.append("build_time deve ser > 0.")
 	if demolish_time <= 0.0:
 		errors.append("demolish_time deve ser > 0.")
+	if upgrade_time <= 0.0:
+		errors.append("upgrade_time deve ser > 0.")
+	if upgrade_energy.size() != upgrade_ore.size():
+		errors.append("upgrade_energy e upgrade_ore devem ter o mesmo tamanho.")
+	for v in upgrade_energy + upgrade_ore:
+		if v < 0:
+			errors.append("Custo de evolução não pode ser negativo.")
 	if refund_ratio < 0.0 or refund_ratio > 1.0:
 		errors.append("refund_ratio deve estar entre 0 e 1; recebido %f." % refund_ratio)
 	if footprint_size.x <= 0 or footprint_size.y <= 0:

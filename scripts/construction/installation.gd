@@ -4,16 +4,19 @@ extends RefCounted
 
 ## Implantando: não produz nem consome. Ativa: operacional. Desligada: sem energia, não produz nem consome,
 ## e não reativa sozinha (GDD seção 6). Desmontando: ainda ocupa o ponto.
-enum State { IMPLANTING, ACTIVE, INACTIVE, DEMOLISHING }
+## Evoluindo: não opera até concluir.
+enum State { IMPLANTING, ACTIVE, INACTIVE, DEMOLISHING, UPGRADING }
 
 var id: int
 var type_id: String
-## Nível atual (1 a 4). Evolução ainda não implementada: sempre 1.
+## Nível atual (1 a 4). Sobe só ao concluir a evolução.
 var level: int = 1
+## Tudo o que foi gasto nesta instalação (construção e evoluções), base da devolução na desmontagem.
+var invested: Dictionary = {"biomass": 0, "energy": 0, "ore": 0}
 var point_index: int
 var footprint: Rect2i
 var state: State = State.IMPLANTING
-## Segundos restantes da fase atual (implantação ou desmontagem).
+## Segundos restantes da fase atual (implantação, evolução ou desmontagem).
 var timer: float = 0.0
 ## Duração total da fase atual, para calcular o progresso (apenas leitura para a apresentação).
 var duration: float = 0.0

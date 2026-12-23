@@ -34,6 +34,13 @@ func _run() -> void:
 	quit(1 if _failures > 0 else 0)
 
 
+## Configuração sem a exigência do Centro de Pesquisa: aqui se testa posição e interface. A exigência é coberta por test_upgrade.gd.
+func _con_free() -> ConstructionConfig:
+	var cfg := (load(CON_PATH) as ConstructionConfig).duplicate() as ConstructionConfig
+	cfg.research_required_types = PackedStringArray()
+	return cfg
+
+
 func _check(condition: bool, label: String) -> void:
 	_checks += 1
 	if not condition:
@@ -42,7 +49,7 @@ func _check(condition: bool, label: String) -> void:
 
 
 func _manager() -> ConstructionManager:
-	return ConstructionManager.create(load(MAP_PATH) as MapConfig, load(CON_PATH) as ConstructionConfig,
+	return ConstructionManager.create(load(MAP_PATH) as MapConfig, _con_free(),
 		load(ECON_PATH) as EconomyConfig)
 
 
@@ -92,8 +99,8 @@ func _test_installation_actions() -> void:
 	_check(ConstructionMenu.installation_actions(m, id).is_empty(), "conversor implantando não tem ações")
 	m.advance(10.0)
 	var conv := ConstructionMenu.installation_actions(m, id)
-	_check(conv.size() == 3 and conv[0].kind == "convert" and conv[1].kind == "convert", "conversor ativo: 2 conversões + desmontar")
-	_check(conv[2].kind == "demolish" and conv[2].enabled, "conversor vazio pode ser desmontado")
+	_check(conv.size() == 4 and conv[0].kind == "convert" and conv[1].kind == "convert", "conversor ativo: 2 conversões + evoluir + desmontar")
+	_check(conv[3].kind == "demolish" and conv[3].enabled, "conversor vazio pode ser desmontado")
 
 	m.converter_enqueue_by_id(id, "biomass")
 	var pending := ConstructionMenu.installation_actions(m, id)
@@ -103,13 +110,13 @@ func _test_installation_actions() -> void:
 	var eid := m.installation_at_cell(Vector2i(16, 0)).id
 	m.advance(10.0)
 	var elev := ConstructionMenu.installation_actions(m, eid)
-	_check(elev.size() == 4 and elev[0].kind == "send", "elevador ativo: 3 envios + desmontar")
+	_check(elev.size() == 5 and elev[0].kind == "send", "elevador ativo: 3 envios + evoluir + desmontar")
 
 	m.place(2, "generator")
 	var gid := m.installation_at_cell(Vector2i(16, 20)).id
 	m.advance(10.0)
 	var gen := ConstructionMenu.installation_actions(m, gid)
-	_check(gen.size() == 1 and gen[0].kind == "demolish", "gerador ativo: só desmontar")
+	_check(gen.size() == 2 and gen[0].kind == "upgrade" and gen[1].kind == "demolish", "gerador ativo: evoluir + desmontar")
 
 
 # --- Tamanho e posição dinâmicos -------------------------------------------------------
@@ -199,7 +206,7 @@ func _build_scene() -> Array:
 	var layer := ConstructionLayer.new()
 	layer.name = "Construction"
 	layer.map_config = load(MAP_PATH) as MapConfig
-	layer.construction_config = load(CON_PATH) as ConstructionConfig
+	layer.construction_config = _con_free()
 	layer.economy_config = load(ECON_PATH) as EconomyConfig
 	main.add_child(layer)
 	main.add_child(hud)
@@ -292,8 +299,10 @@ func _test_layer_installation_menu() -> void:
 	layer.manager.advance(10.0)
 	layer.process_tap(center)
 	_check(menu.is_open() and layer._target.kind == "installation", "torre ativa abre menu de ações")
-	_check(_buttons(menu).size() == 2, "torre ativa: desmontar + Cancelar")
-	_buttons(menu)[0].pressed.emit()
+	_check(_buttons(menu).size() == 3, "torre ativa: evoluir + desmontar + Cancelar")
+	_check(_buttons(menu)[0].disabled and _buttons(menu)[0].text.contains("Requer Centro de Pesquisa N2"),
+		"evoluir sem Centro deve aparecer desabilitado com o motivo no botão")
+	_buttons(menu)[1].pressed.emit()
 	_check(layer.manager.installation_at_cell(TERRAIN_CELL).state == Installation.State.DEMOLISHING,
 		"desmontar pelo menu deve iniciar a desmontagem")
 

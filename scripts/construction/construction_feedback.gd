@@ -64,6 +64,8 @@ func bind(manager: ConstructionManager) -> void:
 	_manager = manager
 	manager.construction_started.connect(_on_construction_started)
 	manager.construction_finished.connect(_on_construction_finished)
+	manager.upgrade_started.connect(_on_upgrade_started)
+	manager.upgrade_finished.connect(_on_upgrade_finished)
 	manager.demolition_started.connect(_on_demolition_started)
 	manager.demolition_finished.connect(_on_demolition_finished)
 	manager.installation_shut_down.connect(_on_shut_down)
@@ -93,7 +95,7 @@ func refresh() -> void:
 		var progress := _manager.get_progress(inst)
 		op.bar.value = progress * 100.0
 		op.label.text = "%s: %s N%d (%d s restantes)" % [
-			op.verb, _type_name(inst), inst.level, ceili(inst.timer)]
+			op.verb, _type_name(inst), _shown_level(inst), ceili(inst.timer)]
 
 
 func operation_count() -> int:
@@ -124,6 +126,21 @@ func _on_construction_started(inst: Installation) -> void:
 func _on_construction_finished(inst: Installation) -> void:
 	_remove_operation(inst)
 	_add_toast("Construção concluída: %s." % _type_name(inst))
+
+
+func _on_upgrade_started(inst: Installation) -> void:
+	_add_operation(inst, "Evoluindo")
+	_add_toast("Evolução iniciada: %s para N%d (%d s)." % [_type_name(inst), _shown_level(inst), int(inst.duration)])
+
+
+func _on_upgrade_finished(inst: Installation) -> void:
+	_remove_operation(inst)
+	_add_toast("Evolução concluída: %s N%d." % [_type_name(inst), inst.level])
+
+
+## Durante a evolução mostra o nível de destino.
+func _shown_level(inst: Installation) -> int:
+	return inst.level + 1 if inst.state == Installation.State.UPGRADING else inst.level
 
 
 func _on_demolition_started(inst: Installation) -> void:

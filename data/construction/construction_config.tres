@@ -7,6 +7,7 @@ script = ExtResource("1_conscfg")
 ; Tempos e devolução: GDD seção 5.
 build_time = 10.0
 demolish_time = 10.0
+upgrade_time = 10.0
 refund_ratio = 0.5
 ; Custo N1 do GDD (aprovado). Footprint 4×4 é referência do GDD; a âncora (canto superior esquerdo) é PROVISIONAL.
 footprint_size = Vector2i(4, 4)
@@ -15,6 +16,11 @@ divider_tolerance = 0.2
 cost_biomass = 0
 cost_energy = 50
 cost_ore = 50
+; PROVISIONAL: custo integral do nível de destino, N2 e N3 (GDD seção 6).
+upgrade_energy = PackedInt32Array(100, 150)
+upgrade_ore = PackedInt32Array(100, 150)
+; Só as torres comuns exigem Centro de Pesquisa para o N1 (GDD seção 7).
+research_required_types = PackedStringArray("machine_gun", "laser", "flamethrower", "missile_launcher")
 ; Pontos de extração: minério → extrator; biomassa → produtor ou gerador (GDD seção 5).
 ore_point_types = PackedStringArray("ore_extractor")
 biomass_point_types = PackedStringArray("biomass_producer", "generator")

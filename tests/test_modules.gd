@@ -33,6 +33,13 @@ func _run() -> void:
 	quit(1 if _failures > 0 else 0)
 
 
+## Configuração sem a exigência do Centro de Pesquisa: aqui se testa posição e interface. A exigência é coberta por test_upgrade.gd.
+func _con_free() -> ConstructionConfig:
+	var cfg := (load(CON_PATH) as ConstructionConfig).duplicate() as ConstructionConfig
+	cfg.research_required_types = PackedStringArray()
+	return cfg
+
+
 func _check(condition: bool, label: String) -> void:
 	_checks += 1
 	if not condition:
@@ -41,7 +48,7 @@ func _check(condition: bool, label: String) -> void:
 
 
 func _manager() -> ConstructionManager:
-	return ConstructionManager.create(load(MAP_PATH) as MapConfig, load(CON_PATH) as ConstructionConfig,
+	return ConstructionManager.create(load(MAP_PATH) as MapConfig, _con_free(),
 		load(ECON_PATH) as EconomyConfig)
 
 
@@ -104,7 +111,7 @@ func _build_scene() -> Array:
 	var layer := ConstructionLayer.new()
 	layer.name = "Construction"
 	layer.map_config = load(MAP_PATH) as MapConfig
-	layer.construction_config = load(CON_PATH) as ConstructionConfig
+	layer.construction_config = _con_free()
 	layer.economy_config = load(ECON_PATH) as EconomyConfig
 	main.add_child(layer)
 	main.add_child(hud)

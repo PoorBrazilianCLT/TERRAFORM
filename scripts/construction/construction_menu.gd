@@ -37,6 +37,10 @@ const ERROR_TEXT := {
 	"phase_limit": "Limite de envio desta fase atingido.",
 	"elevator_limit": "Só é permitido um elevador espacial.",
 	"recovery_limit": "Limite de Estações de Recuperação atingido.",
+	"max_level": "Nível máximo atingido.",
+	"research_required_1": "Requer Centro de Pesquisa N1 ativo.",
+	"research_required_2": "Requer Centro de Pesquisa N2 ativo.",
+	"research_required_3": "Requer Centro de Pesquisa N3 ativo.",
 	"has_pending_items": "Esvazie a fila antes de desmontar.",
 	"no_item": "Item não encontrado na fila.",
 	"unknown_action": "Ação desconhecida.",
@@ -45,6 +49,7 @@ const ERROR_TEXT := {
 const KIND_COLORS := {
 	"build": Color(0.35, 0.80, 0.45),
 	"confirm": Color(0.30, 0.90, 0.50),
+	"upgrade": Color(0.75, 0.55, 1.00),
 	"convert": Color(0.95, 0.80, 0.30),
 	"send": Color(0.35, 0.65, 0.95),
 	"demolish": Color(0.90, 0.35, 0.30),
@@ -97,15 +102,14 @@ static func preview_title(config: ConstructionConfig, type_id: String, err: Stri
 
 ## Custo em texto (só recursos com valor maior que zero).
 static func cost_text(config: ConstructionConfig) -> String:
+	return price_text({"biomass": config.cost_biomass, "energy": config.cost_energy, "ore": config.cost_ore})
+
+
+static func price_text(price: Dictionary) -> String:
 	var parts: Array[String] = []
-	var costs := [
-		[config.cost_biomass, "biomass"],
-		[config.cost_energy, "energy"],
-		[config.cost_ore, "ore"],
-	]
-	for pair in costs:
-		if pair[0] > 0:
-			parts.append("%d %s" % [pair[0], ConstructionConfig.RESOURCE_LABELS[pair[1]]])
+	for resource in price:
+		if price[resource] > 0:
+			parts.append("%d %s" % [price[resource], ConstructionConfig.RESOURCE_LABELS[resource]])
 	return "sem custo" if parts.is_empty() else ", ".join(PackedStringArray(parts))
 
 
@@ -119,7 +123,7 @@ static func _build_action(type_id: String, err: String) -> Dictionary:
 	}
 
 
-## Ações de uma instalação existente, pelo id. Em implantação ou desmontagem não há ações.
+## Ações de uma instalação existente, pelo id. Em implantação, evolução ou desmontagem não há ações.
 static func installation_actions(manager: ConstructionManager, inst_id: int) -> Array[Dictionary]:
 	var actions: Array[Dictionary] = []
 	var inst := manager.installation_by_id(inst_id)
@@ -127,6 +131,7 @@ static func installation_actions(manager: ConstructionManager, inst_id: int) -> 
 		return actions
 	if inst.state != Installation.State.ACTIVE and inst.state != Installation.State.INACTIVE:
 		return actions
+	var active := inst.state == Installation.State.ACTIVE
 	if inst.type_id == "matter_converter":
 		for resource in ["biomass", "ore"]:
 			actions.append({
@@ -134,8 +139,8 @@ static func installation_actions(manager: ConstructionManager, inst_id: int) -> 
 				"inst_id": inst_id,
 				"resource": resource,
 				"label": "Converter biomassa" if resource == "biomass" else "Converter minério",
-				"enabled": true,
-				"reason": "",
+				"enabled": active,
+				"reason": "" if active else "not_active",
 			})
 	elif inst.type_id == "space_elevator":
 		for resource in EconomyConfig.RESOURCES:
@@ -144,9 +149,19 @@ static func installation_actions(manager: ConstructionManager, inst_id: int) -> 
 				"inst_id": inst_id,
 				"resource": resource,
 				"label": "Enviar %s à nave" % ConstructionConfig.RESOURCE_LABELS[resource],
-				"enabled": true,
-				"reason": "",
+				"enabled": active,
+				"reason": "" if active else "not_active",
 			})
+	var target := inst.level + 1
+	if target <= manager.config.max_upgrade_level():
+		var err := manager.validate_upgrade(inst_id)
+		actions.append({
+			"kind": "upgrade",
+			"inst_id": inst_id,
+			"label": "Evoluir para N%d\n%s" % [target, price_text(manager.config.upgrade_cost(target))],
+			"enabled": err == "",
+			"reason": err,
+		})
 	var pending := manager.has_pending_items(inst)
 	actions.append({
 		"kind": "demolish",
@@ -275,7 +290,10 @@ func _make_button(action: Dictionary) -> Button:
 	if b.disabled:
 		var reason := str(action.get("reason", ""))
 		if reason != "":
-			b.tooltip_text = error_text(reason)
+			# Em toque não há hover: o motivo aparece no próprio botão, em linhas que não alargam o menu.
+			b.text += "\n" + error_text(reason)
+			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			b.add_theme_font_size_override("font_size", 13)
 	b.pressed.connect(_on_action_pressed.bind(action))
 	return b
 

@@ -204,7 +204,7 @@ func _open_installation_menu(inst: Installation) -> void:
 	if actions.is_empty():
 		_report_text("Em andamento: %d%%." % int(manager.get_progress(inst) * 100.0))
 		return
-	var title := "%s (%s)" % [ConstructionConfig.TYPE_LABELS.get(inst.type_id, inst.type_id), _state_text(inst)]
+	var title := "%s N%d (%s)" % [ConstructionConfig.TYPE_LABELS.get(inst.type_id, inst.type_id), inst.level, _state_text(inst)]
 	_open_menu({"kind": "installation", "id": inst.id}, title, actions, inst.footprint, selection_color)
 
 
@@ -299,6 +299,9 @@ func _on_action_chosen(action: Dictionary) -> void:
 		"demolish":
 			err = manager.demolish_by_id(action.inst_id)
 			ok = "Desmontagem iniciada."
+		"upgrade":
+			err = manager.upgrade_by_id(action.inst_id)
+			ok = "Evolução iniciada."
 		"convert":
 			err = manager.converter_enqueue_by_id(action.inst_id, action.resource)
 			ok = "Lote enfileirado no conversor."
@@ -343,6 +346,8 @@ func _state_text(inst: Installation) -> String:
 			return "desligada"
 		Installation.State.DEMOLISHING:
 			return "desmontando"
+		Installation.State.UPGRADING:
+			return "evoluindo"
 		_:
 			return "implantando"
 
@@ -372,10 +377,14 @@ func _draw() -> void:
 	# Instalações: área com a cor do estado, desenho do tipo e ícone discreto na base.
 	for inst in manager.installations:
 		_draw_area(inst.footprint, tile, _state_color(inst))
-		var alpha := 0.55 if inst.state == Installation.State.IMPLANTING else 1.0
+		var alpha := 0.55 if inst.state != Installation.State.ACTIVE else 1.0
 		ConstructionArt.draw_building(self, inst.footprint, tile, inst.type_id, alpha)
 		var base := _base_point(inst.footprint, tile)
 		ConstructionArt.draw_category_icon(self, base, ConstructionArt.category_for_type(inst.type_id), tile.y * 0.32)
+		draw_string_outline(ThemeDB.fallback_font, base + Vector2(tile.x * 0.25, 0), "N%d" % inst.level,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 4, Color.BLACK)
+		draw_string(ThemeDB.fallback_font, base + Vector2(tile.x * 0.25, 0), "N%d" % inst.level,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
 
 	# Pré-visualização: módulo verde (válido) ou vermelho (inválido), com o nome acima.
 	if not _preview.is_empty():

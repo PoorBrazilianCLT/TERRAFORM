@@ -25,6 +25,13 @@ func _run() -> void:
 	quit(1 if _failures > 0 else 0)
 
 
+## Configuração sem a exigência do Centro de Pesquisa: aqui se testa posição e interface. A exigência é coberta por test_upgrade.gd.
+func _con_free() -> ConstructionConfig:
+	var cfg := (load(CON_PATH) as ConstructionConfig).duplicate() as ConstructionConfig
+	cfg.research_required_types = PackedStringArray()
+	return cfg
+
+
 func _check(condition: bool, label: String) -> void:
 	_checks += 1
 	if not condition:
@@ -75,7 +82,7 @@ func _test_point_layout() -> void:
 
 # 10 (conversões) Lista da aba Conversões.
 func _test_conversion_list() -> void:
-	var m := ConstructionManager.create(load(MAP_PATH) as MapConfig, load(CON_PATH) as ConstructionConfig,
+	var m := ConstructionManager.create(load(MAP_PATH) as MapConfig, _con_free(),
 		load(ECON_PATH) as EconomyConfig)
 	_check(ConversionList.describe(m).is_empty(), "sem conversor não há linhas")
 	m.place_on_terrain(Vector2i(12, 0), "matter_converter")
@@ -98,7 +105,7 @@ func _test_hud_scene() -> void:
 	var layer := ConstructionLayer.new()
 	layer.name = "Construction"
 	layer.map_config = load(MAP_PATH) as MapConfig
-	layer.construction_config = load(CON_PATH) as ConstructionConfig
+	layer.construction_config = _con_free()
 	layer.economy_config = load(ECON_PATH) as EconomyConfig
 	main.add_child(layer)
 	var hud_layer := CanvasLayer.new()

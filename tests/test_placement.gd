@@ -36,6 +36,13 @@ func _run() -> void:
 	quit(1 if _failures > 0 else 0)
 
 
+## Configuração sem a exigência do Centro de Pesquisa: aqui se testa posição e interface. A exigência é coberta por test_upgrade.gd.
+func _con_free() -> ConstructionConfig:
+	var cfg := (load(CON_PATH) as ConstructionConfig).duplicate() as ConstructionConfig
+	cfg.research_required_types = PackedStringArray()
+	return cfg
+
+
 func _check(condition: bool, label: String) -> void:
 	_checks += 1
 	if not condition:
@@ -44,7 +51,7 @@ func _check(condition: bool, label: String) -> void:
 
 
 func _manager(stock_ore := 300) -> ConstructionManager:
-	var m := ConstructionManager.create(load(MAP_PATH) as MapConfig, load(CON_PATH) as ConstructionConfig,
+	var m := ConstructionManager.create(load(MAP_PATH) as MapConfig, _con_free(),
 		load(ECON_PATH) as EconomyConfig)
 	m.stock["ore"] = stock_ore
 	return m
