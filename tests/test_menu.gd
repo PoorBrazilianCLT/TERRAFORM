@@ -106,7 +106,7 @@ func _test_installation_actions() -> void:
 	_check(elev.size() == 4 and elev[0].kind == "send", "elevador ativo: 3 envios + desmontar")
 
 	m.place(2, "generator")
-	var gid := m.installation_at_cell(Vector2i(20, 16)).id
+	var gid := m.installation_at_cell(Vector2i(16, 20)).id
 	m.advance(10.0)
 	var gen := ConstructionMenu.installation_actions(m, gid)
 	_check(gen.size() == 1 and gen[0].kind == "demolish", "gerador ativo: só desmontar")
@@ -270,7 +270,7 @@ func _test_layer_terrain_menu() -> void:
 	_check(not layer._has_selection and layer._preview.is_empty(), "após confirmar, seleção e pré-visualização devem ser limpas")
 
 	# Terreno sobre o caminho: o menu não deve oferecer nada habilitado (todas bloqueadas pelo caminho).
-	var path_center := layer.area_screen_center(Rect2i(Vector2i(5, 3), Vector2i.ONE))
+	var path_center := layer.area_screen_center(Rect2i(Vector2i(3, 5), Vector2i.ONE))
 	layer.process_tap(path_center)
 	_check(menu.is_open() and _buttons(menu)[0].disabled, "terreno no caminho deve oferecer opções desabilitadas")
 	layer.process_tap(Vector2(5, 700))

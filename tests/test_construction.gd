@@ -120,8 +120,8 @@ func _test_placement_rules() -> void:
 	# Ponto fora da grade é rejeitado pela configuração do mapa (o gerenciador não é criado).
 	_check(_manager_with([Vector2i(24, 24)], []) == null, "ponto fora da grade deve invalidar a configuração")
 
-	# Área sobre o caminho: módulo (4,0) inteiramente no corredor.
-	var path_map := _manager_with([Vector2i(4, 0)], [])
+	# Área sobre o caminho: módulo (0,1) inteiramente no corredor.
+	var path_map := _manager_with([Vector2i(0, 4)], [])
 	_check(path_map.place(0, "ore_extractor") == "footprint_on_path",
 		"área que invade o caminho deve ser recusada")
 
@@ -356,8 +356,8 @@ func _test_feedback_panel() -> void:
 
 func _test_cell_lookup() -> void:
 	var m := _default_manager()
-	# Ponto 0 de minério agora em (0,4): área 0..3 × 4..7.
-	_check(m.point_index_at_cell(Vector2i(1, 5)) == 0, "célula dentro da área do ponto 0 deve retornar 0")
-	_check(m.point_index_at_cell(Vector2i(3, 7)) == 0, "canto da área do ponto 0 deve retornar 0")
+	# Ponto 0 de minério em (4,0): área 4..7 × 0..3.
+	_check(m.point_index_at_cell(Vector2i(5, 1)) == 0, "célula dentro da área do ponto 0 deve retornar 0")
+	_check(m.point_index_at_cell(Vector2i(7, 3)) == 0, "canto da área do ponto 0 deve retornar 0")
 	_check(m.point_index_at_cell(Vector2i(4, 4)) == -1, "célula fora de qualquer área deve retornar -1")
 	_check(m.point_index_at_cell(Vector2i(0, 0)) == -1, "célula sem ponto deve retornar -1")

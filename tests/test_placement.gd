@@ -1,7 +1,7 @@
 ## Testes de posicionamento: pontos de extração x terreno livre (correção pós-etapa 5). Executar com:
 ##   Godot_v4.8-stable_win64_console.exe --headless --path . -s res://tests/test_placement.gd
 ## Saída 0 = todos passaram; 1 = houve falhas.
-## Mapa de referência (planet_01_map, proposta 3, posições PROVISIONAIS): pontos 0 = minério (0,4), 1 = biomassa (8,12), 2 = biomassa (20,16).
+## Mapa de referência (planet_01_map, posições PROVISIONAIS): pontos 0 = minério (4,0), 1 = biomassa (12,8), 2 = biomassa (16,20).
 extends SceneTree
 
 const MAP_PATH := "res://data/map/planet_01_map.tres"
@@ -100,10 +100,10 @@ func _test_terrain_forbids_production() -> void:
 # 6) Nenhuma construção no caminho (inclusive quando só parte da área toca o caminho).
 func _test_path_blocked() -> void:
 	var m := _manager()
-	# Módulos (4,0) e (1,1) são inteiramente do corredor (módulos alinhados nunca são cortados pela rota).
-	_check(m.validate_on_terrain(Vector2i(4, 0), "laser") == "footprint_on_path", "módulo sobre o caminho deve ser recusado")
+	# Módulos (0,1) e (1,1) são inteiramente do corredor (módulos alinhados nunca são cortados pela rota).
+	_check(m.validate_on_terrain(Vector2i(0, 4), "laser") == "footprint_on_path", "módulo sobre o caminho deve ser recusado")
 	_check(m.validate_on_terrain(Vector2i(4, 4), "laser") == "footprint_on_path", "módulo da curva deve ser recusado")
-	_check(m.place_on_terrain(Vector2i(4, 0), "laser") == "footprint_on_path", "instalação no caminho deve ser recusada")
+	_check(m.place_on_terrain(Vector2i(0, 4), "laser") == "footprint_on_path", "instalação no caminho deve ser recusada")
 	_check(m.installations.is_empty(), "nenhuma instalação deve ter sido criada no caminho")
 
 
@@ -115,9 +115,9 @@ func _test_no_overlap() -> void:
 	_check(m.validate_on_terrain(Vector2i(16, 0), "laser") == "", "área sem sobreposição deve ser aceita")
 	_check(m.place(0, "ore_extractor") == "", "extrator em ponto livre de sobreposição deve ser aceito")
 
-	# Módulo do ponto 0 (8..11, 0..3) sem nenhuma instalação: o terreno nele é bloqueado pela reserva do ponto.
+	# Módulo do ponto 0 (4..7, 0..3) sem nenhuma instalação: o terreno nele é bloqueado pela reserva do ponto.
 	var n := _manager()
-	_check(n.validate_on_terrain(Vector2i(0, 4), "laser") == "footprint_on_extraction_point",
+	_check(n.validate_on_terrain(Vector2i(4, 0), "laser") == "footprint_on_extraction_point",
 		"terreno sobre área de ponto de extração deve ser recusado")
 
 
@@ -148,7 +148,7 @@ func _test_point_occupancy_and_terrain_reservation() -> void:
 	var m := _manager()
 	_check(m.place(0, "ore_extractor") == "", "extrator deve ser instalado no ponto de minério")
 	_check(m.place(0, "ore_extractor") == "point_occupied", "ponto ocupado não aceita outra instalação")
-	_check(m.installation_at_cell(Vector2i(1, 5)) != null, "a área do ponto deve ser identificada como ocupada")
+	_check(m.installation_at_cell(Vector2i(5, 1)) != null, "a área do ponto deve ser identificada como ocupada")
 
 
 # Limite de Estações de Recuperação (PROVISIONAL, do config).

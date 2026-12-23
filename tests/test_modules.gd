@@ -8,7 +8,7 @@ const CON_PATH := "res://data/construction/construction_config.tres"
 const ECON_PATH := "res://data/economy/economy_config.tres"
 
 const VIEW := Vector2(1280, 720)
-## Módulo livre (3,0): canto (12,0). Módulo de minério (0,1) e de biomassa (2,3) são de extração (proposta 3).
+## Módulo livre (3,0): canto (12,0). Módulo de minério (1,0) e de biomassa (3,2) são de extração.
 const FREE_MODULE := Vector2i(3, 0)
 const FREE_ORIGIN := Vector2i(12, 0)
 
@@ -74,12 +74,12 @@ func _test_module_rules() -> void:
 
 	_check(m.validate_module(FREE_MODULE, "laser") == "", "módulo livre deve aceitar torre")
 	_check(m.validate_module(Vector2i(1, 1), "laser") == "footprint_on_path", "módulo da rota deve ser bloqueado")
-	_check(m.validate_module(Vector2i(1, 0), "laser") == "footprint_on_path", "módulo da rota (1,0) deve ser bloqueado")
-	# Proposta 3: minério no módulo (0,1); biomassa nos módulos (2,3) e (5,4).
-	_check(m.validate_module(Vector2i(0, 1), "laser") == "type_not_allowed", "módulo de minério recusa instalação incompatível")
-	_check(m.validate_module(Vector2i(0, 1), "ore_extractor") == "", "extrator deve ser aceito no módulo de minério")
-	_check(m.validate_module(Vector2i(2, 3), "ore_extractor") == "type_not_allowed", "extrator não vai ao módulo de biomassa")
-	_check(m.validate_module(Vector2i(2, 3), "biomass_producer") == "", "produtor deve ser aceito no módulo de biomassa")
+	_check(m.validate_module(Vector2i(0, 1), "laser") == "footprint_on_path", "módulo da rota (0,1) deve ser bloqueado")
+	# Minério no módulo (1,0); biomassa nos módulos (3,2) e (4,5).
+	_check(m.validate_module(Vector2i(1, 0), "laser") == "type_not_allowed", "módulo de minério recusa instalação incompatível")
+	_check(m.validate_module(Vector2i(1, 0), "ore_extractor") == "", "extrator deve ser aceito no módulo de minério")
+	_check(m.validate_module(Vector2i(3, 2), "ore_extractor") == "type_not_allowed", "extrator não vai ao módulo de biomassa")
+	_check(m.validate_module(Vector2i(3, 2), "biomass_producer") == "", "produtor deve ser aceito no módulo de biomassa")
 	_check(m.validate_module(Vector2i(6, 0), "laser") == "footprint_out_of_grid", "módulo fora da grade deve ser bloqueado")
 	_check(m.validate_module(Vector2i(-1, 0), "laser") == "footprint_out_of_grid", "módulo negativo deve ser bloqueado")
 
