@@ -127,10 +127,24 @@ func _test_elevator_rules() -> void:
 		"sem recursos suficientes deve ser recusado")
 
 	var phase := SpaceElevator.new(3)
-	phase.phase_committed["ore"] = 995
+	phase.phase_committed["ore"] = 1000
 	_check(phase.check_enqueue(cfg, _stock(), "ore") == "phase_limit", "limite de 1.000 por fase deve ser respeitado")
 	phase.phase_committed["ore"] = 990
 	_check(phase.check_enqueue(cfg, _stock(), "ore") == "", "dentro do limite da fase deve ser aceito")
+	# Último lote menor: 990 enviados, N3 (lote 30) completa exatamente 1.000.
+	var last := _stock()
+	_check(phase.enqueue(cfg, last, "ore", 3) == "", "último lote deve ser reduzido para caber no limite")
+	_check(phase.phase_committed["ore"] == 1000 and last["ore"] == 290, "o lote reduzido debita só 10")
+
+	# Capacidade por nível (GDD): 5 × 10/15/30/50.
+	var sizes := [10, 15, 30, 50]
+	for lvl in range(1, 5):
+		var e := SpaceElevator.new(9)
+		var s := _stock(1000, 1000, 1000)
+		for i in 5:
+			_check(e.enqueue(cfg, s, "ore", lvl) == "", "N%d: lote %d deve caber" % [lvl, i + 1])
+		_check(e.queued_units() == 5 * sizes[lvl - 1], "N%d: capacidade deve ser %d" % [lvl, 5 * sizes[lvl - 1]])
+		_check(e.enqueue(cfg, s, "ore", lvl) == "queue_full", "N%d: sexto lote deve ser recusado" % lvl)
 
 
 func _test_elevator_processing() -> void:
@@ -189,6 +203,14 @@ func _test_integration_services() -> void:
 	_check(e.stock["energy"] == energy_ready - 10, "entrega à nave não credita o estoque central de novo")
 	_check(e.elevator_send(0, "ore") == "no_installation", "ponto vazio deve ser recusado para envio")
 	_check(e.place_on_terrain(Vector2i(20, 20), "space_elevator") == "elevator_limit", "segundo elevador deve ser recusado")
+
+	# Desmontar o elevador não apaga o total enviado nem o limite da fase.
+	_check(e.demolish_by_id(elev_id) == "", "elevador com fila vazia pode ser desmontado")
+	e.advance(10.0)
+	_check(e.elevator_service() == null and e.ship_stock["energy"] == 10, "total enviado sobrevive à desmontagem")
+	_check(e.place_on_terrain(ELEV_CELL, "space_elevator") == "", "elevador pode ser reconstruído")
+	_check(e.elevator_service().ship_stock["energy"] == 10 and e.elevator_service().phase_committed["energy"] == 10,
+		"elevador reconstruído continua do total e do limite da fase")
 
 	var g := _manager()
 	_check(g.place(2, "generator") == "", "gerador deve continuar aceito no ponto de biomassa")

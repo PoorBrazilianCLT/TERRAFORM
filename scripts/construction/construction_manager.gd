@@ -30,6 +30,10 @@ var stock: Dictionary = {}
 var installations: Array[Installation] = []
 ## Serviços de auxiliares por id de instalação: MatterConverter ou SpaceElevator.
 var _services: Dictionary = {}
+## Total entregue à nave e total já enviado ou em fila, por recurso. Pertencem à fase: desmontar o elevador
+## não os apaga (GDD seção 7).
+var ship_stock: Dictionary = SpaceElevator.empty_totals()
+var phase_committed: Dictionary = SpaceElevator.empty_totals()
 
 var _next_id := 1
 var _next_order := 1
@@ -227,7 +231,7 @@ func _create(type_id: String, point_index: int, fp: Rect2i) -> void:
 	if type_id == "matter_converter":
 		_services[inst.id] = MatterConverter.new(inst.id)
 	elif type_id == "space_elevator":
-		_services[inst.id] = SpaceElevator.new(inst.id)
+		_services[inst.id] = SpaceElevator.new(inst.id, ship_stock, phase_committed)
 	construction_started.emit(inst)
 
 
@@ -390,7 +394,7 @@ func elevator_send_by_id(inst_id: int, resource: String) -> String:
 		return "not_elevator"
 	if inst.state != Installation.State.ACTIVE:
 		return "not_active"
-	return service.enqueue(economy.config, stock, resource)
+	return service.enqueue(economy.config, stock, resource, inst.level)
 
 
 func elevator_send(point_index: int, resource: String) -> String:

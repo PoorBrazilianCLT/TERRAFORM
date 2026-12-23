@@ -40,9 +40,8 @@ func refresh(manager: ConstructionManager, phase_limit: int) -> void:
 	# Antes do _ready deste nó os painéis ainda não existem (a camada pode chamar cedo).
 	if manager == null or _ship_values.is_empty():
 		return
-	var elevator := manager.elevator_service()
 	for resource in ConstructionManager.RESOURCES:
-		var sent: int = elevator.ship_stock[resource] if elevator != null else 0
+		var sent: int = manager.ship_stock[resource]
 		_ship_values[resource].text = "%d / %d" % [sent, phase_limit]
 		_stock_values[resource].text = str(manager.stock[resource])
 	if conversions != null and conversions.visible:

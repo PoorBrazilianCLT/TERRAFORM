@@ -29,11 +29,11 @@ const LEVEL_COUNT := 4
 ## Energia gerada por lote, por nível N1..N4 (GDD: 5, 7, 9, 10).
 @export var converter_output_by_level: PackedInt32Array = PackedInt32Array([5, 7, 9, 10])
 
-## Elevador espacial (GDD seção 7). Lotes de 10; fila 5 × 10 = capacidade 50 (N1); limite de 1.000 por recurso e fase.
-@export var elevator_batch_units: int = 10
+## Elevador espacial (GDD seção 7). Lote por nível N1..N4; fila de 5 lotes; limite de 1.000 por recurso e fase.
+@export var elevator_batch_by_level: PackedInt32Array = PackedInt32Array([10, 15, 30, 50])
 ## PROVISIONAL: o GDD não define o tempo de envio de um lote.
 @export var elevator_batch_seconds: float = 5.0
-@export var elevator_queue_limit: int = 50
+@export var elevator_queue_batches: int = 5
 @export var elevator_phase_limit: int = 1000
 
 
@@ -58,10 +58,13 @@ func validate() -> PackedStringArray:
 		errors.append("Parâmetros do conversor inválidos.")
 	if converter_output_by_level.size() != LEVEL_COUNT:
 		errors.append("converter_output_by_level deve ter %d valores." % LEVEL_COUNT)
-	if elevator_batch_units <= 0 or elevator_batch_seconds <= 0.0 or elevator_queue_limit < elevator_batch_units:
+	if elevator_batch_by_level.size() != LEVEL_COUNT:
+		errors.append("elevator_batch_by_level deve ter %d valores." % LEVEL_COUNT)
+	for v in elevator_batch_by_level:
+		if v <= 0:
+			errors.append("Lote do elevador deve ser positivo.")
+	if elevator_batch_seconds <= 0.0 or elevator_queue_batches <= 0 or elevator_phase_limit <= 0:
 		errors.append("Parâmetros do elevador inválidos.")
-	if elevator_phase_limit < elevator_batch_units:
-		errors.append("elevator_phase_limit deve ser pelo menos um lote.")
 	var seen := {}
 	for b in buildings:
 		if b == null or b.type_id == "":
@@ -75,6 +78,16 @@ func validate() -> PackedStringArray:
 		if b.shutdown_rank < 0 or b.shutdown_rank > 3:
 			errors.append("shutdown_rank fora de 0..3 em %s." % b.type_id)
 	return errors
+
+
+## Unidades por lote do elevador no nível dado.
+func elevator_batch_for(level: int) -> int:
+	return elevator_batch_by_level[clampi(level, 1, LEVEL_COUNT) - 1]
+
+
+## Capacidade total da fila do elevador no nível dado.
+func elevator_capacity_for(level: int) -> int:
+	return elevator_batch_for(level) * elevator_queue_batches
 
 
 func building_for(type_id: String) -> BuildingData:
