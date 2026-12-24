@@ -4,9 +4,8 @@ extends Resource
 
 @export var creatures: Array[CreatureData] = []
 
-## PROVISIONAL: botões de teste da etapa 6. Saem quando existirem ondas e torres.
+## PROVISIONAL: botão de teste que solta criaturas. Sai quando existirem ondas.
 @export var test_spawn_interval: float = 2.0
-@export var test_damage: int = 100
 
 
 ## Lista de erros. Vazia = configuração válida.

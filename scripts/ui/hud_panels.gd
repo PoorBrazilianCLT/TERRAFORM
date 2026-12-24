@@ -5,9 +5,8 @@
 class_name HudPanels
 extends Control
 
-## PROVISIONAL: botões de teste da etapa 6 (saem com as ondas e as torres).
+## PROVISIONAL: botão de teste que solta criaturas (sai com as ondas).
 signal test_spawn_pressed
-signal test_damage_pressed
 
 const MARGIN := 10.0
 const PANEL_BG := Color(0.04, 0.07, 0.10, 0.82)
@@ -162,11 +161,7 @@ func _build_wave_panel() -> void:
 	box.add_child(_info("Próxima onda: —"))
 	_creature_count = _info("Criaturas em campo: 0")
 	box.add_child(_creature_count)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	box.add_child(row)
-	row.add_child(_test_button("Teste: soltar 6", test_spawn_pressed))
-	row.add_child(_test_button("Teste: ferir todas", test_damage_pressed))
+	box.add_child(_test_button("Teste: soltar 6", test_spawn_pressed))
 
 
 func _test_button(text: String, pressed_signal: Signal) -> Button:

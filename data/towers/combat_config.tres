@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CombatConfig" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/combat_config.gd" id="1_cbcfg"]
+[ext_resource type="Resource" path="res://data/towers/machine_gun.tres" id="2_mg"]
+[ext_resource type="Resource" path="res://data/towers/laser.tres" id="3_laser"]
+[ext_resource type="Resource" path="res://data/towers/flamethrower.tres" id="4_flame"]
+[ext_resource type="Resource" path="res://data/towers/missile_launcher.tres" id="5_missile"]
+
+[resource]
+script = ExtResource("1_cbcfg")
+towers = Array[TowerData]([ExtResource("2_mg"), ExtResource("3_laser"), ExtResource("4_flame"), ExtResource("5_missile")])
+; GDD seção 9: progressão do alcance por nível.
+range_multiplier_by_level = PackedFloat32Array(1.0, 1.1, 1.2, 1.3)

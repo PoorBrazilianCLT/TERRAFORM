@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://scripts/map/iso_map_view.gd" id="1_mapview"]
 [ext_resource type="Script" path="res://scripts/map/map_camera.gd" id="2_mapcam"]
@@ -11,6 +11,8 @@
 [ext_resource type="Script" path="res://scripts/ui/hud_panels.gd" id="9_hud"]
 [ext_resource type="Script" path="res://scripts/creatures/creature_layer.gd" id="10_crlayer"]
 [ext_resource type="Resource" path="res://data/creatures/creature_config.tres" id="11_crcfg"]
+[ext_resource type="Script" path="res://scripts/combat/combat_layer.gd" id="12_cblayer"]
+[ext_resource type="Resource" path="res://data/towers/combat_config.tres" id="13_cbcfg"]
 
 [node name="Main" type="Node2D"]
 
@@ -28,6 +30,11 @@ economy_config = ExtResource("7_econcfg")
 script = ExtResource("10_crlayer")
 map_config = ExtResource("3_mapcfg")
 creature_config = ExtResource("11_crcfg")
+
+[node name="Combat" type="Node2D" parent="."]
+script = ExtResource("12_cblayer")
+map_config = ExtResource("3_mapcfg")
+combat_config = ExtResource("13_cbcfg")
 
 [node name="Camera" type="Camera2D" parent="."]
 script = ExtResource("2_mapcam")

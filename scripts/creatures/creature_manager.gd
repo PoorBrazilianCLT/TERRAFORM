@@ -6,6 +6,11 @@ extends RefCounted
 signal creature_spawned(creature: Creature)
 signal creature_died(creature: Creature)
 signal creature_exited(creature: Creature)
+## Um passo de movimento terminou. O combate avança neste mesmo passo.
+signal stepped(delta: float)
+
+## Maior passo da simulação, em segundos. Quadros longos são divididos, para o combate não depender do FPS.
+const MAX_STEP := 0.05
 
 var config: CreatureConfig
 var route: RoutePath
@@ -48,8 +53,15 @@ func spawn(type_id: String) -> Creature:
 
 ## Avança o movimento. O resultado depende só do tempo total, não do número de quadros.
 func advance(delta: float) -> void:
-	if delta <= 0.0:
-		return
+	var remaining := delta
+	while remaining > 0.0:
+		var step := minf(remaining, MAX_STEP)
+		remaining -= step
+		_move(step)
+		stepped.emit(step)
+
+
+func _move(delta: float) -> void:
 	for creature: Creature in creatures.duplicate():
 		if creature.state != Creature.State.WALKING:
 			continue

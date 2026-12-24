@@ -11,6 +11,5 @@
 [resource]
 script = ExtResource("1_ccfg")
 creatures = Array[CreatureData]([ExtResource("c_infiltrator"), ExtResource("c_raider"), ExtResource("c_brute"), ExtResource("c_armored"), ExtResource("c_predator"), ExtResource("c_adaptive")])
-; PROVISIONAL: botões de teste da etapa 6.
+; PROVISIONAL: botão de teste que solta criaturas (sai com as ondas).
 test_spawn_interval = 2.0
-test_damage = 100

@@ -1,4 +1,4 @@
-## Camada das criaturas: avança o CreatureManager, desenha e atende aos botões provisórios de teste.
+## Camada das criaturas: avança o CreatureManager, desenha e atende ao botão provisório de teste.
 ## Não contém regras: vida, movimento, morte e saída são do CreatureManager.
 class_name CreatureLayer
 extends Node2D
@@ -29,7 +29,6 @@ func _ready() -> void:
 	_hud = get_node_or_null("../Hud/HudPanels") as HudPanels
 	if _hud != null:
 		_hud.test_spawn_pressed.connect(queue_test_group)
-		_hud.test_damage_pressed.connect(damage_all_for_test)
 
 
 func _process(delta: float) -> void:
@@ -60,12 +59,6 @@ func advance(delta: float) -> void:
 func queue_test_group() -> void:
 	for data in creature_config.creatures:
 		_test_queue.append(data.type_id)
-
-
-## PROVISIONAL (teste): fere todas, para ver a barra de vida e a morte antes de existirem torres atirando.
-func damage_all_for_test() -> void:
-	for creature: Creature in manager.creatures.duplicate():
-		manager.damage(creature, creature_config.test_damage)
 
 
 func screen_position(creature: Creature) -> Vector2:

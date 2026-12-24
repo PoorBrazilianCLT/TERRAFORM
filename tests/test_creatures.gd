@@ -194,11 +194,6 @@ func _test_scene() -> void:
 	for i in 6:
 		spaced = spaced and is_equal_approx(layer.manager.creatures[i].progress, 20.0 - 2.0 * i)
 	_check(spaced, "espaçamento não depende do tamanho do quadro")
-	hud.test_damage_pressed.emit()
-	_check(layer.manager.creatures[0].hp == 200, "botão de teste fere todas")
-	hud.test_damage_pressed.emit()
-	hud.test_damage_pressed.emit()
-	_check(layer.manager.creatures.size() == 5, "a Infiltradora morre com 300 de dano")
 	hud.refresh_creatures(5)
 	_check(hud._creature_count.text.ends_with("5"), "painel mostra criaturas em campo")
 	main.queue_free()

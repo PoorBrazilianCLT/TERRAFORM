@@ -198,11 +198,11 @@ Dano por intervalo de 0,5s:
 | Laser | 20 | 60 | 100 | 160 |
 | Lança-chamas | 10 | 30 | 50 | 80 |
 
-DPS: metralhadora 20/60/100/160; laser 40/120/200/320; lança-chamas 20/60/100/160 por inimigo na área. Metralhadora e laser atingem um alvo; lança-chamas todos na área.
+DPS: metralhadora 20/60/100/160; laser 40/120/200/320; lança-chamas 20/60/100/160 por inimigo na área. Metralhadora e laser atingem um alvo; lança-chamas todos na área, que é o próprio alcance da torre.
 
-Mísseis: um alvo por disparo, teleguiados, lançamento a cada 1,5s em todos os níveis. Dano no impacto: N1=50, N2=90, N3=140, N4=200. Se alvo morrer antes do impacto, míssil procura outro alvo dentro do alcance operacional da torre; após retarget, continua mesmo se o alvo sair do alcance. Expiração sem alvo alternativo ainda pendente.
+Mísseis: um alvo por disparo, teleguiados, lançamento a cada 1,5s em todos os níveis. Dano no impacto: N1=50, N2=90, N3=140, N4=200. Se alvo morrer antes do impacto, míssil procura outro alvo dentro do alcance operacional da torre; após retarget, continua mesmo se o alvo sair do alcance. Sem alvo alternativo, o míssil some sem causar dano.
 
-Alcance medido em blocos. Metralhadora: base aproximada 1,5 bloco. Progressão: N1=1,50; N2=1,65; N3=1,80; N4=1,95. Outras torres terão base própria e mesma progressão, mas bases não definidas. Confirmar medição a partir do centro ou borda. Mostrar círculo de alcance quando selecionada/posicionada. Dano contínuo independente de FPS. Criaturas têm barra de vida; ao chegar a zero, caem/desaparecem e os orbes retornam.
+Alcance medido em blocos, a partir do centro da torre. Base no N1 (aprovada em 23/12/2026, a balancear): lança-chamas 5; laser 5; metralhadora 6; mísseis 8. Progressão sobre a base, igual para todas: N2 +10%; N3 +20%; N4 +30%. Mostrar círculo de alcance quando selecionada/posicionada. Dano contínuo independente de FPS. Criaturas têm barra de vida; ao chegar a zero, caem/desaparecem e os orbes retornam.
 
 ## 10. Ondas e fases
 10 ondas por fase; quantidades: 2, 4, 6, 8, 10, 12, 14, 16, 18, 20. Intervalo padrão 2 minutos, configurável. Composição pode variar; protótipo pode usar somente Infiltradoras. Painel mostra ondas e quantidade. Pausa, velocidade normal e acelerada. Duração-alvo 10–30 minutos. Rota única no MVP; bifurcações futuras.
@@ -232,8 +232,8 @@ No MVP, N4 vale só para torres; os valores N4 das demais edificações ficam co
 Múltiplos planetas completos, bifurcações, IA complexa, todas as criaturas, loja/pagamentos, assets finais e edifícios não aprovados.
 
 ## 14. Pendências — não inventar
-1. Alcance-base das torres; medição pelo centro ou pela borda. O alcance atual da metralhadora (1,5 a 1,95 bloco) não chega à rota a partir do centro de um módulo vizinho.
-2. Míssil sem alvo alternativo: regra de expiração?
+1. ~~Alcance-base das torres~~ — definido na seção 9; ajustar no balanceamento.
+2. ~~Míssil sem alvo alternativo~~ — definido na seção 9. Falta aprovar a velocidade do míssil (provisória: 10 blocos/s).
 3. Quantidade exata de orbes por criatura dentro das faixas; resistências por torre?
 4. Quantidade e posição finais dos pontos de extração do primeiro planeta (simular a economia).
 5. Valores finais de Bronze, Prata e Ouro e composição das ondas.

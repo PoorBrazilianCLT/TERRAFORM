@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="TowerData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/tower_data.gd" id="1_tdata"]
+
+[resource]
+script = ExtResource("1_tdata")
+; Dano, intervalo e alcance: GDD seção 9 (alcance inicial aprovado em 23/12/2026, a balancear).
+type_id = "machine_gun"
+kind = "single"
+interval = 0.5
+damage_by_level = PackedInt32Array(10, 30, 50, 80)
+base_range = 6.0
+

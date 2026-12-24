@@ -28,6 +28,8 @@ const QUICK_KEYS := {
 @export var invalid_color := Color(1.00, 0.30, 0.25)
 
 var manager: ConstructionManager
+## Alcance em blocos por (type_id, level), informado pela camada de combate. Vazio = sem círculo a proteger.
+var range_lookup := Callable()
 ## Tipo definido por atalho de teclado. Vazio = toque sempre abre o menu.
 var quick_type := ""
 ## Último aviso mostrado (também enviado ao painel de avisos do HUD).
@@ -208,6 +210,33 @@ func _open_installation_menu(inst: Installation) -> void:
 	_open_menu({"kind": "installation", "id": inst.id}, title, actions, inst.footprint, selection_color)
 
 
+## Construção selecionada ou em pré-visualização: {type_id, level, footprint}. Vazio = nenhuma.
+## Usado pela camada de combate para mostrar o alcance das torres.
+func highlighted_building() -> Dictionary:
+	if manager == null:
+		return {}
+	if not _preview.is_empty():
+		var origin := ModuleGrid.origin_of(_preview.module, manager.module_size())
+		return {"type_id": _preview.type_id, "level": 1, "footprint": Rect2i(origin, manager.config.footprint_size)}
+	if _target.get("kind", "") == "installation":
+		var inst := manager.installation_by_id(_target.id)
+		if inst != null:
+			return {"type_id": inst.type_id, "level": inst.level, "footprint": inst.footprint}
+	return {}
+
+
+## Retângulo de tela do círculo de alcance da torre destacada, para o menu não cobri-lo. Vazio = não é torre.
+func _range_rect() -> Rect2:
+	var building := highlighted_building()
+	if building.is_empty() or not range_lookup.is_valid():
+		return Rect2()
+	var reach: float = range_lookup.call(building.type_id, building.level)
+	if reach <= 0.0:
+		return Rect2()
+	var half := Vector2(map_config.tile_size) * 0.5 * reach * sqrt(2.0) * get_viewport().get_canvas_transform().get_scale()
+	return Rect2(area_screen_center(building.footprint) - half, half * 2.0)
+
+
 ## Verde se algum tipo do módulo pode ser construído; vermelho se nenhum.
 func _tint_for_actions(actions: Array[Dictionary]) -> Color:
 	for a in actions:
@@ -224,7 +253,7 @@ func _open_menu(target: Dictionary, title: String, actions: Array[Dictionary], a
 	_selection = area
 	_has_selection = true
 	_selection_tint = tint
-	_menu.open(title, actions, area_screen_center(area), get_viewport().get_visible_rect().size, _reserved_rects())
+	_menu.open(title, actions, area_screen_center(area), get_viewport().get_visible_rect().size, _reserved_rects(), _range_rect())
 	_refresh()
 
 

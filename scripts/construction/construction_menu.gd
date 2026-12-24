@@ -14,6 +14,7 @@ const BUTTON_HEIGHT := 64.0
 const GAP := 8
 const PADDING := 12
 const ANCHOR_GAP := 16.0
+const AVOID_GAP := 8.0
 const VIEW_MARGIN := 16.0
 
 ## Textos de erro do jogador, por código devolvido pelo gerenciador.
@@ -200,7 +201,23 @@ static func columns_for(item_count: int, available_width: float) -> int:
 
 ## Posição do menu: tenta acima, abaixo, à direita e à esquerda do ponto; escolhe a primeira que
 ## fica dentro da área visível e não cobre áreas reservadas. Se nenhuma servir, usa a primeira limitada à área.
-static func clamp_position(anchor: Vector2, menu_size: Vector2, viewport: Vector2, reserved: Array[Rect2]) -> Vector2:
+## avoid: área que o menu não deve cobrir se houver espaço (o alcance da torre). Vazia = ignorada.
+static func clamp_position(anchor: Vector2, menu_size: Vector2, viewport: Vector2, reserved: Array[Rect2], avoid := Rect2()) -> Vector2:
+	if avoid.has_area():
+		var c := avoid.get_center()
+		var around: Array[Vector2] = [
+			Vector2(c.x - menu_size.x * 0.5, avoid.position.y - menu_size.y - AVOID_GAP),
+			Vector2(c.x - menu_size.x * 0.5, avoid.end.y + AVOID_GAP),
+			Vector2(avoid.end.x + AVOID_GAP, c.y - menu_size.y * 0.5),
+			Vector2(avoid.position.x - menu_size.x - AVOID_GAP, c.y - menu_size.y * 0.5),
+		]
+		var blocks: Array[Rect2] = reserved.duplicate()
+		blocks.append(avoid)
+		for p in around:
+			var free := p.clamp(Vector2.ZERO, (viewport - menu_size).max(Vector2.ZERO))
+			var rect := Rect2(free, menu_size)
+			if not blocks.any(func(r: Rect2) -> bool: return r.intersects(rect)):
+				return free
 	var w := menu_size.x
 	var h := menu_size.y
 	var candidates := [
@@ -244,7 +261,7 @@ func action_button_count() -> int:
 
 
 ## Abre o menu com as ações dadas, perto da posição de tela do alvo.
-func open(title: String, actions: Array[Dictionary], anchor_screen: Vector2, viewport: Vector2, reserved: Array[Rect2]) -> void:
+func open(title: String, actions: Array[Dictionary], anchor_screen: Vector2, viewport: Vector2, reserved: Array[Rect2], avoid := Rect2()) -> void:
 	_ensure_ui()
 	_title.text = title
 	for child in _grid.get_children():
@@ -259,7 +276,7 @@ func open(title: String, actions: Array[Dictionary], anchor_screen: Vector2, vie
 	reset_size()
 	var est := get_combined_minimum_size()
 	size = est
-	position = clamp_position(anchor_screen, est, viewport, reserved)
+	position = clamp_position(anchor_screen, est, viewport, reserved, avoid)
 
 
 func close(emit_closed := true) -> void:
