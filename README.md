@@ -42,6 +42,9 @@ godot --path . --rendering-method forward_plus -s res://tools/art/render_sprites
 
 O terreno (`art/terrain`) é gerado do mesmo jeito por `tools/art/render_terrain.gd`; rode de novo se o mapa ou a rota mudarem.
 
+### Texturas fotográficas
+O terreno, o metal das construções e as molduras dos menus usam texturas do [ambientCG](https://ambientcg.com), licença CC0 1.0 (uso livre, sem exigir crédito). Os originais não vão para o repositório: para gerar a arte de novo, rode antes `python tools/art/download_textures.py`.
+
 ### Sons e música
 Originais, gerados por `tools/audio/make_audio.py` (`python tools/audio/make_audio.py`). Os botões "Música" e "Sons" ficam no painel de ondas.
 

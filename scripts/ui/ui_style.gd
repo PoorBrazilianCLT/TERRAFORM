@@ -7,43 +7,78 @@ const TEXT := Color(0.90, 0.97, 1.0)
 
 static var _theme: Theme
 static var _boxes := {}
+static var _metal: Image
 
 
-## Moldura: degradê vertical, borda luminosa, cantos cortados e brilho no topo.
+## Moldura de metal: textura fotográfica (CC0), chanfro com luz e sombra, filete
+## luminoso e rebites nos cantos. As laterais repetem a textura ao esticar.
 static func frame(top: Color, bottom: Color, edge: Color, margin := 10.0) -> StyleBoxTexture:
 	var key := "%s%s%s%s" % [top, bottom, edge, margin]
 	if not _boxes.has(key):
-		const S := 64
-		const CUT := 12
+		const S := 160
+		const CUT := 13
+		const M := 22
+		# Botões usam aro fino e sem rebites, para sobrar espaço ao texto.
+		var big := margin >= 12.0
+		var rim_end := 7 if big else 4
+		var metal := _metal_image()
 		var image := Image.create_empty(S, S, false, Image.FORMAT_RGBA8)
 		for y in S:
 			for x in S:
 				var dx := mini(x, S - 1 - x)
 				var dy := mini(y, S - 1 - y)
-				# Distância até a borda, contando o chanfro.
 				var d := mini(mini(dx, dy), dx + dy - CUT)
 				if d < 0:
 					continue
-				var color := top.lerp(bottom, float(y) / (S - 1))
+				var grain := metal.get_pixel(x % metal.get_width(), y % metal.get_height()).get_luminance()
+				var color := top.lerp(bottom, smoothstep(0.0, 1.0, float(y) / (S - 1)))
+				var shade := 1.0 + (grain - 0.62) * 1.5
+				color = Color(color.r * shade, color.g * shade, color.b * shade, color.a)
+				# Lado de cima e da esquerda recebem luz; os outros ficam na sombra.
+				var lit := y < S / 2 if dy <= dx else x < S / 2
 				if d < 2:
-					color = edge
-				elif d < 4:
-					color = color.darkened(0.6)
-				elif d == 4:
-					color = color.lerp(edge, 0.22)
-				if y >= 5 and y <= 7 and d >= 5:
-					color = color.lerp(Color(1, 1, 1, color.a), 0.07)
+					color = Color(0.01, 0.02, 0.03, 0.95)
+				elif d < rim_end:
+					# Aro de metal polido.
+					var rim := Color(0.34, 0.39, 0.44).lerp(edge, 0.18) * (0.5 + grain)
+					rim = rim.lightened(0.28) if lit else rim.darkened(0.45)
+					color = Color(rim.r, rim.g, rim.b, 0.98)
+				elif d < rim_end + 2:
+					color = Color(0.0, 0.01, 0.02, 0.9)
+				elif d < rim_end + 4:
+					color = color.lerp(edge, 0.55 if d == rim_end + 2 else 0.22)
+				elif d < rim_end + 8:
+					color = color.darkened(0.22 * (1.0 - (d - rim_end - 3) / 5.0))
 				image.set_pixel(x, y, color)
+		for corner in [Vector2(14, 14), Vector2(S - 15, 14), Vector2(14, S - 15), Vector2(S - 15, S - 15)] if big else []:
+			for oy in range(-4, 5):
+				for ox in range(-4, 5):
+					var off := Vector2(ox, oy)
+					if off.length() <= 3.6:
+						var light := clampf(0.5 - (off.x + off.y) / 7.0, 0.0, 1.0)
+						image.set_pixelv(Vector2i(corner + off), Color(0.12, 0.14, 0.17).lerp(Color(0.85, 0.9, 0.95), light))
 		var box := StyleBoxTexture.new()
 		box.texture = ImageTexture.create_from_image(image)
-		box.set_texture_margin_all(16)
-		box.set_content_margin_all(margin)
+		box.set_texture_margin_all(M)
+		box.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+		box.set_content_margin_all(maxf(margin, 8.0))
+		if not big:
+			box.content_margin_left = 14.0
+			box.content_margin_right = 14.0
 		_boxes[key] = box
 	return _boxes[key]
 
 
+static func _metal_image() -> Image:
+	if _metal == null:
+		_metal = (load("res://art/ui/metal.png") as Texture2D).get_image()
+		if _metal.is_compressed():
+			_metal.decompress()
+	return _metal
+
+
 static func panel() -> StyleBoxTexture:
-	return frame(Color(0.10, 0.19, 0.25, 0.93), Color(0.02, 0.05, 0.09, 0.95), EDGE.darkened(0.15), 12.0)
+	return frame(Color(0.13, 0.18, 0.22, 0.95), Color(0.05, 0.07, 0.10, 0.96), EDGE.darkened(0.15), 15.0)
 
 
 static func theme() -> Theme:
