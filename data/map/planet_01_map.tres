@@ -4,22 +4,22 @@
 
 [resource]
 script = ExtResource("1_mapcfg")
-; Grade e rota aprovadas no GDD (seção 4). Não alterar sem autorização.
-grid_size = Vector2i(24, 24)
+; Grade 8×8 módulos (32×32 blocos), aprovada em 23/12/2026 (GDD seção 4). Não alterar sem autorização.
+grid_size = Vector2i(32, 32)
 ; Rota aprovada em 23/12/2026 (GDD seção 4): na tela, entra pelo alto à esquerda e sai embaixo à direita.
-; Módulos da rota (coluna, linha): (0,1),(1,1),(1,2),(2,2),(2,3),(3,3),(3,4),(4,4),(5,4). Waypoint do módulo (c, r) = (4c+1, 4r+1).
-waypoints = Array[Vector2i]([Vector2i(1, 5), Vector2i(5, 5), Vector2i(5, 9), Vector2i(9, 9), Vector2i(9, 13), Vector2i(13, 13), Vector2i(13, 17), Vector2i(21, 17)])
+; Módulos da rota (coluna, linha): (0,1),(1,1),(1,2),(2,2),(2,3),(3,3),(3,4),(4,4),(5,4),(5,5),(6,5),(6,6),(7,6). Waypoint do módulo (c, r) = (4c+1, 4r+1).
+waypoints = Array[Vector2i]([Vector2i(1, 5), Vector2i(5, 5), Vector2i(5, 9), Vector2i(9, 9), Vector2i(9, 13), Vector2i(13, 13), Vector2i(13, 17), Vector2i(21, 17), Vector2i(21, 21), Vector2i(25, 21), Vector2i(25, 25), Vector2i(29, 25)])
 path_width = 4
 ; PROVISIONAL: quantidade e posição dos pontos de extração (GDD seção 14), até a simulação da economia.
-; Módulos: minério (1,0); biomassa (3,2) e (4,5). Alinhados à grade e encostados na rota.
+; Módulos: minério (1,0); biomassa/energia (3,2), (4,5), (6,4) e (5,6). Alinhados à grade e encostados na rota.
 ore_points = Array[Vector2i]([Vector2i(4, 0)])
-biomass_points = Array[Vector2i]([Vector2i(12, 8), Vector2i(16, 20)])
+biomass_points = Array[Vector2i]([Vector2i(12, 8), Vector2i(16, 20), Vector2i(24, 16), Vector2i(20, 24)])
 ; PROVISIONAL: valores visuais e de câmera para avaliação da geometria.
 tile_size = Vector2i(64, 32)
-zoom_min = 0.5
+zoom_min = 0.4
 zoom_max = 2.0
 zoom_step = 1.15
-initial_zoom = 0.8
+initial_zoom = 0.6
 ; PROVISIONAL: paleta da referência aprovada (terreno verde escuro). Apenas visual.
 terrain_color_a = Color(0.15, 0.33, 0.20, 1)
 terrain_color_b = Color(0.13, 0.29, 0.18, 1)

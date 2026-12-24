@@ -36,7 +36,7 @@ const LEVEL_COUNT := 4
 @export var elevator_batch_by_level: PackedInt32Array = PackedInt32Array([10, 15, 30, 50])
 ## PROVISIONAL: o GDD não define o tempo de envio de um lote.
 @export var elevator_batch_seconds: float = 5.0
-@export var elevator_queue_batches: int = 5
+@export var elevator_queue_batches: int = 10
 @export var elevator_phase_limit: int = 1000
 
 

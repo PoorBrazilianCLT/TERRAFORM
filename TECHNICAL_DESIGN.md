@@ -22,7 +22,7 @@ Ajustar somente com justificativa e atualizar a documentação. Não criar pasta
 
 ## 3. Sistemas
 - **GameManager:** estado da sessão (preparação, execução, pausa, vitória, derrota), reinício e coordenação.
-- **MapManager/PathManager:** grade 24×24, conversão grade/tela, rota por waypoints, corredor de largura 4, máscara de células bloqueadas, ocupação e validação de construção.
+- **MapManager/PathManager:** grade 32×32, conversão grade/tela, rota por waypoints, corredor de largura 4, máscara de células bloqueadas, ocupação e validação de construção.
 - **EconomyManager:** estoque central de biomassa/energia/minério, créditos/débitos, ciclo de 10s, produção/consumo e política de energia.
 - **ConstructionManager:** validação, custos, temporizadores, estados de construção/evolução/desmontagem, ordem de criação e limite de uma instalação por ponto.
 - **BuildingData:** dados por tipo/nível, custo, consumo, produção e estado.
@@ -37,7 +37,7 @@ Ajustar somente com justificativa e atualizar a documentação. Não criar pasta
 Não criar um script monolítico. Também não criar uma classe para cada função trivial sem necessidade.
 
 ## 4. Grade e projeção
-A lógica usa coordenadas inteiras de grade; pixels são apenas renderização. Converter coordenadas para isométrico e vice-versa em funções centralizadas. A ocupação é validada na grade de 6×6 módulos de 4×4 blocos (`ModuleGrid`): toda construção começa no canto de um módulo. Módulo (c, r) tem canto no bloco (4c, 4r) e waypoint em (4c+1, 4r+1). Na tela, x cresce com (coluna − linha) e y com (coluna + linha); validar com essa projeção que a rota vai do alto à esquerda para baixo à direita. Rasterizar o corredor inteiro (inclusive curvas) como células bloqueadas, a partir dos waypoints aprovados. Footprint comum 4×4. Pontos de extração são âncoras e aceitam uma instalação. Testar limites, curvas, sobreposição e bordas. Cada fase tem seu próprio recurso de mapa.
+A lógica usa coordenadas inteiras de grade; pixels são apenas renderização. Converter coordenadas para isométrico e vice-versa em funções centralizadas. A ocupação é validada na grade de 8×8 módulos de 4×4 blocos (`ModuleGrid`): toda construção começa no canto de um módulo. Módulo (c, r) tem canto no bloco (4c, 4r) e waypoint em (4c+1, 4r+1). Na tela, x cresce com (coluna − linha) e y com (coluna + linha); validar com essa projeção que a rota vai do alto à esquerda para baixo à direita. Rasterizar o corredor inteiro (inclusive curvas) como células bloqueadas, a partir dos waypoints aprovados. Footprint comum 4×4. Pontos de extração são âncoras e aceitam uma instalação. Testar limites, curvas, sobreposição e bordas. Cada fase tem seu próprio recurso de mapa.
 
 ## 5. Dados configuráveis
 Preferir Godot `Resource` (`.tres`) tipado e editável no Inspector; JSON pode ser usado para tabelas simples com validação. Uma única fonte de verdade por parâmetro. Sugestão:

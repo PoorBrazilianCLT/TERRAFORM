@@ -26,7 +26,7 @@ Na primeira abertura, o Godot cria a pasta `.godot/` com arquivos de cache. Ela 
   "CAMINHO\PARA\Godot_v4.8-stable_win64_console.exe" --path .
   ```
 
-A cena principal mostra o mapa com a rota do primeiro planeta, a construção por módulos, a economia, os auxiliares, as criaturas, as torres, o roubo de recursos e as ondas com vitória e derrota (etapas 1 a 9). Uma fase dura cerca de 21 minutos.
+A cena principal mostra o mapa com a rota do primeiro planeta, a construção por módulos, a economia, os auxiliares, as criaturas, as torres, o roubo de recursos e as ondas com vitória e derrota (etapas 1 a 9). Uma fase dura cerca de 17 minutos. O mapa tem 8×8 módulos.
 
 ### Controles do mapa
 - **Roda do mouse:** zoom in/out.

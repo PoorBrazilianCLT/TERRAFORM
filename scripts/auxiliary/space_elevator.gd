@@ -1,5 +1,5 @@
 ## Elevador espacial (GDD seção 7): envia biomassa, energia e minério para a nave-mãe, em lotes.
-## Regras aprovadas: um único elevador; envio manual por fila em lotes; fila de 5 lotes; o tamanho do lote cresce com o nível;
+## Regras aprovadas: um único elevador; envio manual por fila em lotes; fila de 10 lotes; o tamanho do lote cresce com o nível;
 ## limite de 1.000 por recurso e fase; recursos enviados em missão fracassada são perdidos (fase futura).
 ## Decisão do usuário: o débito ocorre ao ENFILEIRAR; fila única FIFO para os três recursos.
 ## PROVISIONAL: tempo de processamento de um lote (o GDD não define).

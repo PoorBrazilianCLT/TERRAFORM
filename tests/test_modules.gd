@@ -87,7 +87,7 @@ func _test_module_rules() -> void:
 	_check(m.validate_module(Vector2i(1, 0), "ore_extractor") == "", "extrator deve ser aceito no módulo de minério")
 	_check(m.validate_module(Vector2i(3, 2), "ore_extractor") == "type_not_allowed", "extrator não vai ao módulo de biomassa")
 	_check(m.validate_module(Vector2i(3, 2), "biomass_producer") == "", "produtor deve ser aceito no módulo de biomassa")
-	_check(m.validate_module(Vector2i(6, 0), "laser") == "footprint_out_of_grid", "módulo fora da grade deve ser bloqueado")
+	_check(m.validate_module(Vector2i(8, 0), "laser") == "footprint_out_of_grid", "módulo fora da grade deve ser bloqueado")
 	_check(m.validate_module(Vector2i(-1, 0), "laser") == "footprint_out_of_grid", "módulo negativo deve ser bloqueado")
 
 	_check(m.place_module(FREE_MODULE, "laser") == "", "construção no módulo livre deve iniciar")

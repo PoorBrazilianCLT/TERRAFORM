@@ -419,7 +419,7 @@ func _draw() -> void:
 		var alpha := 0.55 if inst.state != Installation.State.ACTIVE else 1.0
 		ConstructionArt.draw_building(self, inst.footprint, tile, inst.type_id, alpha)
 		var base := _base_point(inst.footprint, tile)
-		ConstructionArt.draw_category_icon(self, base, ConstructionArt.category_for_type(inst.type_id), tile.y * 0.32)
+		_draw_badge(base, ConstructionArt.category_for_type(inst.type_id), tile.y * 0.55)
 		draw_string_outline(ThemeDB.fallback_font, base + Vector2(tile.x * 0.25, 0), "N%d" % inst.level,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 4, Color.BLACK)
 		draw_string(ThemeDB.fallback_font, base + Vector2(tile.x * 0.25, 0), "N%d" % inst.level,
@@ -448,6 +448,18 @@ func _draw() -> void:
 			var label_pos := _base_point(sel.footprint, tile) + Vector2(-tile.x, -tile.y * 2.2)
 			var label_text: String = ConstructionConfig.TYPE_LABELS.get(sel.type_id, sel.type_id)
 			draw_string(ThemeDB.fallback_font, label_pos, label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
+
+
+## Selo hexagonal da categoria, na frente do prédio.
+func _draw_badge(at: Vector2, category: String, radius: float) -> void:
+	var color := ConstructionArt.accent_color(category)
+	var points := PackedVector2Array()
+	for i in 6:
+		points.append(at + Vector2.from_angle(TAU * i / 6.0 + PI / 6.0) * radius)
+	draw_colored_polygon(points, Color(0.04, 0.07, 0.10, 0.95))
+	points.append(points[0])
+	draw_polyline(points, color, 2.0)
+	ConstructionArt.draw_category_icon(self, at, category, radius * 0.55)
 
 
 func _state_color(inst: Installation) -> Color:

@@ -20,7 +20,7 @@ Ficção científica estilizada, detalhada, sem realismo extremo ou aparência i
 - Não adicionar mecânicas/edifícios sem aprovação. Assets finais e monetização real ficam fora do MVP.
 
 ## 4. Mapa e rota
-Mapa de 24×24 blocos, dividido em **6×6 módulos de 4×4 blocos** (36 módulos). Origem (0,0) no canto superior esquerdo da matriz. Câmera isométrica fixa. Cada módulo é indivisível e tem um único uso:
+Mapa de 32×32 blocos, dividido em **8×8 módulos de 4×4 blocos** (64 módulos; ampliado em 23/12/2026). Origem (0,0) no canto superior esquerdo da matriz. Câmera isométrica fixa. Cada módulo é indivisível e tem um único uso:
 
 | Código | Uso |
 |---|---|
@@ -32,19 +32,21 @@ Mapa de 24×24 blocos, dividido em **6×6 módulos de 4×4 blocos** (36 módulos
 Construções ocupam um módulo inteiro, alinhado à grade, sem sobreposição. O caminho ocupa módulos inteiros, é contínuo pelas laterais (nunca só na diagonal) e tem curvas de 90°. Entrada e saída se estendem além da grade e fazem parte da rota.
 
 ### Direção da rota
-Cada fase tem sua própria rota, fixa durante a partida. **Na tela, em perspectiva isométrica, as criaturas sempre vêm do alto à esquerda e seguem para baixo à direita.** Na matriz, isso equivale a entrar pela borda esquerda (coluna 0) e sair pela borda direita (coluna 5) ou combinação que produza o mesmo sentido na tela.
+Cada fase tem sua própria rota, fixa durante a partida. **Na tela, em perspectiva isométrica, as criaturas sempre vêm do alto à esquerda e seguem para baixo à direita.** Na matriz, isso equivale a entrar pela borda esquerda (coluna 0) e sair pela borda direita (coluna 7) ou combinação que produza o mesmo sentido na tela.
 
 ### Rota aprovada do primeiro planeta
 ```
-     c0 c1 c2 c3 c4 c5
-r0:   L  M  L  L  L  L
-r1:   P  P  L  L  L  L    entrada (alto, à esquerda da tela)
-r2:   L  P  P  B  L  L
-r3:   L  L  P  P  L  L
-r4:   L  L  L  P  P  P    saída (embaixo, à direita da tela)
-r5:   L  L  L  L  B  L
+     c0 c1 c2 c3 c4 c5 c6 c7
+r0:   L  M  L  L  L  L  L  L
+r1:   P  P  L  L  L  L  L  L    entrada (alto, à esquerda da tela)
+r2:   L  P  P  B  L  L  L  L
+r3:   L  L  P  P  L  L  L  L
+r4:   L  L  L  P  P  P  B  L
+r5:   L  L  L  L  B  P  P  L
+r6:   L  L  L  L  L  B  P  P    saída (embaixo, à direita da tela)
+r7:   L  L  L  L  L  L  L  L
 ```
-Waypoints em blocos: (1,5) → (5,5) → (5,9) → (9,9) → (9,13) → (13,13) → (13,17) → (21,17). Largura 4. Totais: 9 P, 1 M, 2 B, 24 L.
+Waypoints em blocos: (1,5) → (5,5) → (5,9) → (9,9) → (9,13) → (13,13) → (13,17) → (21,17) → (21,21) → (25,21) → (25,25) → (29,25). Largura 4. Totais: 13 P, 1 M, 4 B, 46 L (quantidade de pontos provisória).
 
 A quantidade e a posição dos pontos M e B são **PROVISÓRIAS** até a simulação da economia. O corredor completo, inclusive curvas, é bloqueado para construção.
 
@@ -149,7 +151,7 @@ Conversão manual de biomassa ou minério em energia:
 Lotes de 10; cada lote leva 5s; fila máxima 50 unidades por conversor. Filas independentes; múltiplos conversores operam em paralelo. Biomassa e minério podem entrar na mesma fila em lotes separados, processados sequencialmente. A entrada é debitada ao enfileirar; não há cancelamento nem reembolso.
 
 ### Elevador espacial
-Um único elevador envia **biomassa, energia e minério**, a critério do jogador; não há um elevador por recurso. Envio manual por fila, em lotes. Consumo de energia por ciclo de 10s, não por lote. Limite de envio por recurso/fase: 1.000 orbes. Não pode enviar e retirar durante a mesma fase.
+Um único elevador envia **biomassa, energia e minério**, a critério do jogador; não há um elevador por recurso. Envio manual por fila, em lotes; a fila comporta 10 lotes. Consumo de energia por ciclo de 10s, não por lote. Limite de envio por recurso/fase: 1.000 orbes. Não pode enviar e retirar durante a mesma fase.
 
 Há uma fila única para os três recursos, na ordem dos pedidos; o débito ocorre ao enfileirar. Tempo por lote: 5s (**PROVISÓRIO**). O total enviado e o limite de 1.000 pertencem à fase, não ao prédio: desmontar o elevador não os apaga nem devolve os orbes enviados.
 
@@ -157,10 +159,10 @@ Os orbes enviados só ficam disponíveis na nave-mãe se a fase for vencida (se�
 
 | Nível | Fila | Capacidade |
 |---|---:|---:|
-| N1 | 5 × 10 | 50 |
-| N2 | 5 × 15 | 75 |
-| N3 | 5 × 30 | 150 |
-| N4 | 5 × 50 | 250 |
+| N1 | 10 × 10 | 100 |
+| N2 | 10 × 15 | 150 |
+| N3 | 10 × 30 | 300 |
+| N4 | 10 × 50 | 500 |
 
 ### Estação de Recuperação
 Acelera retorno de orbes roubados. Bônus cumulativo calculado sobre velocidade original, não composto. Máximo duas por fase.
@@ -210,10 +212,10 @@ Mísseis: um alvo por disparo, teleguiados, lançamento a cada 1,5s em todos os 
 Alcance medido em blocos, a partir do centro da torre. Base no N1 (aprovada em 23/12/2026, a balancear): lança-chamas 5; laser 5; metralhadora 6; mísseis 8. Progressão sobre a base, igual para todas: N2 +10%; N3 +20%; N4 +30%. Mostrar círculo de alcance quando selecionada/posicionada. Dano contínuo independente de FPS. Criaturas têm barra de vida; ao chegar a zero, caem/desaparecem e os orbes retornam.
 
 ## 10. Ondas e fases
-10 ondas por fase; quantidades: 2, 4, 6, 8, 10, 12, 14, 16, 18, 20. Intervalo padrão 2 minutos, configurável. Composição pode variar; protótipo pode usar somente Infiltradoras. Painel mostra ondas e quantidade. Pausa, velocidade normal e acelerada. Duração-alvo 10–30 minutos. Rota única no MVP; bifurcações futuras.
+10 ondas por fase; quantidades: 2, 4, 6, 8, 10, 12, 14, 16, 18, 20. Intervalo padrão 90 s, configurável. Composição pode variar; protótipo pode usar somente Infiltradoras. Painel mostra ondas e quantidade. Pausa, velocidade normal e acelerada. Duração-alvo 10–30 minutos. Rota única no MVP; bifurcações futuras.
 
 Regras aprovadas em 23/12/2026 (valores a balancear):
-- **Preparação:** 60 s antes da primeira onda. O intervalo de 2 minutos conta do início de uma onda ao início da seguinte.
+- **Preparação:** 60 s antes da primeira onda. O intervalo de 90 s conta do início de uma onda ao início da seguinte.
 - **Entrada:** uma criatura a cada 2 s, alternando entre as categorias da onda.
 - **Composição:** ondas 1–2 Infiltradora; 3–4 entra a Saqueadora; 5–6 Predadora e Adaptável; 7–8 Blindada; 9–10 Brutamontes.
 - **Pausa:** o tempo para, e as ordens de construção continuam aceitas. **Velocidade acelerada:** 2x.
@@ -224,9 +226,9 @@ Ao fim das ondas, o resultado depende da quantidade de orbes enviados à nave-m�
 
 | Nível | Enviar de cada recurso |
 |---|---:|
-| Bronze (vence a fase) | 300 |
-| Prata | 600 |
-| Ouro | 1.000 |
+| Bronze (vence a fase) | 100 |
+| Prata | 200 |
+| Ouro | 300 |
 
 Se nem o Bronze for atingido, a fase não é concluída e todos os orbes enviados nela são descartados. Não há exigência de estoque local mínimo ao final.
 

@@ -128,15 +128,15 @@ func _test_no_overlap() -> void:
 		"terreno sobre área de ponto de extração deve ser recusado")
 
 
-# 8) Nenhuma construção ultrapassa o mapa (grade 24×24, footprint 4×4).
+# 8) Nenhuma construção ultrapassa o mapa (grade 32×32, footprint 4×4).
 func _test_map_bounds() -> void:
 	var m := _manager()
-	_check(m.validate_on_terrain(Vector2i(24, 0), "laser") == "footprint_out_of_grid", "módulo que sai pela direita deve ser recusado")
-	_check(m.validate_on_terrain(Vector2i(0, 24), "laser") == "footprint_out_of_grid", "módulo que sai por baixo deve ser recusado")
+	_check(m.validate_on_terrain(Vector2i(32, 0), "laser") == "footprint_out_of_grid", "módulo que sai pela direita deve ser recusado")
+	_check(m.validate_on_terrain(Vector2i(0, 32), "laser") == "footprint_out_of_grid", "módulo que sai por baixo deve ser recusado")
 	_check(m.validate_on_terrain(Vector2i(-4, 4), "laser") == "footprint_out_of_grid", "módulo fora do mapa deve ser recusado")
 	# Âncora fora do alinhamento de módulo nunca é aceita, mesmo dentro do mapa.
 	_check(m.validate_on_terrain(Vector2i(13, 3), "laser") == "not_aligned", "coordenada não alinhada deve ser recusada")
-	_check(not m.is_inside_grid(Vector2i(24, 0)), "célula de índice 24 está fora da grade")
+	_check(not m.is_inside_grid(Vector2i(32, 0)), "célula de índice 32 está fora da grade")
 	_check(m.is_inside_grid(Vector2i(23, 23)), "última célula da grade está dentro")
 
 

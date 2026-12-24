@@ -57,7 +57,7 @@ func _test_categories_and_orbs() -> void:
 func _test_point_layout() -> void:
 	var map := load(MAP_PATH) as MapConfig
 	var layout := PathLayout.create(map)
-	_check(map.ore_points.size() + map.biomass_points.size() == 3, "quantidade de pontos deve continuar 3")
+	_check(map.ore_points.size() + map.biomass_points.size() == 5, "o mapa 8×8 tem 5 pontos")
 	var cells: Array[Vector2i] = []
 	for a in map.ore_points:
 		cells.append(a)
@@ -173,6 +173,16 @@ func _test_hud_scene() -> void:
 	var wave_text := _collect_text(hud)
 	_check(wave_text.contains("Criaturas em campo"), "painel de ondas deve contar as criaturas")
 	_check(hud._pause_button != null and hud._speed_button != null, "painel de ondas deve ter pausa e velocidade")
+
+	# Fila do elevador: contagem, recursos e vagas.
+	var queue := ElevatorStatus.describe(manager)
+	_check(queue.slots == 10 and queue.count == queue.items.size(), "fila do elevador informa lotes e vagas")
+	layer.manager.elevator_send_by_id(eid, "ore")
+	layer.manager.elevator_send_by_id(eid, "biomass")
+	hud.refresh(manager, 1000)
+	var after := ElevatorStatus.describe(manager)
+	_check(after.count == queue.count + 2 and after.items.has("ore") and after.units.biomass >= 10, "envios aparecem na fila")
+	_check(hud.elevator_status.visible and hud.elevator_status.title.text.contains("%d de 10" % after.count), "painel mostra quantos lotes esperam")
 
 	# 9) Painéis fixos não cobrem o centro da tela e não há barra de comandos centralizada embaixo.
 	var viewport := Vector2(1280, 720)

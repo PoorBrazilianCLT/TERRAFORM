@@ -18,9 +18,11 @@ const COLOR_WARNING := Color(1.00, 0.35, 0.30)
 
 var feedback: ConstructionFeedback
 var conversions: ConversionList
+var elevator_status: ElevatorStatus
 var _creature_count: Label
 var _wave_info: Label
 var _next_info: Label
+var _wave_bar: ProgressBar
 var _pause_button: Button
 var _speed_button: Button
 var _end_button: Button
@@ -59,6 +61,8 @@ func refresh(manager: ConstructionManager, phase_limit: int) -> void:
 		_ship_values[resource].text = "%d / %d" % [sent, phase_limit]
 		_stock_values[resource].text = str(manager.stock[resource])
 	_refresh_energy(manager)
+	if elevator_status != null:
+		elevator_status.refresh(manager)
 	if conversions != null and conversions.visible:
 		conversions.refresh(manager)
 
@@ -86,6 +90,12 @@ func refresh_phase(waves: WaveManager, paused: bool, fast: bool) -> void:
 	var seconds := ceili(waves.timer)
 	var clock := "%d:%02d" % [seconds / 60, seconds % 60]
 	var next := ""
+	var total := waves.config.first_wave_delay
+	if waves.state == WaveManager.State.RUNNING:
+		total = waves.config.wave_interval
+	elif waves.state == WaveManager.State.FINAL_WINDOW:
+		total = waves.config.final_window
+	_wave_bar.value = 100.0 * (1.0 - clampf(waves.timer / maxf(total, 0.001), 0.0, 1.0))
 	match waves.state:
 		WaveManager.State.PREPARATION:
 			_wave_info.text = "Primeira onda em %s" % clock
@@ -186,6 +196,9 @@ func _build_bottom_left_panel() -> void:
 	if feedback != null:
 		feedback.get_parent().remove_child(feedback)
 		box.add_child(feedback)
+	# Fila do elevador: fica à vista nas duas abas.
+	elevator_status = ElevatorStatus.new()
+	box.add_child(elevator_status)
 	conversions = ConversionList.new()
 	conversions.visible = false
 	box.add_child(conversions)
@@ -197,6 +210,15 @@ func _build_wave_panel() -> void:
 	box.add_child(_title("Ondas"))
 	_wave_info = _info("")
 	box.add_child(_wave_info)
+	_wave_bar = ProgressBar.new()
+	_wave_bar.show_percentage = false
+	_wave_bar.custom_minimum_size = Vector2(0, 10)
+	_wave_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color(0.98, 0.70, 0.15)
+	fill.set_corner_radius_all(4)
+	_wave_bar.add_theme_stylebox_override("fill", fill)
+	box.add_child(_wave_bar)
 	_next_info = _info("")
 	box.add_child(_next_info)
 	_creature_count = _info("Criaturas em campo: 0")
@@ -254,10 +276,10 @@ func _column(parent: Control) -> VBoxContainer:
 func _resource_row(resource: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
-	var dot := ColorRect.new()
-	dot.custom_minimum_size = Vector2(12, 12)
-	dot.color = _resource_color(resource)
+	var dot := Control.new()
+	dot.custom_minimum_size = Vector2(20, 20)
 	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dot.draw.connect(func(): _draw_resource_icon(dot, resource))
 	row.add_child(dot)
 	var caption := _info(ConstructionConfig.RESOURCE_LABELS[resource].capitalize())
 	row.add_child(caption)
@@ -265,6 +287,22 @@ func _resource_row(resource: String) -> HBoxContainer:
 	value.add_theme_color_override("font_color", _resource_color(resource))
 	row.add_child(value)
 	return row
+
+
+## Folha (biomassa), raio (energia) e cristal (minério).
+func _draw_resource_icon(icon: Control, resource: String) -> void:
+	var c := Vector2(10, 10)
+	var color := _resource_color(resource)
+	match resource:
+		"biomass":
+			icon.draw_colored_polygon(PackedVector2Array([c + Vector2(-8, 7), c + Vector2(-7, -1), c + Vector2(-1, -7),
+				c + Vector2(8, -8), c + Vector2(7, 1), c + Vector2(1, 6)]), color)
+			icon.draw_line(c + Vector2(-8, 8), c + Vector2(4, -4), color.darkened(0.5), 1.5)
+		"energy":
+			icon.draw_colored_polygon(PackedVector2Array([c + Vector2(2, -10), c + Vector2(-6, 2), c + Vector2(0, 2),
+				c + Vector2(-2, 10), c + Vector2(6, -2), c + Vector2(0, -2)]), color)
+		_:
+			ConstructionArt.draw_crystal(icon, c, 9.0, color)
 
 
 func _resource_color(resource: String) -> Color:

@@ -2,8 +2,8 @@
 class_name MapConfig
 extends Resource
 
-## Dimensões da grade lógica em blocos (GDD seção 4: 24×24).
-@export var grid_size: Vector2i = Vector2i(24, 24)
+## Dimensões da grade lógica em blocos (GDD seção 4: 32×32).
+@export var grid_size: Vector2i = Vector2i(32, 32)
 
 ## Waypoints aprovados do caminho, em coordenadas de grade (GDD seção 4). Imutáveis.
 @export var waypoints: Array[Vector2i] = []

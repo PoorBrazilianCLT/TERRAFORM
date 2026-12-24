@@ -61,7 +61,7 @@ func _test_config() -> void:
 	var creatures := load(CREATURES_PATH) as CreatureConfig
 	_check(cfg.validate(creatures).is_empty(), "configuração válida")
 	_check(Array(cfg.wave_sizes) == [2, 4, 6, 8, 10, 12, 14, 16, 18, 20], "quantidades do GDD")
-	_check(cfg.first_wave_delay == 60.0 and cfg.wave_interval == 120.0 and cfg.spawn_interval == 2.0 and cfg.final_window == 60.0, "tempos aprovados")
+	_check(cfg.first_wave_delay == 60.0 and cfg.wave_interval == 90.0 and cfg.spawn_interval == 2.0 and cfg.final_window == 60.0, "tempos aprovados")
 	_check(Array(cfg.composition(0)) == ["infiltrator", "infiltrator"], "onda 1")
 	_check(Array(cfg.composition(2)).count("raider") == 3, "onda 3 alterna com a Saqueadora")
 	_check(not cfg.composition(5).has("armored") and cfg.composition(6).has("armored"), "Blindada entra na onda 7")
@@ -85,17 +85,17 @@ func _test_preparation_and_spawn_timing() -> void:
 	waves.advance(0.1)
 	_check(spawned.size() == 2, "segunda criatura")
 	_check(is_equal_approx(crs.creatures[0].progress - crs.creatures[1].progress, 2.0), "espaçadas pelo tempo")
-	waves.advance(117.9)
-	_check(waves.current_wave == 1, "segunda onda só 2 minutos depois")
+	waves.advance(87.9)
+	_check(waves.current_wave == 1, "segunda onda só 90 s depois")
 	waves.advance(0.1)
-	_check(waves.current_wave == 2 and spawned.size() == 3, "segunda onda aos 180 s")
+	_check(waves.current_wave == 2 and spawned.size() == 3, "segunda onda aos 150 s")
 
 
 func _test_full_phase() -> void:
 	_setup()
-	waves.advance(60.0 + 9 * 120.0)
-	_check(waves.current_wave == 10 and waves.state == WaveManager.State.RUNNING, "décima onda aos 19 minutos")
-	waves.advance(38.0 + 43.0)
+	waves.advance(60.0 + 9 * 90.0)
+	_check(waves.current_wave == 10 and waves.state == WaveManager.State.RUNNING, "décima onda aos 14,5 minutos")
+	waves.advance(38.0 + waves.creatures.route.length - 1.0)
 	_check(spawned.size() == 110 and waves.state == WaveManager.State.RUNNING, "110 criaturas, ainda há uma em campo")
 	waves.advance(2.0)
 	_check(waves.state == WaveManager.State.FINAL_WINDOW and crs.creatures.is_empty(), "janela final após a última sair")
@@ -109,18 +109,18 @@ func _test_full_phase() -> void:
 
 func _test_medals() -> void:
 	var cfg := load(WAVES_PATH) as WaveConfig
-	_check(cfg.medal_for(_sent(299, 1000, 1000)) == 0, "um recurso abaixo não vence")
-	_check(cfg.medal_for(_sent(300, 300, 300)) == 1, "Bronze")
-	_check(cfg.medal_for(_sent(600, 1000, 700)) == 2, "Prata pelo menor")
-	_check(cfg.medal_for(_sent(1000, 1000, 1000)) == 3, "Ouro")
+	_check(cfg.medal_for(_sent(99, 1000, 1000)) == 0, "um recurso abaixo não vence")
+	_check(cfg.medal_for(_sent(100, 100, 100)) == 1, "Bronze")
+	_check(cfg.medal_for(_sent(200, 300, 250)) == 2, "Prata pelo menor")
+	_check(cfg.medal_for(_sent(300, 300, 300)) == 3, "Ouro")
 
 
 func _test_end_now() -> void:
 	_setup()
 	_check(not waves.end_now() and medals.is_empty(), "não encerra antes da janela final")
-	waves.advance(60.0 + 9 * 120.0 + 90.0)
+	waves.advance(60.0 + 9 * 90.0 + 115.0)
 	for r: String in con.ship_stock:
-		con.ship_stock[r] = 600
+		con.ship_stock[r] = 200
 	_check(waves.end_now() and medals == [2], "encerrar avalia os envios")
 	_check(not waves.end_now() and medals.size() == 1, "só uma vez")
 
@@ -168,12 +168,12 @@ func _test_scene() -> void:
 	hud.speed_pressed.emit()
 	_check(Engine.time_scale == 1.0, "velocidade normal")
 	_check(not hud._end_button.visible, "Encerrar escondido durante as ondas")
-	game.manager.advance(60.0 + 9 * 120.0 + 90.0)
+	game.manager.advance(60.0 + 9 * 90.0 + 115.0)
 	hud.refresh_phase(game.manager, false, false)
 	_check(hud._end_button.visible, "Encerrar aparece na janela final")
 	var kept := GameLayer.ship_balance.duplicate()
 	for r: String in building.ship_stock:
-		building.ship_stock[r] = 100
+		building.ship_stock[r] = 90
 	hud.end_phase_pressed.emit()
 	_check(game.result_screen != null and game.result_screen.title.text == "Fase não concluída", "tela de derrota")
 	_check(GameLayer.ship_balance == kept, "sem Bronze, envios descartados e saldo preservado")
@@ -187,13 +187,13 @@ func _test_scene() -> void:
 	await process_frame
 	await process_frame
 	game = main.get_node("Game") as GameLayer
-	game.manager.advance(60.0 + 9 * 120.0 + 90.0)
+	game.manager.advance(60.0 + 9 * 90.0 + 115.0)
 	var ship := (main.get_node("Construction") as ConstructionLayer).manager.ship_stock
 	for r: String in ship:
-		ship[r] = 300
+		ship[r] = 100
 	game.manager.end_now()
 	_check(game.result_screen.title.text.contains("Bronze"), "tela de vitória")
-	_check(GameLayer.ship_balance["ore"] == kept["ore"] + 300, "vitória credita a nave")
+	_check(GameLayer.ship_balance["ore"] == kept["ore"] + 100, "vitória credita a nave")
 	game.restart()
 	_check(Engine.time_scale == 1.0, "jogar de novo religa o relógio")
 	main.queue_free()

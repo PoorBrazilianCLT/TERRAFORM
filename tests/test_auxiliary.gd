@@ -118,9 +118,9 @@ func _test_elevator_rules() -> void:
 	_check(el.check_enqueue(cfg, stock, "gás") == "invalid_resource", "recurso inválido deve ser recusado")
 	_check(el.enqueue(cfg, stock, "ore") == "", "envio de minério deve ser aceito")
 	_check(stock["ore"] == 290, "enfileirar debita o estoque imediatamente")
-	for i in 4:
-		_check(el.enqueue(cfg, stock, "energy") == "", "lote %d deve caber na fila 5 × 10" % (i + 2))
-	_check(el.enqueue(cfg, stock, "biomass") == "queue_full", "sexto lote deve ser recusado (capacidade 50)")
+	for i in 9:
+		_check(el.enqueue(cfg, stock, "energy") == "", "lote %d deve caber na fila 10 × 10" % (i + 2))
+	_check(el.enqueue(cfg, stock, "biomass") == "queue_full", "11º lote deve ser recusado (capacidade 100)")
 
 	var low := _stock(5, 5, 5)
 	_check(SpaceElevator.new(2).check_enqueue(cfg, low, "biomass") == "insufficient_resources",
@@ -136,15 +136,15 @@ func _test_elevator_rules() -> void:
 	_check(phase.enqueue(cfg, last, "ore", 3) == "", "último lote deve ser reduzido para caber no limite")
 	_check(phase.phase_committed["ore"] == 1000 and last["ore"] == 290, "o lote reduzido debita só 10")
 
-	# Capacidade por nível (GDD): 5 × 10/15/30/50.
+	# Capacidade por nível (GDD): 10 × 10/15/30/50.
 	var sizes := [10, 15, 30, 50]
 	for lvl in range(1, 5):
 		var e := SpaceElevator.new(9)
 		var s := _stock(1000, 1000, 1000)
-		for i in 5:
+		for i in 10:
 			_check(e.enqueue(cfg, s, "ore", lvl) == "", "N%d: lote %d deve caber" % [lvl, i + 1])
-		_check(e.queued_units() == 5 * sizes[lvl - 1], "N%d: capacidade deve ser %d" % [lvl, 5 * sizes[lvl - 1]])
-		_check(e.enqueue(cfg, s, "ore", lvl) == "queue_full", "N%d: sexto lote deve ser recusado" % lvl)
+		_check(e.queued_units() == 10 * sizes[lvl - 1], "N%d: capacidade deve ser %d" % [lvl, 10 * sizes[lvl - 1]])
+		_check(e.enqueue(cfg, s, "ore", lvl) == "queue_full", "N%d: 11º lote deve ser recusado" % lvl)
 
 
 func _test_elevator_processing() -> void:

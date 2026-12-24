@@ -11,7 +11,7 @@ const MEDALS: PackedStringArray = ["Bronze", "Prata", "Ouro"]
 ## Segundos de preparação antes da primeira onda.
 @export var first_wave_delay: float = 60.0
 ## Segundos do início de uma onda ao início da seguinte.
-@export var wave_interval: float = 120.0
+@export var wave_interval: float = 90.0
 ## Segundos entre criaturas da mesma onda.
 @export var spawn_interval: float = 2.0
 ## Segundos para enviar o que falta depois da última criatura.
@@ -19,7 +19,7 @@ const MEDALS: PackedStringArray = ["Bronze", "Prata", "Ouro"]
 ## Multiplicador da velocidade acelerada.
 @export var fast_speed: float = 2.0
 ## Orbes enviados de cada recurso para Bronze, Prata e Ouro.
-@export var medal_thresholds: PackedInt32Array = [300, 600, 1000]
+@export var medal_thresholds: PackedInt32Array = [100, 200, 300]
 
 
 ## Lista de erros. Vazia = configuração válida.

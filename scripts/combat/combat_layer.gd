@@ -66,7 +66,7 @@ func _to_screen(grid_pos: Vector2) -> Vector2:
 
 ## Ponta da arma no desenho provisório (ConstructionArt), acima do centro da torre.
 func _muzzle(inst: Installation) -> Vector2:
-	var height := 1.45 if inst.type_id == "laser" else 0.75
+	var height := 2.1 if inst.type_id == "laser" else 0.85
 	return _to_screen(CombatManager.center_of(inst.footprint)) + Vector2(0, -map_config.tile_size.y * height)
 
 

@@ -75,7 +75,7 @@ func _test_config() -> void:
 	_check(not no_types.validate().is_empty(), "lista vazia de tipos deve ser inválida")
 
 	var map := _map_config()
-	var out: Array[Vector2i] = [Vector2i(30, 0)]
+	var out: Array[Vector2i] = [Vector2i(40, 0)]
 	map.ore_points = out
 	_check(not map.validate().is_empty(), "ponto de extração fora da grade deve ser inválido")
 
@@ -97,7 +97,7 @@ func _test_config() -> void:
 func _test_placement_rules() -> void:
 	var m := _default_manager()
 	# Índices: 0 = minério (2,7); 1 = biomassa (2,16); 2 = biomassa (20,4).
-	_check(m.points.size() == 3, "devem existir 3 pontos no mapa provisório")
+	_check(m.points.size() == 5, "devem existir 5 pontos no mapa provisório")
 
 	_check(m.place(0, "biomass_producer") == "type_not_allowed",
 		"produtor de biomassa não pode ir em ponto de minério")
@@ -118,7 +118,7 @@ func _test_placement_rules() -> void:
 	_check(m.installations.size() == 2, "devem existir 2 instalações")
 
 	# Ponto fora da grade é rejeitado pela configuração do mapa (o gerenciador não é criado).
-	_check(_manager_with([Vector2i(24, 24)], []) == null, "ponto fora da grade deve invalidar a configuração")
+	_check(_manager_with([Vector2i(32, 32)], []) == null, "ponto fora da grade deve invalidar a configuração")
 
 	# Área sobre o caminho: módulo (0,1) inteiramente no corredor.
 	var path_map := _manager_with([Vector2i(0, 4)], [])
