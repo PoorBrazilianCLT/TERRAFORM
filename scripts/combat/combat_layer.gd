@@ -43,6 +43,8 @@ func _process(delta: float) -> void:
 
 
 func _on_tower_fired(inst: Installation, data: TowerData, targets: Array[Creature]) -> void:
+	if not targets.is_empty():
+		_construction.aim_tower(inst, _creatures.manager.grid_position(targets[0]))
 	if data.kind == "missile":
 		return
 	var time := SHOT_TIME
@@ -64,10 +66,11 @@ func _to_screen(grid_pos: Vector2) -> Vector2:
 	return IsoProjection.grid_to_screen(grid_pos, Vector2(map_config.tile_size))
 
 
-## Ponta da arma no desenho provisório (ConstructionArt), acima do centro da torre.
+## Ponta da arma, na direção em que a torre está virada.
 func _muzzle(inst: Installation) -> Vector2:
-	var height := 2.1 if inst.type_id == "laser" else 0.85
-	return _to_screen(CombatManager.center_of(inst.footprint)) + Vector2(0, -map_config.tile_size.y * height)
+	var reach := Vector2.from_angle(_construction.tower_direction(inst.id) * PI / 4.0) * 1.55
+	var height := ConstructionArt.height_px(1.75 if inst.type_id == "laser" else 1.18)
+	return _to_screen(CombatManager.center_of(inst.footprint) + reach) + Vector2(0, -height)
 
 
 func _body_position(creature: Creature) -> Vector2:
@@ -107,27 +110,50 @@ func _draw_range() -> void:
 func _draw_effect(kind: String, from: Vector2, to: Vector2, life: float) -> void:
 	match kind:
 		"machine_gun":
-			draw_line(from, to, Color(1.0, 0.9, 0.45, 0.9), 2.0)
-			draw_circle(to, 4.0, Color(1.0, 0.95, 0.7, 0.9))
+			SpriteBook.glow(self, from, Vector2(20, 20), Color(1.0, 0.85, 0.35, 0.9))
+			# Duas balas traçantes correndo até o alvo.
+			for k in 2:
+				var t := fposmod(1.0 - life + k * 0.45, 1.0)
+				draw_line(from.lerp(to, maxf(t - 0.22, 0.0)), from.lerp(to, t), Color(1.0, 0.92, 0.5), 3.0)
+			SpriteBook.glow(self, to, Vector2(14, 14), Color(1.0, 0.95, 0.7, 0.9))
+			_sparks(to, Color(1.0, 0.85, 0.4), life, 16.0)
 		"laser":
-			draw_line(from, to, Color(ConstructionArt.COLOR_LASER, 0.35 * life), 9.0)
-			draw_line(from, to, Color(0.9, 1.0, 1.0, life), 3.0)
-			draw_circle(to, 6.0 * life, Color(0.9, 1.0, 1.0, life))
+			draw_line(from, to, Color(ConstructionArt.COLOR_LASER, 0.25 * life), 16.0)
+			draw_line(from, to, Color(ConstructionArt.COLOR_LASER, 0.7 * life), 7.0)
+			draw_line(from, to, Color(0.95, 1.0, 1.0, life), 2.5)
+			SpriteBook.glow(self, from, Vector2(22, 22), Color(0.6, 0.95, 1.0, life))
+			SpriteBook.glow(self, to, Vector2(30, 30) * life, Color(0.8, 1.0, 1.0, life))
+			_sparks(to, ConstructionArt.COLOR_LASER, life, 24.0)
 		"flamethrower":
-			# Bolas de fogo que crescem ao longo do jato.
-			for i in range(1, 9):
-				var t := i / 8.0
-				var wobble := Vector2(0, sin(i * 2.3 + life * 12.0) * 4.0 * t)
-				draw_circle(from.lerp(to, t) + wobble, 3.0 + 9.0 * t,
-					Color(1.0, lerpf(0.85, 0.35, t), 0.15, 0.5 * life))
+			# Jato de fogo: bolas luminosas que crescem e escurecem ao longo do caminho.
+			for i in range(1, 15):
+				var t := i / 14.0
+				var wobble := Vector2(sin(i * 4.1 + life * 9.0) * 6.0, sin(i * 2.3 + life * 14.0) * 8.0) * t
+				var color := Color(1.0, lerpf(0.95, 0.25, t), lerpf(0.5, 0.05, t), 0.75 * life)
+				SpriteBook.glow(self, from.lerp(to, t) + wobble, Vector2.ONE * (6.0 + 20.0 * t), color)
 		"blast":
-			draw_circle(to, lerpf(24.0, 8.0, life), Color(1.0, 0.55, 0.15, 0.7 * life))
-			draw_circle(to, lerpf(12.0, 5.0, life), Color(1.0, 0.95, 0.7, life))
+			var grow := 1.0 - life
+			SpriteBook.glow(self, to, Vector2.ONE * (30.0 + 50.0 * grow), Color(1.0, 0.5, 0.1, life))
+			SpriteBook.glow(self, to, Vector2.ONE * (14.0 + 16.0 * grow), Color(1.0, 0.97, 0.8, life))
+			draw_set_transform(to, 0.0, Vector2(1.0, 0.55))
+			draw_arc(Vector2.ZERO, 14.0 + 58.0 * grow, 0.0, TAU, 32, Color(1.0, 0.75, 0.35, life), 3.0)
+			draw_set_transform(Vector2.ZERO)
+			_sparks(to, Color(1.0, 0.7, 0.2), life, 58.0)
+
+
+func _sparks(at: Vector2, color: Color, life: float, reach: float) -> void:
+	for i in 6:
+		var dir := Vector2.from_angle(i * 1.05 + at.x * 0.1) * Vector2(1.0, 0.65)
+		var far := at + dir * reach * (1.1 - life)
+		draw_line(far, far + dir * 6.0 * life, Color(color, life), 2.0)
 
 
 func _draw_missile(missile: Missile) -> void:
-	var at := _to_screen(missile.position) + Vector2(0, -map_config.tile_size.y * 0.8)
+	var at := _to_screen(missile.position) + Vector2(0, -ConstructionArt.height_px(1.2))
 	var goal := _body_position(missile.target)
 	var dir := (goal - at).normalized() if goal.distance_to(at) > 1.0 else Vector2.DOWN
-	draw_line(at - dir * 16.0, at - dir * 5.0, Color(1.0, 0.6, 0.2, 0.8), 4.0)
-	draw_line(at - dir * 5.0, at + dir * 6.0, Color(0.92, 0.95, 1.0), 5.0)
+	for i in range(1, 6):
+		SpriteBook.glow(self, at - dir * (12.0 + i * 9.0), Vector2.ONE * (5.0 + i * 1.6), Color(0.7, 0.72, 0.78, 0.5 - i * 0.08))
+	SpriteBook.glow(self, at - dir * 14.0, Vector2(15, 15), Color(1.0, 0.6, 0.15, 0.95))
+	draw_line(at - dir * 11.0, at + dir * 7.0, Color(0.90, 0.93, 1.0), 7.0)
+	draw_line(at + dir * 7.0, at + dir * 13.0, ConstructionArt.COLOR_TOWER, 5.0)

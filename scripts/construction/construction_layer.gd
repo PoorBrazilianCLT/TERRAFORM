@@ -76,8 +76,30 @@ func _bind_feedback() -> void:
 func _process(delta: float) -> void:
 	if manager == null:
 		return
+	_time += delta
+	for id: int in _recoil.keys():
+		_recoil[id] -= delta * 6.0
+		if _recoil[id] <= 0.0:
+			_recoil.erase(id)
 	manager.advance(delta)
 	_refresh()
+
+
+## Relógio das animações (para na pausa).
+var _time := 0.0
+## Torres: id -> direção (0..7) e recuo do último tiro.
+var _aim := {}
+var _recoil := {}
+
+
+## Vira a torre para o alvo (só apresentação; chamado pela camada de combate).
+func aim_tower(inst: Installation, target: Vector2) -> void:
+	_aim[inst.id] = ConstructionArt.turret_direction(ConstructionArt.center_of(inst.footprint), target)
+	_recoil[inst.id] = 1.0
+
+
+func tower_direction(inst_id: int) -> int:
+	return _aim.get(inst_id, 1)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -419,26 +441,42 @@ func _draw() -> void:
 
 	# Pontos de extração: minério com cristal azul; biomassa/energia com globo (cor pela instalação).
 	for i in manager.points.size():
+		if manager.get_installation_at_point(i) != null:
+			continue
 		var area := manager.footprint_for(i)
-		var center := IsoProjection.grid_to_screen(Vector2(area.position) + Vector2(area.size - Vector2i.ONE) * 0.5, tile)
+		var center := IsoProjection.grid_to_screen(ConstructionArt.center_of(area), tile)
+		var bob := sin(_time * 2.2 + i * 1.7) * 5.0
 		if manager.points[i].kind == "ore":
-			ConstructionArt.draw_crystal(self, center, tile.y * 0.55, ConstructionArt.COLOR_ORE)
+			SpriteBook.glow(self, center, Vector2(105, 56), Color(ConstructionArt.COLOR_ORE, 0.28 + 0.1 * sin(_time * 2.0 + i)))
+			SpriteBook.draw(self, "prop_ore_node", center, 1.25)
 		else:
-			var inst := manager.get_installation_at_point(i)
-			var installed := inst.type_id if inst != null else ""
-			ConstructionArt.draw_orb(self, center, tile.y * 0.42, ConstructionArt.orb_color(installed))
+			SpriteBook.glow(self, center, Vector2(100, 52), Color(0.8, 0.95, 1.0, 0.18))
+			SpriteBook.draw(self, "prop_bio_node", center, 1.25)
+			var orb := center + Vector2(0, -34.0 + bob)
+			SpriteBook.glow(self, orb, Vector2(40, 40), Color(0.85, 0.95, 1.0, 0.55))
+			ConstructionArt.draw_orb(self, orb, tile.y * 0.45, ConstructionArt.orb_color(""))
 
-	# Instalações: área com a cor do estado, desenho do tipo e ícone discreto na base.
-	for inst in manager.installations:
-		_draw_area(inst.footprint, tile, _state_color(inst))
-		var alpha := 0.55 if inst.state != Installation.State.ACTIVE else 1.0
-		ConstructionArt.draw_building(self, inst.footprint, tile, inst.type_id, alpha)
-		var base := _base_point(inst.footprint, tile)
-		_draw_badge(base, ConstructionArt.category_for_type(inst.type_id), tile.y * 0.55)
-		draw_string_outline(ThemeDB.fallback_font, base + Vector2(tile.x * 0.25, 0), "N%d" % inst.level,
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 4, Color.BLACK)
-		draw_string(ThemeDB.fallback_font, base + Vector2(tile.x * 0.25, 0), "N%d" % inst.level,
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
+	# Instalações, de trás para a frente, para as da frente cobrirem as de trás.
+	var ordered := manager.installations.duplicate()
+	ordered.sort_custom(func(a: Installation, b: Installation) -> bool:
+		return a.footprint.position.x + a.footprint.position.y < b.footprint.position.x + b.footprint.position.y)
+	for inst: Installation in ordered:
+		if inst.state != Installation.State.ACTIVE:
+			_draw_area(inst.footprint, tile, _state_color(inst))
+		var building := inst.state != Installation.State.ACTIVE and inst.state != Installation.State.UPGRADING
+		var alpha := 0.55 if building else (1.0 if inst.state == Installation.State.ACTIVE else 0.85)
+		ConstructionArt.draw_building(self, inst.footprint, tile, inst.type_id, alpha, _time,
+			tower_direction(inst.id), _recoil.get(inst.id, 0.0))
+	# Selos e andamento por cima de todos os prédios.
+	for inst: Installation in ordered:
+		var base := _base_point(inst.footprint, tile) + Vector2(0, -tile.y * 0.6)
+		if inst.state != Installation.State.ACTIVE:
+			_draw_progress(base + Vector2(0, -24), manager.get_progress(inst), _state_color(inst))
+		_draw_badge(base, ConstructionArt.category_for_type(inst.type_id), tile.y * 0.4)
+		draw_string_outline(ThemeDB.fallback_font, base + Vector2(tile.x * 0.2, 5), "N%d" % inst.level,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, Color.BLACK)
+		draw_string(ThemeDB.fallback_font, base + Vector2(tile.x * 0.2, 5), "N%d" % inst.level,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
 
 	# Pré-visualização: módulo verde (válido) ou vermelho (inválido), com o nome acima.
 	if not _preview.is_empty():
@@ -463,6 +501,14 @@ func _draw() -> void:
 			var label_pos := _base_point(sel.footprint, tile) + Vector2(-tile.x, -tile.y * 2.2)
 			var label_text: String = ConstructionConfig.TYPE_LABELS.get(sel.type_id, sel.type_id)
 			draw_string(ThemeDB.fallback_font, label_pos, label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
+
+
+## Barra de andamento de obra, evolução ou desmontagem.
+func _draw_progress(center: Vector2, ratio: float, color: Color) -> void:
+	var size := Vector2(72, 8)
+	var origin := center - size * 0.5
+	draw_rect(Rect2(origin - Vector2(2, 2), size + Vector2(4, 4)), Color(0.02, 0.05, 0.08, 0.9))
+	draw_rect(Rect2(origin, Vector2(size.x * clampf(ratio, 0.0, 1.0), size.y)), Color(color, 1.0))
 
 
 ## Selo hexagonal da categoria, na frente do prédio.

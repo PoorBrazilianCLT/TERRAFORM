@@ -26,12 +26,19 @@ Na primeira abertura, o Godot cria a pasta `.godot/` com arquivos de cache. Ela 
   "CAMINHO\PARA\Godot_v4.8-stable_win64_console.exe" --path .
   ```
 
-A cena principal mostra o mapa com a rota do primeiro planeta, a construção por módulos, a economia, os auxiliares, as criaturas, as torres, o roubo de recursos e as ondas com vitória e derrota (etapas 1 a 9). Uma fase dura cerca de 17 minutos. O mapa tem 8×8 módulos.
+A cena principal mostra o mapa com a rota do primeiro planeta, a construção por módulos, a economia, os auxiliares, as criaturas, as torres, o roubo de recursos e as ondas com vitória e derrota (etapas 1 a 9). Uma fase dura cerca de 18 minutos. A fase é perdida se as criaturas escaparem com 10 orbes. Com o elevador pronto, os ícones do painel da nave-mãe enviam um lote a cada toque. O mapa tem 8×8 módulos.
 
 ### Controles do mapa
 - **Roda do mouse:** zoom in/out.
 - **Arrastar com o botão esquerdo:** move o mapa. No Android, o arraste com um dedo chega como arraste de mouse.
 - **Dois dedos (celular):** afastar aproxima, juntar afasta.
+
+### Artes
+As imagens em `art/sprites` são originais, geradas a partir de modelos 3D simples por `tools/art/render_sprites.gd`. Para mudar um desenho, edite o script e rode (com janela):
+
+```powershell
+godot --path . --rendering-method forward_plus -s res://tools/art/render_sprites.gd
+```
 
 ### Gerar o app Android (teste)
 Precisa dos modelos de exportação do Godot 4.8, do JDK 17 e do Android SDK (platform-tools, build-tools 36.1.0, platforms android-36). Informe os caminhos em **Editor > Configurações do Editor > Exportação > Android** e use **Projeto > Exportar > Android**. A configuração está em `export_presets.cfg`; o identificador `com.terraform.jogo` é provisório. O app gerado assim é só para teste, não para loja.
@@ -41,7 +48,7 @@ Precisa dos modelos de exportação do Godot 4.8, do JDK 17 e do Android SDK (pl
 - **Torres** exigem um Centro de Pesquisa ativo. As demais construções N1 são livres.
 - **Toque numa instalação pronta:** evoluir (até N3), ligar/desligar, desmontar e, conforme o tipo, converter ou enviar à nave.
 - **Energia:** o topo da tela mostra o estoque e o saldo por ciclo de 10 s. Sem energia, prédios desligam (auxiliares, extração, torres) e religam sozinhos quando ela volta.
-- **Ondas:** a primeira começa após 60 s. No painel "Ondas" há pausa e velocidade 2x; na pausa ainda dá para construir. No fim, envie o que falta ou toque em "Encerrar". O saldo da nave-mãe é gravado no aparelho a cada vitória.
+- **Ondas:** a primeira começa após 120 s. No painel "Ondas" há pausa e velocidade 2x; na pausa ainda dá para construir. No fim, envie o que falta ou toque em "Encerrar". O saldo da nave-mãe é gravado no aparelho a cada vitória.
 - **Torres:** atiram sozinhas quando prontas, ligadas e com energia. O círculo azul mostra o alcance ao posicionar ou tocar na torre.
 - **Roubo:** as criaturas levam biomassa ou energia ao passar por um produtor ou gerador. Se morrerem, os orbes voltam pelo caminho; se escaparem, a perda é definitiva. A Estação de Recuperação acelera a volta.
 - **Teclas 1, 2 e 3:** atalhos de teste no PC para extrator, produtor e gerador.

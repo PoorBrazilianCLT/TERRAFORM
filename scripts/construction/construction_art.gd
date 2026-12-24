@@ -1,6 +1,5 @@
-## Desenho provisório (formas vetoriais isométricas, sem assets) das construções e dos pontos de recurso.
+## Desenho das construções (imagens de art/sprites com efeitos animados) e dos pontos de recurso.
 ## Só apresentação: não contém regras. Cores e tamanhos são PROVISIONAL (sem arte final).
-## Cada tipo tem um volume comum (caixa do módulo) e um conjunto de formas próprias no topo ou em cima dele.
 class_name ConstructionArt
 extends RefCounted
 
@@ -86,56 +85,10 @@ static func draw_category_icon(canvas: CanvasItem, center: Vector2, category: St
 			draw_crystal(canvas, center, size, COLOR_ORE)
 
 
-# --- Construções em volume isométrico ---------------------------------------------------
+# --- Construções -----------------------------------------------------------------------
 
-## Desenha a construção de um tipo ocupando a área de células, com a caixa do módulo e as formas do tipo.
-static func draw_building(canvas: CanvasItem, area: Rect2i, tile: Vector2, type_id: String, alpha := 1.0) -> void:
-	var category := category_for_type(type_id)
-	var x0 := area.position.x + 0.55
-	var y0 := area.position.y + 0.55
-	var x1 := area.end.x - 1.55
-	var y1 := area.end.y - 1.55
-	var cx := (x0 + x1) * 0.5
-	var cy := (y0 + y1) * 0.5
-	var accent := accent_color(category)
-	# Plataforma escura com borda luminosa na cor da categoria.
-	_iso_box(canvas, tile, x0 - 0.15, y0 - 0.15, x1 + 0.15, y1 + 0.15, tile.y * 0.2, Color(0.16, 0.20, 0.25), Color(0.09, 0.11, 0.14), alpha)
-	_accent(canvas, tile, x0 - 0.15, y0 - 0.15, x1 + 0.15, y1 + 0.15, tile.y * 0.2, category, alpha)
-	if category == "tower":
-		_iso_box(canvas, tile, cx - 0.65, cy - 0.65, cx + 0.65, cy + 0.65, tile.y, COLOR_METAL, COLOR_METAL_DARK, alpha)
-		_windows(canvas, tile, cx - 0.65, cx + 0.65, cy + 0.65, tile.y, accent, alpha)
-		_tower_head(canvas, tile, cx, cy, tile.y, type_id, alpha)
-	else:
-		var h := tile.y * 1.15
-		_iso_box(canvas, tile, x0 + 0.2, y0 + 0.2, x1 - 0.2, y1 - 0.2, h, COLOR_METAL, COLOR_METAL_DARK, alpha)
-		_windows(canvas, tile, x0 + 0.2, x1 - 0.2, y1 - 0.2, h, accent, alpha)
-		_top_detail(canvas, tile, cx, cy, h, type_id, alpha)
-
-
-## Três janelas acesas na face da frente.
-static func _windows(canvas: CanvasItem, tile: Vector2, x0: float, x1: float, y: float, h: float, color: Color, alpha: float) -> void:
-	var w := (x1 - x0) / 7.0
-	for i in 3:
-		var a := x0 + w * (1 + i * 2)
-		canvas.draw_colored_polygon(PackedVector2Array([
-			_p(tile, a, y, h * 0.35), _p(tile, a + w, y, h * 0.35), _p(tile, a + w, y, h * 0.72), _p(tile, a, y, h * 0.72)]),
-			Color(color.lightened(0.35), alpha))
-
-
-## Cúpula luminosa (produtor e gerador).
-static func _dome(canvas: CanvasItem, center: Vector2, radius: float, color: Color, alpha: float) -> void:
-	canvas.draw_circle(center + Vector2(0, -radius * 0.3), radius * 1.55, Color(color, 0.14 * alpha))
-	var points := PackedVector2Array()
-	for i in 17:
-		points.append(center + Vector2.from_angle(PI + PI * i / 16.0) * radius)
-	for i in 9:
-		var a := PI * i / 8.0
-		points.append(center + Vector2(cos(a) * radius, sin(a) * radius * 0.4))
-	canvas.draw_colored_polygon(points.slice(0, points.size() - 1), Color(color.darkened(0.2), alpha))
-	canvas.draw_circle(center + Vector2(0, -radius * 0.4), radius * 0.45, Color(color.lightened(0.45), 0.85 * alpha))
-	for offset in [-0.55, 0.0, 0.55]:
-		canvas.draw_line(center + Vector2(radius * offset, 0), center + Vector2(radius * offset * 0.35, -radius * 0.95), Color(0.1, 0.13, 0.16, 0.8 * alpha), 2.0)
-	canvas.draw_arc(center, radius, PI, TAU, 24, Color(color.lightened(0.6), 0.9 * alpha), 1.5)
+const BUILDING_SCALE := 1.12
+const TOWER_TYPES: PackedStringArray = ["machine_gun", "laser", "flamethrower", "missile_launcher"]
 
 
 static func accent_color(category: String) -> Color:
@@ -151,142 +104,89 @@ static func accent_color(category: String) -> Color:
 	return COLOR_ORE
 
 
-## Caixa isométrica: topo, face esquerda (y=y1) e face direita (x=x1). h em pixels.
-static func _iso_box(canvas: CanvasItem, tile: Vector2, x0: float, y0: float, x1: float, y1: float, h: float, top: Color, side: Color, alpha: float) -> void:
-	var top_c := Color(top.r, top.g, top.b, alpha)
-	var left_c := Color(side.r, side.g, side.b, alpha)
-	var right_c := Color(side.r * 0.8, side.g * 0.8, side.b * 0.8, alpha)
-	var top_pts := PackedVector2Array([
-		_p(tile, x0, y0, h), _p(tile, x1, y0, h), _p(tile, x1, y1, h), _p(tile, x0, y1, h)])
-	var left_pts := PackedVector2Array([
-		_p(tile, x0, y1, 0), _p(tile, x1, y1, 0), _p(tile, x1, y1, h), _p(tile, x0, y1, h)])
-	var right_pts := PackedVector2Array([
-		_p(tile, x1, y0, 0), _p(tile, x1, y1, 0), _p(tile, x1, y1, h), _p(tile, x1, y0, h)])
-	canvas.draw_colored_polygon(left_pts, left_c)
-	canvas.draw_colored_polygon(right_pts, right_c)
-	canvas.draw_colored_polygon(top_pts, top_c)
-	canvas.draw_polyline(_closed(top_pts), Color(0, 0, 0, 0.5 * alpha), 1.0)
+## Altura do ponto sobre o chão, em pixels do mundo, para uma altura do modelo 3D.
+static func height_px(units: float) -> float:
+	return units * 39.2 * BUILDING_SCALE
 
 
-## Ponto isométrico com altura (z em pixels): converte coordenadas de célula e sobe no eixo vertical.
-static func _p(tile: Vector2, x: float, y: float, z: float) -> Vector2:
-	return IsoProjection.grid_to_screen(Vector2(x, y), tile) + Vector2(0, -z)
+## Posição na grade do centro da área.
+static func center_of(area: Rect2i) -> Vector2:
+	return Vector2(area.position) + Vector2(area.size - Vector2i.ONE) * 0.5
 
 
-static func _closed(pts: PackedVector2Array) -> PackedVector2Array:
-	var out := pts.duplicate()
-	out.append(pts[0])
-	return out
+## Direção da torre (0..7) para olhar de um ponto a outro, em coordenadas de grade.
+static func turret_direction(from: Vector2, to: Vector2) -> int:
+	return posmod(roundi((to - from).angle() / (PI / 4.0)), 8)
 
 
-## Formas no topo da caixa, por tipo (provisórias).
-static func _top_detail(canvas: CanvasItem, tile: Vector2, cx: float, cy: float, h: float, type_id: String, alpha: float) -> void:
-	var top := _p(tile, cx, cy, h)
-	var u := tile.y * 1.4  # unidade de desenho: escala com o tamanho do losango
+## Desenha a construção. time anima os efeitos; direction e recoil valem para torres.
+static func draw_building(canvas: CanvasItem, area: Rect2i, tile: Vector2, type_id: String, alpha := 1.0,
+		time := 0.0, direction := 1, recoil := 0.0) -> void:
+	var ground := IsoProjection.grid_to_screen(center_of(area), tile)
+	var accent := accent_color(category_for_type(type_id))
+	var tint := Color(1, 1, 1, alpha)
+	var active := alpha >= 1.0
+	SpriteBook.glow(canvas, ground + Vector2(8, 6), Vector2(130, 66), Color(0, 0, 0, 0.45 * alpha))
+	if active:
+		SpriteBook.glow(canvas, ground, Vector2(150, 78), Color(accent, 0.13 + 0.05 * sin(time * 2.0 + ground.x)))
+	SpriteBook.draw(canvas, "building_" + type_id, ground, BUILDING_SCALE, tint)
+	if TOWER_TYPES.has(type_id):
+		var back := Vector2.ZERO
+		if recoil > 0.0:
+			back = -IsoProjection.grid_to_screen(Vector2.from_angle(direction * PI / 4.0), tile).normalized() * 7.0 * recoil
+		SpriteBook.draw(canvas, "turret_%s_%d" % [type_id, direction], ground + back, BUILDING_SCALE, tint)
+	elif active:
+		_effects(canvas, ground, type_id, time)
+
+
+## Efeitos animados das instalações em funcionamento.
+static func _effects(canvas: CanvasItem, ground: Vector2, type_id: String, time: float) -> void:
+	var phase := time + ground.x * 0.013
+	var pulse := 0.5 + 0.5 * sin(phase * 3.0)
 	match type_id:
 		"ore_extractor":
-			# Módulo industrial com cluster de cristais azuis saindo do topo e uma chaminé.
-			canvas.draw_rect(Rect2(top + Vector2(-u * 0.7, -u * 0.7), Vector2(u * 0.22, u * 0.8)), COLOR_METAL_DARK)
-			canvas.draw_circle(top + Vector2(0, -u * 0.4), u * 0.9, Color(COLOR_ORE, 0.14 * alpha))
-			draw_crystal(canvas, top + Vector2(-u * 0.25, -u * 0.25), u * 0.45, COLOR_ORE)
-			draw_crystal(canvas, top + Vector2(u * 0.1, -u * 0.45), u * 0.55, Color(0.55, 0.85, 1.0, alpha))
-			draw_crystal(canvas, top + Vector2(u * 0.35, -u * 0.05), u * 0.35, COLOR_ORE)
+			var top := ground + Vector2(0, -height_px(1.9))
+			SpriteBook.glow(canvas, top, Vector2(52, 52), Color(COLOR_ORE, 0.22 + 0.18 * pulse))
+			_rising(canvas, ground + Vector2(0, -height_px(1.2)), Color(0.6, 0.9, 1.0), phase, 34.0, 70.0)
 		"biomass_producer":
-			# Estufa: cúpula verde com brotos.
-			_dome(canvas, top, u * 0.7, COLOR_BIOMASS, alpha)
-			for dx in [-u * 0.8, u * 0.8]:
-				canvas.draw_line(top + Vector2(dx, u * 0.1), top + Vector2(dx, -u * 0.3), Color(0.22, 0.55, 0.22, alpha), 2.0)
-				canvas.draw_circle(top + Vector2(dx, -u * 0.34), u * 0.14, Color(0.35, 0.85, 0.38, alpha))
+			SpriteBook.glow(canvas, ground + Vector2(0, -height_px(1.0)), Vector2(70, 60), Color(COLOR_BIOMASS, 0.15 + 0.12 * pulse))
+			_rising(canvas, ground + Vector2(0, -height_px(0.9)), Color(0.7, 1.0, 0.6), phase, 30.0, 55.0)
 		"generator":
-			# Reator: cúpula dourada entre duas bobinas.
-			for dx in [-u * 0.8, u * 0.8]:
-				canvas.draw_line(top + Vector2(dx, u * 0.1), top + Vector2(dx, -u * 0.55), Color(0.55, 0.57, 0.63, alpha), 4.0)
-				canvas.draw_circle(top + Vector2(dx, -u * 0.58), u * 0.1, Color(COLOR_ENERGY, alpha))
-			_dome(canvas, top, u * 0.65, COLOR_ENERGY, alpha)
-		"research_center":
-			# Laboratório com cúpula, antena parabólica e frasco de análise.
-			canvas.draw_arc(top + Vector2(-u * 0.25, 0), u * 0.35, PI, TAU, 16, COLOR_STEEL.darkened(0.1), 3.0)
-			canvas.draw_line(top + Vector2(u * 0.45, 0), top + Vector2(u * 0.45, -u * 1.0), COLOR_STEEL, 2.0)
-			canvas.draw_arc(top + Vector2(u * 0.45, -u * 1.0), u * 0.35, PI * 0.15, PI * 0.85, 12, COLOR_STEEL, 2.0)
-			canvas.draw_circle(top + Vector2(u * 0.05, u * 0.12), u * 0.14, Color(0.5, 0.95, 0.8, alpha))
-		"matter_converter":
-			# Dois tanques cilíndricos ligados por tubulação.
-			canvas.draw_line(top + Vector2(-u * 0.25, -u * 0.1), top + Vector2(u * 0.25, -u * 0.1), COLOR_STEEL, 3.0)
-			canvas.draw_circle(top + Vector2(-u * 0.3, -u * 0.25), u * 0.3, Color(0.70, 0.74, 0.80, alpha))
-			canvas.draw_circle(top + Vector2(u * 0.3, -u * 0.05), u * 0.26, Color(0.62, 0.66, 0.74, alpha))
-			canvas.draw_circle(top + Vector2(-u * 0.3, -u * 0.25), u * 0.1, Color(0.9, 0.9, 0.95, alpha))
+			var core := ground + Vector2(0, -height_px(1.8))
+			SpriteBook.glow(canvas, core, Vector2(48, 48) * (0.9 + 0.25 * pulse), Color(COLOR_ENERGY, 0.55))
+			# Faíscas que mudam de lugar várias vezes por segundo.
+			var tick := int(time * 12.0)
+			for i in 3:
+				var angle := float((tick * 7919 + i * 131 + int(ground.x)) % 628) * 0.01
+				var mid := core + Vector2.from_angle(angle) * 14.0 + Vector2(0, float((tick + i) % 5) - 2.0)
+				canvas.draw_polyline(PackedVector2Array([core, mid, core + Vector2.from_angle(angle + 0.35) * 30.0]), Color(1.0, 0.98, 0.75, 0.85), 1.5)
 		"space_elevator":
-			# Torre treliçada com feixe de energia subindo para a nave.
-			var top_end: Vector2 = top + Vector2(0, -u * 1.8)
-			var w := u * 0.34
-			canvas.draw_line(top, top_end + Vector2(0, -u * 0.5), Color(0.3, 0.75, 1.0, 0.25 * alpha), 12.0)
-			canvas.draw_line(top, top_end, Color(0.6, 0.95, 1.0, alpha), 3.0)
-			canvas.draw_line(top + Vector2(-w, 0), top_end + Vector2(-w * 0.5, 0), COLOR_STEEL, 2.0)
-			canvas.draw_line(top + Vector2(w, 0), top_end + Vector2(w * 0.5, 0), COLOR_STEEL, 2.0)
-			for i in 4:
-				var y := top.y - u * 1.5 * (float(i) / 4.0)
-				canvas.draw_line(Vector2(top.x - w, y), Vector2(top.x + w, y - u * 0.15), COLOR_STEEL.darkened(0.15), 1.5)
-			canvas.draw_circle(top_end, u * 0.12, Color(0.4, 0.9, 1.0, alpha))
+			var base := ground + Vector2(0, -height_px(0.7))
+			var sky := ground + Vector2(0, -height_px(7.0))
+			canvas.draw_polyline_colors(PackedVector2Array([base, sky]), PackedColorArray([Color(0.5, 0.95, 1.0, 0.55), Color(0.5, 0.95, 1.0, 0.0)]), 7.0)
+			for i in 3:
+				var t := fposmod(time * 0.45 + i / 3.0, 1.0)
+				var at := base.lerp(sky, t)
+				canvas.draw_set_transform(at, 0.0, Vector2(1.0, 0.5))
+				canvas.draw_arc(Vector2.ZERO, lerpf(22.0, 8.0, t), 0.0, TAU, 24, Color(0.7, 1.0, 1.0, 1.0 - t), 3.0)
+				canvas.draw_set_transform(Vector2.ZERO)
 		"recovery_station":
-			# Módulo com anel de recuperação e campo energético translúcido.
-			var c: Vector2 = top + Vector2(0, -u * 0.1)
-			canvas.draw_circle(c, u * 0.55, Color(0.6, 1.0, 0.8, 0.18 * alpha))
-			canvas.draw_arc(c, u * 0.42, 0.0, TAU, 28, Color(0.6, 1.0, 0.8, alpha), 2.5)
-			canvas.draw_arc(c, u * 0.22, 0.0, TAU, 20, Color(0.6, 1.0, 0.8, 0.7 * alpha), 1.5)
+			var core := ground + Vector2(0, -height_px(1.5))
+			SpriteBook.glow(canvas, core, Vector2(44, 44), Color(0.5, 1.0, 0.8, 0.25 + 0.2 * pulse))
+			for i in 4:
+				var a := time * 2.4 + i * PI * 0.5
+				SpriteBook.glow(canvas, core + Vector2(cos(a) * 34.0, sin(a) * 26.0), Vector2(7, 7), Color(0.8, 1.0, 0.9, 0.9))
+		"research_center":
+			SpriteBook.glow(canvas, ground + Vector2(-14, -height_px(1.3)), Vector2(46, 40), Color(COLOR_AUXILIARY, 0.15 + 0.2 * pulse))
+			if fposmod(time, 1.6) < 0.25:
+				SpriteBook.glow(canvas, ground + Vector2(34, -height_px(2.2)), Vector2(14, 14), Color(0.9, 0.7, 1.0, 0.95))
+		"matter_converter":
+			SpriteBook.glow(canvas, ground + Vector2(0, -height_px(1.75)), Vector2(34, 34) * (0.85 + 0.3 * pulse), Color(0.85, 0.65, 1.0, 0.6))
 
 
-## Cabeça de torre por tipo, com acento vermelho (identificação de torre).
-static func _tower_head(canvas: CanvasItem, tile: Vector2, cx: float, cy: float, h: float, type_id: String, alpha: float) -> void:
-	var top := _p(tile, cx, cy, h)
-	var u := tile.y * 1.5
-	var red := Color(COLOR_TOWER.r, COLOR_TOWER.g, COLOR_TOWER.b, alpha)
-	var dark := Color(0.15, 0.15, 0.18, alpha)
-	match type_id:
-		"machine_gun":
-			# Base giratória e canhão horizontal com dois tubos.
-			canvas.draw_circle(top, u * 0.42, Color(0.25, 0.30, 0.36, alpha))
-			canvas.draw_circle(top, u * 0.25, COLOR_METAL.lightened(0.1))
-			canvas.draw_line(top, top + Vector2(u * 0.85, -u * 0.28), Color(0.85, 0.66, 0.16, alpha), 9.0)
-			canvas.draw_line(top, top + Vector2(u * 0.75, -u * 0.25), dark, 5.0)
-			canvas.draw_line(top + Vector2(0, -u * 0.14), top + Vector2(u * 0.8, -u * 0.42), dark, 3.0)
-			canvas.draw_circle(top + Vector2(u * 0.75, -u * 0.25), u * 0.1, red)
-		"laser":
-			# Emissor elevado com lente azul e anel de energia.
-			canvas.draw_line(top, top + Vector2(0, -u * 0.95), COLOR_STEEL, 3.0)
-			canvas.draw_arc(top + Vector2(0, -u * 0.1), u * 0.35, 0.0, TAU, 20, Color(COLOR_LASER.r, COLOR_LASER.g, COLOR_LASER.b, 0.6 * alpha), 2.0)
-			canvas.draw_circle(top + Vector2(0, -u * 0.95), u * 0.26, Color(COLOR_LASER.r, COLOR_LASER.g, COLOR_LASER.b, alpha))
-			canvas.draw_circle(top + Vector2(0, -u * 0.95), u * 0.12, Color(0.9, 1.0, 1.0, alpha))
-			canvas.draw_circle(top + Vector2(0, -u * 0.3), u * 0.12, red)
-		"flamethrower":
-			# Bocal frontal com ponta laranja e dois reservatórios laterais.
-			canvas.draw_circle(top + Vector2(-u * 0.3, -u * 0.05), u * 0.22, Color(0.55, 0.58, 0.64, alpha))
-			canvas.draw_circle(top + Vector2(u * 0.3, -u * 0.05), u * 0.22, Color(0.55, 0.58, 0.64, alpha))
-			canvas.draw_line(top, top + Vector2(u * 0.7, -u * 0.25), dark, 5.0)
-			canvas.draw_circle(top + Vector2(u * 0.7, -u * 0.25), u * 0.14, Color(COLOR_FLAME.r, COLOR_FLAME.g, COLOR_FLAME.b, alpha))
-			canvas.draw_circle(top, u * 0.14, red)
-		"missile_launcher":
-			# Conjunto de três tubos de lançamento inclinados.
-			for dx in [-u * 0.28, 0.0, u * 0.28]:
-				var base: Vector2 = top + Vector2(dx, u * 0.05)
-				var tip: Vector2 = base + Vector2(dx * 0.4, -u * 0.8)
-				canvas.draw_line(base, tip, COLOR_STEEL, 5.0)
-				canvas.draw_circle(tip, u * 0.08, dark)
-			canvas.draw_circle(top, u * 0.14, red)
-
-
-## Faixa de acento da categoria na aresta frontal da caixa.
-static func _accent(canvas: CanvasItem, tile: Vector2, x0: float, y0: float, x1: float, y1: float, h: float, category: String, alpha: float) -> void:
-	var color := Color.WHITE
-	match category:
-		"tower":
-			color = COLOR_TOWER
-		"auxiliary":
-			color = COLOR_AUXILIARY
-		"producer":
-			color = COLOR_BIOMASS
-		"generator":
-			color = COLOR_ENERGY
-		"extractor":
-			color = COLOR_ORE
-	color.a = alpha
-	canvas.draw_line(_p(tile, x0, y1, h * 0.12), _p(tile, x1, y1, h * 0.12), color, 2.0)
+## Pontinhos de luz subindo.
+static func _rising(canvas: CanvasItem, from: Vector2, color: Color, phase: float, spread: float, height: float) -> void:
+	for i in 5:
+		var t := fposmod(phase * 0.5 + i * 0.2, 1.0)
+		var x := sin(i * 12.9) * spread
+		SpriteBook.glow(canvas, from + Vector2(x + sin(t * 6.0 + i) * 4.0, -height * t), Vector2(4.5, 4.5), Color(color, 1.0 - t))

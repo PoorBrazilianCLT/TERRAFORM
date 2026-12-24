@@ -40,13 +40,13 @@ Cada fase tem sua própria rota, fixa durante a partida. **Na tela, em perspecti
 r0:   L  M  L  L  L  L  L  L
 r1:   P  P  L  L  L  L  L  L    entrada (alto, à esquerda da tela)
 r2:   L  P  P  B  L  L  L  L
-r3:   L  L  P  P  L  L  L  L
+r3:   L  L  P  P  M  L  L  L
 r4:   L  L  L  P  P  P  B  L
 r5:   L  L  L  L  B  P  P  L
 r6:   L  L  L  L  L  B  P  P    saída (embaixo, à direita da tela)
 r7:   L  L  L  L  L  L  L  L
 ```
-Waypoints em blocos: (1,5) → (5,5) → (5,9) → (9,9) → (9,13) → (13,13) → (13,17) → (21,17) → (21,21) → (25,21) → (25,25) → (29,25). Largura 4. Totais: 13 P, 1 M, 4 B, 46 L (quantidade de pontos provisória).
+Waypoints em blocos: (1,5) → (5,5) → (5,9) → (9,9) → (9,13) → (13,13) → (13,17) → (21,17) → (21,21) → (25,21) → (25,25) → (29,25). Largura 4. Totais: 13 P, 2 M, 4 B, 45 L. São seis pontos de extração (24/12/2026): dois de minério e quatro de biomassa/energia, à escolha do jogador.
 
 A quantidade e a posição dos pontos M e B são **PROVISÓRIAS** até a simulação da economia. O corredor completo, inclusive curvas, é bloqueado para construção.
 
@@ -215,7 +215,9 @@ Alcance medido em blocos, a partir do centro da torre. Base no N1 (aprovada em 2
 10 ondas por fase; quantidades: 2, 4, 6, 8, 10, 12, 14, 16, 18, 20. Intervalo padrão 90 s, configurável. Composição pode variar; protótipo pode usar somente Infiltradoras. Painel mostra ondas e quantidade. Pausa, velocidade normal e acelerada. Duração-alvo 10–30 minutos. Rota única no MVP; bifurcações futuras.
 
 Regras aprovadas em 23/12/2026 (valores a balancear):
-- **Preparação:** 60 s antes da primeira onda. O intervalo de 90 s conta do início de uma onda ao início da seguinte.
+- **Limite de roubo (24/12/2026):** a fase é perdida quando 10 orbes roubados saem do mapa com as criaturas. Orbes recuperados não contam.
+- **Envio rápido:** com o elevador construído, tocar no ícone do recurso no painel da nave enfileira um lote.
+- **Preparação:** 120 s antes da primeira onda. O intervalo de 90 s conta do início de uma onda ao início da seguinte.
 - **Entrada:** uma criatura a cada 2 s, alternando entre as categorias da onda.
 - **Composição:** ondas 1–2 Infiltradora; 3–4 entra a Saqueadora; 5–6 Predadora e Adaptável; 7–8 Blindada; 9–10 Brutamontes.
 - **Pausa:** o tempo para, e as ordens de construção continuam aceitas. **Velocidade acelerada:** 2x.
