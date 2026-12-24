@@ -1,4 +1,4 @@
-## Desenho das criaturas com as imagens de art/sprites (6 quadros de caminhada, 4 direções).
+## Desenho das criaturas com as imagens de art/sprites (10 quadros de caminhada, 8 direções).
 class_name CreatureArt
 extends RefCounted
 
@@ -6,15 +6,16 @@ const BAR_BACK := Color(0.05, 0.05, 0.08, 0.85)
 const BAR_HIGH := Color(0.35, 0.90, 0.40)
 const BAR_MID := Color(0.98, 0.80, 0.25)
 const BAR_LOW := Color(0.95, 0.30, 0.25)
-const FRAMES := 6
+const FRAMES := 10
+const DIRECTIONS := 8
 const SCALE := 1.2
 ## Passadas por bloco andado.
-const STRIDE := 1.1
+const STRIDE := 1.25
 
 
-## Direção (0..3) a partir do sentido na grade: +x, +y, -x, -y.
+## Direção (0..7) a partir do sentido na grade, começando em +x.
 static func direction_of(grid_dir: Vector2) -> int:
-	return posmod(roundi(grid_dir.angle() / (PI / 2.0)), 4)
+	return posmod(roundi(grid_dir.angle() / (TAU / DIRECTIONS)), DIRECTIONS)
 
 
 ## Desenha a criatura em pos (chão). step: distância andada, que anima as pernas.

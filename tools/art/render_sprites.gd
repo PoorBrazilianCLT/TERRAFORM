@@ -17,7 +17,11 @@ var _materials := {}
 func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(OUT)
 	_setup()
-	await _render_all()
+	if OS.get_cmdline_user_args().has("medals"):
+		await _render_medals()
+	else:
+		await _render_all()
+		await _render_medals()
 	print("imagens geradas")
 	quit()
 
@@ -98,10 +102,39 @@ func _mat(color: Color, metal := 0.55, rough := 0.42, glow := 0.0) -> StandardMa
 			m.emission_enabled = true
 			m.emission = color
 			m.emission_energy_multiplier = glow
+		# Textura de desgaste: relevo fino e variação de brilho, para não parecer plástico.
+		if glow <= 0.0 and color.a >= 1.0:
+			m.uv1_triplanar = true
+			m.uv1_scale = Vector3.ONE * 1.6
+			m.normal_enabled = true
+			m.normal_texture = _grain(true)
+			m.normal_scale = 0.55
+			m.albedo_texture = _grain(false)
+			m.albedo_color = color * Color(1.18, 1.18, 1.18)
 		if color.a < 1.0:
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_materials[key] = m
 	return _materials[key]
+
+
+var _grains := {}
+
+
+func _grain(as_normal: bool) -> ImageTexture:
+	if not _grains.has(as_normal):
+		var noise := FastNoiseLite.new()
+		noise.seed = 3
+		noise.frequency = 0.012
+		noise.fractal_octaves = 6
+		var image := noise.get_seamless_image(512, 512)
+		if as_normal:
+			image.convert(Image.FORMAT_RF)
+			image.bump_map_to_normal_map(6.0)
+		else:
+			image.adjust_bcs(1.45, 0.45, 1.0)
+		image.generate_mipmaps()
+		_grains[as_normal] = ImageTexture.create_from_image(image)
+	return _grains[as_normal]
 
 
 func _add(mesh: Mesh, mat: Material, pos: Vector3, rot := Vector3.ZERO, parent: Node3D = null) -> MeshInstance3D:
@@ -229,6 +262,25 @@ func _platform(accent: Color) -> void:
 			var at := Vector3(side * 1.12, 0.3, other * 1.12)
 			_cyl(0.13, 0.11, 0.14, at, _mat(steel))
 			_ball(Vector3.ONE * 0.07, at + Vector3(0, 0.11, 0), _mat(accent, 0.0, 0.3, 1.1))
+	_greebles(accent)
+
+
+## Detalhes industriais na plataforma: rebites, grelhas, tubulação e caixas.
+func _greebles(accent: Color) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(accent)
+	var black := _mat(dark.darkened(0.3))
+	for i in 9:
+		var t := lerpf(-0.95, 0.95, i / 8.0)
+		for p in [Vector3(t, 0.27, 1.1), Vector3(1.1, 0.27, t), Vector3(t, 0.27, -1.1), Vector3(-1.1, 0.27, t)]:
+			_ball(Vector3.ONE * 0.022, p, _mat(steel.lightened(0.2)))
+	for i in 7:
+		_box(Vector3(0.05, 0.03, 0.34), Vector3(-0.2 + i * 0.09, 0.27, 1.0), black, 0.008)
+	_rod(Vector3(1.02, 0.3, -0.8), Vector3(1.02, 0.3, 0.6), 0.05, 0.05, _mat(gold))
+	_rod(Vector3(1.02, 0.3, 0.6), Vector3(0.6, 0.3, 1.02), 0.05, 0.05, _mat(gold))
+	for p in [Vector3(-0.98, 0.36, 0.45), Vector3(0.5, 0.36, -0.98), Vector3(-0.45, 0.36, -0.98)]:
+		_box(Vector3(0.28, 0.2, 0.22), p, _mat(Color(0.40, 0.45, 0.52)), 0.05, Vector3(0, rng.randf() * 0.3, 0))
+		_box(Vector3(0.05, 0.02, 0.05), p + Vector3(0.07, 0.11, 0), _mat(accent, 0.0, 0.3, 1.2), 0.004)
 
 
 func _windows(accent: Color, half: float, y: float) -> void:
@@ -338,7 +390,7 @@ func _building(type_id: String) -> void:
 func _turret(type_id: String, direction: int) -> void:
 	_new_model()
 	var pivot := Node3D.new()
-	pivot.rotation.y = -direction * PI * 0.25
+	pivot.rotation.y = -direction * TAU / TURRET_DIRECTIONS
 	model.add_child(pivot)
 	var metal := _mat(steel.lightened(0.1))
 	var black := _mat(dark)
@@ -383,102 +435,182 @@ func _turret(type_id: String, direction: int) -> void:
 
 # --- Criaturas ----------------------------------------------------------------------
 
-const CREATURE_SIZE := Vector2i(150, 140)
-const CREATURE_ANCHOR := Vector2(75, 104)
-const FRAMES := 6
+const CREATURE_SIZE := Vector2i(200, 190)
+const CREATURE_ANCHOR := Vector2(100, 138)
+const FRAMES := 10
+const DIRECTIONS := 8
+const TURRET_DIRECTIONS := 16
 
 
-## Pernas articuladas com passo alternado. phase de 0 a 1.
+## Carapaça de inseto: brilho envernizado e textura de pontos.
+func _chitin(color: Color, gloss := 0.22) -> StandardMaterial3D:
+	var key := "chitin %s %.2f" % [color, gloss]
+	if not _materials.has(key):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = color * Color(1.15, 1.15, 1.15)
+		m.albedo_texture = _grain(false)
+		m.normal_enabled = true
+		m.normal_texture = _grain(true)
+		m.normal_scale = 0.7
+		m.uv1_triplanar = true
+		m.uv1_scale = Vector3.ONE * 3.5
+		m.metallic = 0.35
+		m.roughness = gloss
+		m.clearcoat_enabled = true
+		m.clearcoat = 0.8
+		m.clearcoat_roughness = 0.15
+		m.rim_enabled = true
+		m.rim = 0.5
+		_materials[key] = m
+	return _materials[key]
+
+
+## Pernas em três segmentos com garras, andar em trípode: metade apoia enquanto a outra avança.
 func _legs(pairs: int, length: float, spread: float, height: float, thick: float, phase: float, mat: Material) -> void:
 	for i in pairs:
 		var x := lerpf(length, -length, float(i) / maxf(pairs - 1, 1))
 		for side in [-1.0, 1.0]:
-			var t := phase * TAU + i * PI + (0.0 if side < 0 else PI)
-			var swing := cos(t) * length * 0.35
-			var lift := maxf(sin(t), 0.0) * height * 0.45
-			var hip := Vector3(x * 0.7, height, side * spread * 0.45)
-			var foot := Vector3(x + swing, lift + thick * 0.5, side * spread)
-			var knee := hip.lerp(foot, 0.5) + Vector3(0, height * 0.55, side * spread * 0.15)
-			_rod(hip, knee, thick, thick * 0.8, mat)
-			_rod(knee, foot, thick * 0.8, thick * 0.3, mat)
-			_ball(Vector3.ONE * thick * 0.95, knee, mat)
+			var t := fposmod(phase + (i % 2) * 0.5 + (0.0 if side < 0 else 0.5), 1.0)
+			# 60% do ciclo no chão, empurrando para trás; 40% no ar, indo à frente.
+			var stride := length * 0.42
+			var swing: float
+			var lift := 0.0
+			if t < 0.6:
+				swing = lerpf(stride, -stride, t / 0.6)
+			else:
+				var u := (t - 0.6) / 0.4
+				swing = lerpf(-stride, stride, smoothstep(0.0, 1.0, u))
+				lift = sin(u * PI) * height * 0.6
+			var splay := (i - (pairs - 1) * 0.5) * -length * 0.35
+			var hip := Vector3(x * 0.55, height, side * spread * 0.38)
+			var foot := Vector3(x + splay + swing, lift + thick * 0.4, side * spread * 1.08)
+			var knee := hip.lerp(foot, 0.42) + Vector3(0, height * 0.75 + lift * 0.3, side * spread * 0.12)
+			var ankle := knee.lerp(foot, 0.72) + Vector3(0, -height * 0.05, side * spread * 0.1)
+			_rod(hip, knee, thick * 1.05, thick * 0.75, mat)
+			_rod(knee, ankle, thick * 0.85, thick * 0.45, mat)
+			_rod(ankle, foot, thick * 0.45, thick * 0.3, mat)
+			_rod(foot, foot + Vector3(thick * 1.6, -thick * 0.2, side * thick * 0.6), thick * 0.3, 0.002, mat)
+			for joint in [hip, knee, ankle]:
+				_ball(Vector3.ONE * thick * (0.95 if joint == knee else 0.7), joint, mat)
 
 
-func _eyes(x: float, y: float, z: float, r: float, color: Color) -> void:
+## Olhos compostos com brilho, antenas e mandíbulas que abrem e fecham.
+func _head(at: Vector3, r: float, shell: Material, eye: Color, phase: float, jaw: float, antenna: float) -> void:
+	var black := _chitin(Color(0.07, 0.05, 0.06))
+	_ball(Vector3(r, r * 0.82, r * 0.92), at, shell)
 	for side in [-1.0, 1.0]:
-		_ball(Vector3.ONE * r, Vector3(x, y, side * z), _mat(color, 0.0, 0.2, 2.5))
+		var eye_at := at + Vector3(r * 0.55, r * 0.28, side * r * 0.66)
+		_ball(Vector3(r * 0.36, r * 0.34, r * 0.3), eye_at, _mat(eye.darkened(0.25), 0.6, 0.08, 1.1))
+		_ball(Vector3.ONE * r * 0.09, eye_at + Vector3(r * 0.2, r * 0.22, side * r * 0.08), _mat(Color.WHITE, 0.0, 0.1, 2.0))
+		if jaw > 0.0:
+			var open := 0.55 + 0.45 * sin(phase * TAU + 1.0)
+			var root := at + Vector3(r * 0.8, -r * 0.35, side * r * 0.35)
+			var bend := root + Vector3(jaw * 0.7, -jaw * 0.08, side * jaw * 0.45 * open)
+			_rod(root, bend, jaw * 0.2, jaw * 0.14, black)
+			_rod(bend, bend + Vector3(jaw * 0.5, 0, -side * jaw * 0.5), jaw * 0.14, 0.002, black)
+		if antenna > 0.0:
+			var sway := sin(phase * TAU + side) * antenna * 0.12
+			var root := at + Vector3(r * 0.5, r * 0.6, side * r * 0.3)
+			var mid := root + Vector3(antenna * 0.35, antenna * 0.55, side * antenna * 0.25)
+			_rod(root, mid, 0.012, 0.009, black)
+			_rod(mid, mid + Vector3(antenna * 0.55, antenna * 0.05 + sway, side * antenna * 0.3), 0.009, 0.002, black)
+
+
+## Abdome em anéis sobrepostos, afinando para trás.
+func _abdomen(start: Vector3, count: int, step: float, radius: Vector3, taper: float, shell: Material, groove: Material, wave: float) -> void:
+	for i in count:
+		var k := 1.0 - taper * i / count
+		var at := start + Vector3(-step * i, sin(wave * TAU + i * 0.9) * 0.008 * i, 0)
+		_ball(radius * k, at, shell)
+		_ring(radius.z * k * 0.86, 0.012, at + Vector3(-step * 0.5, 0, 0), groove, Vector3(0, 0, PI * 0.5))
+
+
+func _wing(root: Vector3, length: float, width: float, side: float, flap: float) -> void:
+	var holder := Node3D.new()
+	holder.position = root
+	holder.rotation = Vector3(side * flap, side * 0.35, -0.12)
+	model.add_child(holder)
+	_ball(Vector3(length, 0.006, width), Vector3(-length * 0.8, 0, side * width * 0.7), _mat(Color(0.75, 1.0, 0.95, 0.38), 0.3, 0.05), holder)
+	var vein := _mat(Color(0.15, 0.25, 0.2))
+	for k in [-0.5, 0.0, 0.55]:
+		_rod(Vector3.ZERO, Vector3(-length * 1.6, 0.008, side * (width * (0.7 + k))), 0.007, 0.002, vein, holder)
 
 
 func _creature(data: CreatureData, direction: int, frame: int) -> void:
 	_new_model()
 	var phase := float(frame) / FRAMES
-	var bob := absf(sin(phase * TAU)) * 0.02
-	var skin := _mat(data.body_color, 0.25, 0.4)
-	var deep := _mat(data.body_color.darkened(0.55), 0.3, 0.5)
-	var light := _mat(data.body_color.lightened(0.35), 0.2, 0.35)
+	var bob := sin(phase * TAU * 2.0) * 0.012
+	var base := data.body_color.darkened(0.12)
+	var skin := _chitin(base)
+	var deep := _chitin(base.darkened(0.62), 0.3)
+	var light := _chitin(base.lightened(0.3), 0.18)
+	var black := _chitin(Color(0.07, 0.05, 0.06))
 	match data.type_id:
-		"infiltrator":
-			_legs(3, 0.24, 0.26, 0.13, 0.028, phase, deep)
-			_ball(Vector3(0.22, 0.09, 0.1), Vector3(-0.1, 0.19 + bob, 0), skin)
-			_ball(Vector3(0.1, 0.08, 0.09), Vector3(0.12, 0.22 + bob, 0), light)
-			_ball(Vector3(0.09, 0.08, 0.09), Vector3(0.26, 0.25 + bob, 0), skin)
+		"infiltrator":  # louva-a-deus ligeiro, asas e antenas longas
+			_legs(3, 0.24, 0.29, 0.14, 0.022, phase, deep)
+			_abdomen(Vector3(-0.06, 0.2 + bob, 0), 5, 0.072, Vector3(0.085, 0.075, 0.09), 0.55, skin, black, phase)
+			_ball(Vector3(0.11, 0.07, 0.075), Vector3(0.09, 0.23 + bob, 0), light)
+			_rod(Vector3(0.14, 0.23 + bob, 0), Vector3(0.24, 0.3 + bob, 0), 0.035, 0.028, deep)
+			_head(Vector3(0.28, 0.31 + bob, 0), 0.075, skin, Color(1.0, 0.85, 0.2), phase, 0.06, 0.24)
 			for side in [-1.0, 1.0]:
-				_rod(Vector3(0.3, 0.3, side * 0.04), Vector3(0.46, 0.48 + sin(phase * TAU) * 0.03, side * 0.16), 0.014, 0.006, deep)
-				_ball(Vector3(0.14, 0.012, 0.07), Vector3(-0.12, 0.29 + bob, side * 0.09), _mat(Color(0.7, 1.0, 0.9, 0.55), 0.2, 0.1))
-			_eyes(0.33, 0.27 + bob, 0.05, 0.028, Color(1.0, 0.95, 0.4))
-		"raider":
-			_legs(3, 0.25, 0.32, 0.12, 0.035, phase, deep)
-			_ball(Vector3(0.28, 0.2, 0.24), Vector3(-0.06, 0.23 + bob, 0), skin)
-			_ball(Vector3(0.24, 0.06, 0.025), Vector3(-0.06, 0.43 + bob, 0), deep)
-			_ball(Vector3(0.13, 0.11, 0.13), Vector3(0.22, 0.2 + bob, 0), deep)
+				_wing(Vector3(0.05, 0.3 + bob, side * 0.04), 0.17, 0.065, side, 0.25 + 0.35 * sin(phase * TAU * 2.0))
+		"raider":  # besouro saqueador com pinças
+			_legs(3, 0.26, 0.34, 0.13, 0.03, phase, deep)
 			for side in [-1.0, 1.0]:
-				var claw := Vector3(0.48, 0.17 + sin(phase * TAU + side) * 0.03, side * 0.16)
-				_rod(Vector3(0.24, 0.18, side * 0.14), claw, 0.045, 0.035, skin)
-				_rod(claw, claw + Vector3(0.14, 0.02, -side * 0.09), 0.04, 0.004, light)
-				_rod(claw, claw + Vector3(0.12, -0.02, side * 0.02), 0.03, 0.004, light)
-			_eyes(0.33, 0.27 + bob, 0.06, 0.032, Color(1.0, 0.9, 0.3))
-		"brute":
-			_legs(2, 0.27, 0.34, 0.2, 0.08, phase, deep)
-			_ball(Vector3(0.34, 0.27, 0.27), Vector3(-0.05, 0.4 + bob, 0), skin)
-			_ball(Vector3(0.24, 0.22, 0.25), Vector3(0.14, 0.5 + bob, 0), skin)
-			_ball(Vector3(0.15, 0.14, 0.15), Vector3(0.38, 0.4 + bob, 0), deep)
+				_ball(Vector3(0.24, 0.15, 0.135), Vector3(-0.12, 0.25 + bob, side * 0.1), skin)
+				for k in 4:
+					_ball(Vector3.ONE * 0.022, Vector3(-0.28 + k * 0.1, 0.385 + bob - absf(k - 1.5) * 0.02, side * 0.14), black)
+			_ball(Vector3(0.26, 0.11, 0.21), Vector3(-0.1, 0.2 + bob, 0), deep)
+			_ball(Vector3(0.13, 0.12, 0.17), Vector3(0.14, 0.25 + bob, 0), deep)
+			_head(Vector3(0.29, 0.22 + bob, 0), 0.095, light, Color(1.0, 0.75, 0.15), phase, 0.19, 0.14)
+		"brute":  # besouro-rinoceronte
+			_legs(3, 0.3, 0.4, 0.21, 0.058, phase, deep)
+			_abdomen(Vector3(-0.08, 0.4 + bob, 0), 4, 0.1, Vector3(0.2, 0.23, 0.26), 0.4, skin, black, phase)
+			_ball(Vector3(0.2, 0.2, 0.23), Vector3(0.18, 0.43 + bob, 0), deep)
+			_head(Vector3(0.39, 0.35 + bob, 0), 0.13, deep, Color(1.0, 0.45, 0.1), phase, 0.17, 0.0)
+			var horn := _chitin(Color(0.88, 0.80, 0.62), 0.25)
+			_rod(Vector3(0.46, 0.42 + bob, 0), Vector3(0.66, 0.6 + bob, 0), 0.065, 0.045, horn)
+			_rod(Vector3(0.66, 0.6 + bob, 0), Vector3(0.66, 0.82 + bob, 0), 0.045, 0.003, horn)
+			_rod(Vector3(0.24, 0.6 + bob, 0), Vector3(0.42, 0.76 + bob, 0), 0.05, 0.003, horn)
 			for side in [-1.0, 1.0]:
-				_rod(Vector3(0.4, 0.5, side * 0.11), Vector3(0.52, 0.72, side * 0.25), 0.055, 0.004, _mat(Color(0.95, 0.9, 0.75), 0.1, 0.4))
-				_rod(Vector3(0.47, 0.36, side * 0.08), Vector3(0.6, 0.3, side * 0.1), 0.035, 0.004, _mat(Color(0.95, 0.9, 0.75)))
-			for i in 4:
-				_rod(Vector3(0.12 - i * 0.14, 0.64 - i * 0.04 + bob, 0), Vector3(0.05 - i * 0.16, 0.84 - i * 0.06 + bob, 0), 0.05, 0.004, deep)
-			_eyes(0.5, 0.45 + bob, 0.07, 0.033, Color(1.0, 0.5, 0.2))
-		"armored":
-			_legs(3, 0.27, 0.33, 0.1, 0.045, phase, deep)
-			_ball(Vector3(0.34, 0.12, 0.26), Vector3(0, 0.17 + bob, 0), deep)
-			for i in 3:
-				var x := 0.18 - i * 0.2
-				_ball(Vector3(0.17, 0.2 - absf(i - 1) * 0.02, 0.29 - absf(i - 1) * 0.02), Vector3(x, 0.24 + bob, 0), skin)
-				_ball(Vector3(0.03, 0.03, 0.03), Vector3(x, 0.45 + bob, 0), _mat(Color(0.4, 0.9, 1.0), 0.0, 0.3, 2.0))
-			_ball(Vector3(0.12, 0.1, 0.13), Vector3(0.38, 0.19 + bob, 0), light)
-			_rod(Vector3(0.44, 0.24, 0), Vector3(0.55, 0.36, 0), 0.04, 0.004, light)
-			_eyes(0.47, 0.22 + bob, 0.06, 0.026, Color(1.0, 0.35, 0.25))
-		"predator":
-			_legs(2, 0.3, 0.27, 0.19, 0.038, phase, deep)
-			_ball(Vector3(0.33, 0.12, 0.13), Vector3(-0.04, 0.29 + bob, 0), skin)
-			_ball(Vector3(0.18, 0.1, 0.11), Vector3(0.28, 0.34 + bob, 0), skin)
-			_rod(Vector3(0.38, 0.33, 0), Vector3(0.62, 0.27, 0), 0.075, 0.015, deep)
-			var tail := Vector3(-0.55, 0.42 + sin(phase * TAU) * 0.08, 0)
-			_rod(Vector3(-0.3, 0.3, 0), tail, 0.06, 0.02, skin)
-			_rod(tail, tail + Vector3(-0.05, 0.2, 0), 0.03, 0.002, light)
-			for i in 5:
-				_rod(Vector3(0.16 - i * 0.11, 0.38 + bob, 0), Vector3(0.08 - i * 0.12, 0.56 - i * 0.015 + bob, 0), 0.035, 0.002, light)
-			_eyes(0.42, 0.39 + bob, 0.07, 0.03, Color(1.0, 0.3, 0.6))
-		_:
-			_legs(3, 0.22, 0.3, 0.12, 0.032, phase, deep)
-			_ball(Vector3(0.24, 0.19, 0.22), Vector3(0, 0.27 + bob, 0), _mat(data.body_color, 0.5, 0.12, 0.2))
+				for k in 3:
+					_rod(Vector3(0.0 - k * 0.13, 0.58 - k * 0.035 + bob, side * 0.14), Vector3(-0.06 - k * 0.14, 0.7 - k * 0.05 + bob, side * 0.2), 0.03, 0.002, black)
+		"armored":  # tatuzinho blindado
+			_legs(4, 0.29, 0.34, 0.1, 0.032, phase, deep)
+			for i in 6:
+				var k := 1.0 - absf(i - 2.3) * 0.085
+				var x := 0.24 - i * 0.11
+				var y := 0.22 + bob + sin(phase * TAU + i * 0.8) * 0.008
+				_ball(Vector3(0.095, 0.21 * k, 0.3 * k), Vector3(x, y, 0), skin)
+				_ball(Vector3(0.05, 0.19 * k, 0.28 * k), Vector3(x - 0.055, y - 0.015, 0), deep)
+				_ball(Vector3.ONE * 0.022, Vector3(x, y + 0.2 * k, 0), _mat(Color(0.35, 0.85, 1.0), 0.0, 0.3, 1.8))
+			_head(Vector3(0.39, 0.19 + bob, 0), 0.1, light, Color(1.0, 0.25, 0.15), phase, 0.08, 0.2)
+		"predator":  # vespa caçadora com ferrão
+			_legs(3, 0.29, 0.31, 0.2, 0.026, phase, deep)
+			var tail := Vector3(-0.2, 0.34 + bob, 0)
 			for i in 7:
-				var a := TAU * i / 7.0 + 0.3
-				var at := Vector3(cos(a) * 0.17, 0.36 + bob, sin(a) * 0.16)
-				_crystal(at, 0.2 + (i % 3) * 0.05, 0.05, Vector3(cos(a), 0, sin(a)) * 0.8, light)
-			_ball(Vector3.ONE * 0.09, Vector3(0, 0.47 + bob, 0), _mat(Color(1.0, 0.95, 0.6), 0.0, 0.2, 2.2))
-			_eyes(0.22, 0.3 + bob, 0.06, 0.03, Color(0.6, 1.0, 1.0))
-	model.rotation.y = -direction * PI * 0.5
+				var a := i / 6.0
+				var at := tail + Vector3(-0.33 * a, sin(a * PI * 0.8) * 0.16 + sin(phase * TAU + a * 3.0) * 0.02 * a, 0)
+				_ball(Vector3(0.075, 0.085, 0.095) * (1.0 - absf(a - 0.3) * 0.7), at, skin if i % 2 == 0 else black)
+			_rod(Vector3(-0.53, 0.38 + bob, 0), Vector3(-0.68, 0.3 + bob, 0), 0.028, 0.001, light)
+			_rod(Vector3(-0.2, 0.34 + bob, 0), Vector3(0.02, 0.32 + bob, 0), 0.028, 0.035, black)
+			_ball(Vector3(0.14, 0.11, 0.11), Vector3(0.11, 0.33 + bob, 0), deep)
+			_head(Vector3(0.31, 0.36 + bob, 0), 0.105, skin, Color(1.0, 0.2, 0.55), phase, 0.14, 0.22)
+			for side in [-1.0, 1.0]:
+				_wing(Vector3(0.1, 0.43 + bob, side * 0.05), 0.24, 0.085, side, 0.35 + 0.45 * sin(phase * TAU * 2.0))
+				for k in 4:
+					_rod(Vector3(0.16 - k * 0.07, 0.43 + bob, side * 0.05), Vector3(0.12 - k * 0.09, 0.53 + bob, side * 0.09), 0.018, 0.001, light)
+		_:  # inseto cristalino que se adapta
+			_legs(3, 0.24, 0.33, 0.13, 0.028, phase, deep)
+			_ball(Vector3(0.22, 0.14, 0.2), Vector3(-0.08, 0.26 + bob, 0), _chitin(base, 0.06))
+			_abdomen(Vector3(-0.24, 0.25 + bob, 0), 3, 0.07, Vector3(0.09, 0.085, 0.12), 0.5, skin, black, phase)
+			for i in 9:
+				var a := TAU * i / 9.0 + 0.3
+				var at := Vector3(cos(a) * 0.14 - 0.08, 0.34 + bob, sin(a) * 0.13)
+				_crystal(at, 0.14 + (i % 3) * 0.06, 0.038, Vector3(cos(a), 0, sin(a)) * 0.9, _mat(data.body_color.lightened(0.35), 0.4, 0.05, 0.5))
+			_ball(Vector3.ONE * 0.075, Vector3(-0.08, 0.43 + bob, 0), _mat(Color(1.0, 0.95, 0.6), 0.0, 0.2, 2.2))
+			_head(Vector3(0.19, 0.27 + bob, 0), 0.095, light, Color(0.3, 0.95, 1.0), phase, 0.1, 0.2)
+	model.rotation.y = -direction * TAU / DIRECTIONS
 	model.scale = Vector3.ONE * (0.75 + data.draw_radius / 22.0)
 
 
@@ -494,57 +626,7 @@ func _prop(name: String) -> void:
 	rng.seed = hash(name)
 	var rock := _mat(Color(0.25, 0.29, 0.36), 0.1, 0.85)
 	var rock_top := _mat(Color(0.36, 0.40, 0.46), 0.1, 0.8)
-	var leaf := _mat(Color(0.07, 0.36, 0.25), 0.0, 0.6)
-	var leaf2 := _mat(Color(0.13, 0.50, 0.30), 0.0, 0.55)
-	var trunk := _mat(Color(0.22, 0.16, 0.24), 0.0, 0.8)
-	var cyan := _mat(Color(0.25, 0.9, 1.0), 0.2, 0.15, 1.4)
-	var pink := _mat(Color(0.95, 0.35, 0.8), 0.2, 0.3, 1.0)
-	if name.begins_with("rock"):
-		for i in (3 if name == "rock_c" else 5):
-			var at := Vector3(rng.randf_range(-0.45, 0.45), 0, rng.randf_range(-0.45, 0.45))
-			var r := rng.randf_range(0.2, 0.55)
-			var h := rng.randf_range(0.3, 1.2 if name == "rock_b" else 0.75)
-			_cyl(r, r * 0.35, h, at + Vector3(0, h * 0.4, 0), rock if i % 2 == 0 else rock_top, Vector3(rng.randf_range(-0.2, 0.2), rng.randf() * TAU, rng.randf_range(-0.2, 0.2)), 5 + i % 3)
-		if name == "rock_b":
-			_crystal(Vector3(0.3, 0.2, 0.35), 0.55, 0.1, Vector3(0.3, 0, 0.2), cyan)
-	elif name.begins_with("tree"):
-		var h := 1.15 if name == "tree_a" else 0.85
-		_rod(Vector3.ZERO, Vector3(0.08, h, 0), 0.13, 0.06, trunk)
-		if name == "tree_a":
-			for i in 4:
-				var y := 0.55 + i * 0.3
-				_cyl(0.62 - i * 0.12, 0.04, 0.55, Vector3(0.05, y + 0.2, 0), leaf if i % 2 == 0 else leaf2, Vector3(0, i * 0.8, 0), 7)
-			_ball(Vector3.ONE * 0.08, Vector3(0.05, 1.95, 0), cyan)
-		else:
-			for i in 8:
-				var a := TAU * i / 8.0
-				var tip := Vector3(cos(a) * 0.55, h + rng.randf_range(-0.15, 0.25), sin(a) * 0.55)
-				_ball(Vector3(0.28, 0.16, 0.28), tip.lerp(Vector3(0, h + 0.15, 0), 0.4), leaf if i % 2 == 0 else leaf2)
-				if i % 3 == 0:
-					_ball(Vector3.ONE * 0.08, tip + Vector3(0, -0.05, 0), pink)
-			_ball(Vector3(0.36, 0.3, 0.36), Vector3(0.05, h + 0.25, 0), leaf2)
-	elif name.begins_with("fern"):
-		for i in 11:
-			var a := TAU * i / 11.0 + rng.randf() * 0.4
-			var reach := rng.randf_range(0.3, 0.55)
-			var mid := Vector3(cos(a) * reach * 0.5, rng.randf_range(0.3, 0.55), sin(a) * reach * 0.5)
-			var tip := Vector3(cos(a) * reach, mid.y * 0.6, sin(a) * reach)
-			var mat := (leaf2 if i % 2 == 0 else leaf) if name == "fern_a" else (_mat(Color(0.30, 0.20, 0.55), 0.0, 0.5) if i % 2 == 0 else _mat(Color(0.20, 0.35, 0.55), 0.0, 0.5))
-			_rod(Vector3.ZERO, mid, 0.035, 0.07, mat)
-			_rod(mid, tip, 0.07, 0.002, mat)
-		if name == "fern_b":
-			_ball(Vector3.ONE * 0.11, Vector3(0, 0.38, 0), pink)
-	elif name == "mushroom":
-		for i in 5:
-			var at := Vector3(rng.randf_range(-0.35, 0.35), 0, rng.randf_range(-0.35, 0.35))
-			var h := rng.randf_range(0.2, 0.55)
-			_rod(at, at + Vector3(0, h, 0), 0.05, 0.035, _mat(Color(0.75, 0.82, 0.9), 0.0, 0.6))
-			_ball(Vector3(h * 0.38, h * 0.2, h * 0.38), at + Vector3(0, h, 0), cyan if i % 2 == 0 else pink)
-	elif name == "crystal":
-		for i in 6:
-			var at := Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3))
-			_crystal(at, rng.randf_range(0.35, 1.0), rng.randf_range(0.07, 0.15), at * 1.2, cyan)
-	elif name == "ore_node":
+	if name == "ore_node":
 		var ice := _mat(Color(0.2, 0.6, 1.0), 0.3, 0.08, 0.9)
 		for i in 6:
 			var a := TAU * i / 6.0
@@ -561,6 +643,34 @@ func _prop(name: String) -> void:
 			_rod(Vector3(cos(a) * 0.85, 0, sin(a) * 0.85), Vector3(cos(a) * 0.55, 0.6, sin(a) * 0.55), 0.1, 0.03, _mat(steel))
 
 
+## Medalhas de bronze, prata e ouro, com fita e estrela.
+func _render_medals() -> void:
+	var colors := [Color(0.80, 0.46, 0.22), Color(0.80, 0.84, 0.90), Color(1.0, 0.74, 0.18)]
+	var back := Vector3(cos(ELEVATION) * 0.7071068, sin(ELEVATION), cos(ELEVATION) * 0.7071068)
+	for n in 3:
+		_new_model()
+		var face := Node3D.new()
+		model.add_child(face)
+		face.look_at_from_position(Vector3.ZERO, -back, Vector3.UP)
+		var metal := _mat(colors[n], 0.9, 0.22)
+		for side in [-1.0, 1.0]:
+			_box(Vector3(0.36, 0.9, 0.08), Vector3(side * 0.24, 0.72, -0.12), _mat(Color(0.12, 0.45, 0.75) if n < 2 else Color(0.75, 0.16, 0.2), 0.2, 0.6), 0.02, Vector3(0, 0, side * 0.42), face)
+		_cyl(0.66, 0.66, 0.14, Vector3.ZERO, metal, Vector3(PI * 0.5, 0, 0), 48, face)
+		_ring(0.62, 0.07, Vector3(0, 0, 0.07), metal, Vector3(PI * 0.5, 0, 0), face)
+		_ring(0.44, 0.025, Vector3(0, 0, 0.08), metal, Vector3(PI * 0.5, 0, 0), face)
+		for i in 5:
+			var a := TAU * i / 5.0 + PI * 0.5
+			_rod(Vector3(0, 0, 0.11), Vector3(cos(a) * 0.38, sin(a) * 0.38, 0.11), 0.11, 0.004, _mat(colors[n].lightened(0.35), 0.9, 0.15), face)
+		view.size = Vector2i(256, 256)
+		camera.size = 2.4
+		var target := Vector3(0, 0.22, 0)
+		camera.look_at_from_position(target + back * 14.0, target, Vector3.UP)
+		for i in 3:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		view.get_texture().get_image().save_png(OUT + "medal_%d.png" % (n + 1))
+
+
 # --- Lote -----------------------------------------------------------------------------
 
 func _render_all() -> void:
@@ -569,15 +679,15 @@ func _render_all() -> void:
 		_building(type_id)
 		await _shot("building_" + type_id, BUILDING_SIZE, BUILDING_ANCHOR)
 	for type_id in ["machine_gun", "laser", "flamethrower", "missile_launcher"]:
-		for d in 8:
+		for d in TURRET_DIRECTIONS:
 			_turret(type_id, d)
 			await _shot("turret_%s_%d" % [type_id, d], BUILDING_SIZE, BUILDING_ANCHOR)
 	for type_id in ["infiltrator", "raider", "brute", "armored", "predator", "adaptive"]:
 		var data := load("res://data/creatures/%s.tres" % type_id) as CreatureData
-		for d in 4:
+		for d in DIRECTIONS:
 			for f in FRAMES:
 				_creature(data, d, f)
 				await _shot("creature_%s_%d_%d" % [type_id, d, f], CREATURE_SIZE, CREATURE_ANCHOR)
-	for name in ["rock_a", "rock_b", "rock_c", "tree_a", "tree_b", "fern_a", "fern_b", "mushroom", "crystal", "ore_node", "bio_node"]:
+	for name in ["ore_node", "bio_node"]:
 		_prop(name)
 		await _shot("prop_" + name, PROP_SIZE, PROP_ANCHOR)

@@ -42,7 +42,10 @@ func screen_position(creature: Creature) -> Vector2:
 
 
 func _direction(creature: Creature) -> int:
-	return CreatureArt.direction_of(manager.route.direction_at(creature.progress))
+	# Média do trecho ao redor, para a criatura virar aos poucos nas curvas.
+	var ahead := manager.route.position_at(creature.progress + 0.7)
+	var behind := manager.route.position_at(maxf(creature.progress - 0.7, 0.0))
+	return CreatureArt.direction_of(ahead - behind)
 
 
 func _on_creature_died(creature: Creature) -> void:

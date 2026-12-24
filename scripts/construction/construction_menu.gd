@@ -291,13 +291,8 @@ func close(emit_closed := true) -> void:
 func _ensure_ui() -> void:
 	if _title != null:
 		return
-	# Fundo opaco: o mapa atrás não pode atrapalhar a leitura dos botões.
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.09, 0.12, 0.97)
-	style.border_color = Color(0.20, 0.85, 0.95, 0.75)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(6)
-	add_theme_stylebox_override("panel", style)
+	theme = UiStyle.theme()
+	add_theme_stylebox_override("panel", UiStyle.frame(Color(0.11, 0.21, 0.28, 0.98), Color(0.02, 0.05, 0.09, 0.98), UiStyle.EDGE, 2.0))
 	var margin := MarginContainer.new()
 	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
 		margin.add_theme_constant_override(side, PADDING)
@@ -319,6 +314,10 @@ func _make_button(action: Dictionary) -> Button:
 	var b := Button.new()
 	b.text = str(action.get("label", ""))
 	b.icon = _icon_for(action.get("kind", ""))
+	if action.get("kind", "") == "build":
+		b.icon = _thumbnail(action.type_id)
+		b.expand_icon = false
+		b.add_theme_constant_override("icon_max_width", 52)
 	b.custom_minimum_size = Vector2(BUTTON_MIN_WIDTH, BUTTON_HEIGHT)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -353,9 +352,36 @@ func _on_action_pressed(action: Dictionary) -> void:
 	action_chosen.emit(action)
 
 
-## Ícone provisório: quadrado colorido por tipo de ação (sem arte final).
+## Miniatura da construção, recortada da própria imagem do jogo.
+func _thumbnail(type_id: String) -> Texture2D:
+	var tex := AtlasTexture.new()
+	tex.atlas = SpriteBook.texture("building_" + type_id)
+	if ConstructionArt.TOWER_TYPES.has(type_id):
+		tex.atlas = _with_turret(type_id)
+	tex.region = Rect2(30, 90, 280, 290)
+	return tex
+
+
+## Base e arma da torre juntas numa só imagem.
+static func _with_turret(type_id: String) -> Texture2D:
+	var image := SpriteBook.texture("building_" + type_id).get_image()
+	var turret := SpriteBook.texture("turret_%s_2" % type_id).get_image()
+	for part: Image in [image, turret]:
+		if part.is_compressed():
+			part.decompress()
+		part.clear_mipmaps()
+		part.convert(Image.FORMAT_RGBA8)
+	image.blend_rect(turret, Rect2i(Vector2i.ZERO, turret.get_size()), Vector2i.ZERO)
+	return ImageTexture.create_from_image(image)
+
+
+## Ícone da ação: losango na cor do tipo.
 func _icon_for(kind: String) -> Texture2D:
 	var color: Color = KIND_COLORS.get(kind, Color.WHITE)
-	var img := Image.create(24, 24, false, Image.FORMAT_RGBA8)
-	img.fill(color)
+	var img := Image.create_empty(22, 22, false, Image.FORMAT_RGBA8)
+	for y in 22:
+		for x in 22:
+			var d := absi(x - 11) + absi(y - 11)
+			if d <= 10:
+				img.set_pixel(x, y, color.lightened(0.5) if d >= 9 else color.darkened((y - 4) / 40.0))
 	return ImageTexture.create_from_image(img)

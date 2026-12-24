@@ -68,7 +68,7 @@ func _to_screen(grid_pos: Vector2) -> Vector2:
 
 ## Ponta da arma, na direção em que a torre está virada.
 func _muzzle(inst: Installation) -> Vector2:
-	var reach := Vector2.from_angle(_construction.tower_direction(inst.id) * PI / 4.0) * 1.55
+	var reach := Vector2.from_angle(_construction.tower_direction(inst.id) * TAU / ConstructionArt.TURRET_DIRECTIONS) * 1.55
 	var height := ConstructionArt.height_px(1.75 if inst.type_id == "laser" else 1.18)
 	return _to_screen(CombatManager.center_of(inst.footprint) + reach) + Vector2(0, -height)
 

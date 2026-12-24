@@ -8,6 +8,8 @@ signal pause_pressed
 signal speed_pressed
 signal end_phase_pressed
 signal quick_send(resource: String)
+signal music_pressed
+signal effects_pressed
 
 const MARGIN := 10.0
 const PANEL_BG := Color(0.04, 0.07, 0.10, 0.82)
@@ -31,6 +33,8 @@ var _goals: Label
 var _loss_info: Label
 var _send_buttons := {}
 var _send_hint: Label
+var _music_button: Button
+var _effects_button: Button
 var _ship_values := {}
 var _stock_values := {}
 var _tab_buttons: Array[Button] = []
@@ -42,6 +46,7 @@ var _panels: Array[PanelContainer] = []
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	theme = UiStyle.theme()
 	# Sob um CanvasLayer o pai não tem tamanho próprio: ocupa a janela e acompanha o redimensionamento.
 	_fit_to_viewport()
 	get_viewport().size_changed.connect(_fit_to_viewport)
@@ -126,6 +131,13 @@ func refresh_phase(waves: WaveManager, paused: bool, fast: bool) -> void:
 	_end_button.visible = waves.state == WaveManager.State.FINAL_WINDOW
 
 
+## Botão aceso = ligado.
+func refresh_audio(music_on: bool, effects_on: bool) -> void:
+	if _music_button != null:
+		_music_button.set_pressed_no_signal(music_on)
+		_effects_button.set_pressed_no_signal(effects_on)
+
+
 func show_goals(goals: PackedInt32Array) -> void:
 	if _goals != null:
 		_goals.text = "Bronze %d · Prata %d · Ouro %d" % [goals[0], goals[1], goals[2]]
@@ -169,7 +181,7 @@ func current_tab() -> int:
 func _build_ship_panel() -> void:
 	var panel := _make_panel(PRESET_TOP_LEFT, false)
 	var box := _column(panel)
-	box.add_child(_title("Nave-mãe (enviado / limite)"))
+	box.add_child(_title("NAVE-MÃE  (enviado / limite)"))
 	for resource in ConstructionManager.RESOURCES:
 		var row := _resource_row(resource)
 		_ship_values[resource] = row.get_child(row.get_child_count() - 1)
@@ -250,7 +262,19 @@ func _build_bottom_left_panel() -> void:
 func _build_wave_panel() -> void:
 	var panel := _make_panel(PRESET_BOTTOM_RIGHT, true)
 	var box := _column(panel)
-	box.add_child(_title("Ondas"))
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 6)
+	box.add_child(header)
+	var caption := _title("ONDAS")
+	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(caption)
+	_music_button = _command_button("Música", music_pressed)
+	_effects_button = _command_button("Sons", effects_pressed)
+	for button: Button in [_music_button, _effects_button]:
+		button.toggle_mode = true
+		button.custom_minimum_size = Vector2(70, 36)
+		button.add_theme_font_size_override("font_size", 13)
+		header.add_child(button)
 	_wave_info = _info("")
 	box.add_child(_wave_info)
 	_wave_bar = ProgressBar.new()
@@ -292,14 +316,8 @@ func _command_button(text: String, pressed_signal: Signal) -> Button:
 # --- Construtores de peças ----------------------------------------------------------------
 
 func _make_panel(preset: LayoutPreset, grow_up: bool) -> PanelContainer:
-	var style := StyleBoxFlat.new()
-	style.bg_color = PANEL_BG
-	style.border_color = PANEL_EDGE
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(8)
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", UiStyle.panel())
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(panel)
 	panel.set_anchors_and_offsets_preset(preset, Control.PRESET_MODE_MINSIZE, int(MARGIN))

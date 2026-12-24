@@ -67,6 +67,10 @@ func _ready() -> void:
 	_refresh()
 
 
+signal power_toggled(on: bool)
+signal batch_queued
+
+
 func _bind_feedback() -> void:
 	var feedback := _feedback()
 	if feedback != null and manager != null:
@@ -81,15 +85,21 @@ func _process(delta: float) -> void:
 		_recoil[id] -= delta * 6.0
 		if _recoil[id] <= 0.0:
 			_recoil.erase(id)
+	for id: int in _aim:
+		var now: float = _shown.get(id, 2.0)
+		var turn := wrapf(_aim[id] - now, -ConstructionArt.TURRET_DIRECTIONS * 0.5, ConstructionArt.TURRET_DIRECTIONS * 0.5)
+		_shown[id] = now + clampf(turn, -delta * 45.0, delta * 45.0)
 	manager.advance(delta)
 	_refresh()
 
 
 ## Relógio das animações (para na pausa).
 var _time := 0.0
-## Torres: id -> direção (0..7) e recuo do último tiro.
+## Torres: id -> direção mostrada (0..15) e recuo do último tiro.
 var _aim := {}
 var _recoil := {}
+## Direção desenhada, que gira aos poucos até o alvo.
+var _shown := {}
 
 
 ## Vira a torre para o alvo (só apresentação; chamado pela camada de combate).
@@ -99,7 +109,7 @@ func aim_tower(inst: Installation, target: Vector2) -> void:
 
 
 func tower_direction(inst_id: int) -> int:
-	return _aim.get(inst_id, 1)
+	return posmod(roundi(_shown.get(inst_id, 2.0)), ConstructionArt.TURRET_DIRECTIONS)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -367,12 +377,16 @@ func _on_action_chosen(action: Dictionary) -> void:
 			ok = "Evolução iniciada."
 		"power":
 			err = manager.set_power(action.inst_id, action.on)
+			if err == "":
+				power_toggled.emit(action.on)
 			ok = "Instalação ligada." if action.on else "Instalação desligada. Ela só religa pelo seu comando."
 		"convert":
 			err = manager.converter_enqueue_by_id(action.inst_id, action.resource)
 			ok = "Lote enfileirado no conversor."
 		"send":
 			err = manager.elevator_send_by_id(action.inst_id, action.resource)
+			if err == "":
+				batch_queued.emit()
 			ok = "Lote enfileirado para envio."
 		_:
 			err = "unknown_action"
@@ -385,6 +399,8 @@ func quick_send(resource: String) -> void:
 	for inst in manager.installations:
 		if manager.service_for(inst.id) is SpaceElevator:
 			var err := manager.elevator_send_by_id(inst.id, resource)
+			if err == "":
+				batch_queued.emit()
 			_report(err, "Lote de %s na fila." % ConstructionConfig.RESOURCE_LABELS[resource])
 			return
 	_report("not_elevator")

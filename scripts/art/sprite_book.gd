@@ -4,7 +4,7 @@ class_name SpriteBook
 extends RefCounted
 
 ## Ponto do chão dentro de cada imagem, em pixels da imagem (iguais aos do gerador).
-const ANCHORS := {"building": Vector2(170, 320), "turret": Vector2(170, 320), "creature": Vector2(75, 104), "prop": Vector2(115, 200)}
+const ANCHORS := {"building": Vector2(170, 320), "turret": Vector2(170, 320), "creature": Vector2(100, 138), "prop": Vector2(115, 200)}
 ## A imagem tem o dobro da resolução do mundo.
 const BASE_SCALE := 0.5
 

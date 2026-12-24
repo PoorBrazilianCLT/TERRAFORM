@@ -9,5 +9,5 @@ void fragment() {
 	float mark = smoothstep(0.55, 0.75, chevron) * (1.0 - smoothstep(0.80, 0.86, chevron)) * (1.0 - smoothstep(0.55, 0.9, across));
 	float line = 1.0 - smoothstep(0.0, 0.14, across);
 	float halo = (1.0 - across) * 0.16;
-	COLOR = vec4(mix(glow.rgb, vec3(1.0, 0.95, 0.8), mark), halo + line * 0.35 + mark * 0.75);
+	COLOR = vec4(mix(glow.rgb, vec3(1.0, 0.95, 0.8), mark), halo * 0.35 + mark * 0.38);
 }

@@ -14,6 +14,7 @@ var manager: WaveManager
 var paused := false
 var fast := false
 var result_screen: ResultScreen
+var audio: GameAudio
 
 var _construction: ConstructionLayer
 var _hud: HudPanels
@@ -34,6 +35,16 @@ func _ready() -> void:
 	var orbs := get_node_or_null("../Orbs") as OrbLayer
 	if orbs != null and orbs.manager != null:
 		orbs.manager.orbs_lost.connect(func(_resource: String, amount: int): manager.register_loss(amount))
+	audio = GameAudio.new()
+	add_child(audio)
+	audio.bind(_construction)
+	_hud.music_pressed.connect(func():
+		audio.toggle_music()
+		_hud.refresh_audio(audio.music_on, audio.effects_on))
+	_hud.effects_pressed.connect(func():
+		audio.toggle_effects()
+		_hud.refresh_audio(audio.music_on, audio.effects_on))
+	_hud.refresh_audio(audio.music_on, audio.effects_on)
 	manager.wave_started.connect(_on_wave_started)
 	manager.finished.connect(_on_finished)
 	_hud.pause_pressed.connect(toggle_pause)
@@ -71,6 +82,7 @@ func _apply_speed() -> void:
 
 
 func _on_wave_started(number: int) -> void:
+	audio.play("alarm")
 	_hud.show_message("Onda %d de %d começou." % [number, manager.total_waves()])
 
 
@@ -82,6 +94,8 @@ func _on_finished(medal: int) -> void:
 			ship_balance[resource] += sent[resource]
 		save_balance(save_path, ship_balance)
 	Engine.time_scale = 0.0
+	audio.stop_music()
+	audio.play("medal_%d" % medal if medal > 0 else "defeat")
 	_construction.stop_input()
 	result_screen = ResultScreen.new()
 	_hud.get_parent().add_child(result_screen)

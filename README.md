@@ -40,6 +40,11 @@ As imagens em `art/sprites` são originais, geradas a partir de modelos 3D simpl
 godot --path . --rendering-method forward_plus -s res://tools/art/render_sprites.gd
 ```
 
+O terreno (`art/terrain`) é gerado do mesmo jeito por `tools/art/render_terrain.gd`; rode de novo se o mapa ou a rota mudarem.
+
+### Sons e música
+Originais, gerados por `tools/audio/make_audio.py` (`python tools/audio/make_audio.py`). Os botões "Música" e "Sons" ficam no painel de ondas.
+
 ### Gerar o app Android (teste)
 Precisa dos modelos de exportação do Godot 4.8, do JDK 17 e do Android SDK (platform-tools, build-tools 36.1.0, platforms android-36). Informe os caminhos em **Editor > Configurações do Editor > Exportação > Android** e use **Projeto > Exportar > Android**. A configuração está em `export_presets.cfg`; o identificador `com.terraform.jogo` é provisório. O app gerado assim é só para teste, não para loja.
 

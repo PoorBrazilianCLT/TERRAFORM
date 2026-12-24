@@ -34,10 +34,12 @@ func _run() -> void:
 	_test_invalid_creation()
 	_test_save()
 	GameLayer.save_path = TEST_SAVE
+	GameAudio.save_path = "user://teste_audio.cfg"
 	DirAccess.remove_absolute(TEST_SAVE)
 	await _test_scene()
 	await _test_pinch()
 	await _test_theft_and_quick_send()
+	DirAccess.remove_absolute(GameAudio.save_path)
 	DirAccess.remove_absolute(TEST_SAVE)
 	print("Verificações: %d | Falhas: %d" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -203,6 +205,10 @@ func _test_theft_and_quick_send() -> void:
 	var building := (main.get_node("Construction") as ConstructionLayer).manager
 	var hud := main.get_node("Hud/HudPanels") as HudPanels
 	var orbs := main.get_node("Orbs") as OrbLayer
+	_check(game.audio.music.stream != null and game.audio.music_on, "a música carrega e começa ligada")
+	game.audio.toggle_effects()
+	game.audio.toggle_effects()
+	_check(game.audio.effects_on, "sons ligam e desligam")
 	_check(hud.send_button("ore").disabled, "sem elevador o envio rápido fica desligado")
 	for resource: String in building.stock:
 		building.stock[resource] = 5000
@@ -212,6 +218,7 @@ func _test_theft_and_quick_send() -> void:
 	_check(not hud.send_button("ore").disabled, "com elevador o envio rápido liga")
 	var before: int = building.stock["ore"]
 	hud.send_button("ore").pressed.emit()
+	_check(game.audio.last_played == "send", "o envio toca o som")
 	_check(building.elevator_service().queue.size() == 1 and building.stock["ore"] < before, "um toque enfileira um lote")
 	orbs.manager.orbs_lost.emit("ore", 9)
 	game.manager.advance(0.1)
@@ -223,7 +230,8 @@ func _test_theft_and_quick_send() -> void:
 	game.manager.advance(200.0)
 	_check(game.manager.state == WaveManager.State.FINISHED and game.manager.medal == 0, "10 orbes perdidos encerram sem medalha")
 	_check(game.manager.current_wave <= 1, "nada avança depois da derrota")
-	_check(game.result_screen.details.text.contains("limite: 10"), "a tela explica o motivo")
+	_check(game.audio.last_played == "defeat" and not game.audio.music.playing, "derrota para a música e toca o som")
+	_check(game.result_screen.details.tooltip_text.contains("limite: 10"), "a tela explica o motivo")
 	Engine.time_scale = 1.0
 	main.queue_free()
 	await process_frame
