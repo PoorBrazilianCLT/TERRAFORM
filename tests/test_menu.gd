@@ -76,7 +76,7 @@ func _test_option_sets_by_location() -> void:
 	var ore := ConstructionMenu.free_point_actions(m, 0)
 	_check(_build_types(ore) == ["ore_extractor"], "ponto de minério deve oferecer somente o extrator")
 
-	var bio := ConstructionMenu.free_point_actions(m, 1)
+	var bio := ConstructionMenu.free_point_actions(m, 2)
 	_check(_build_types(bio) == ["biomass_producer", "generator"], "ponto de biomassa deve oferecer produtor e gerador")
 
 	var terrain := ConstructionMenu.free_terrain_actions(m, TERRAIN_CELL)
@@ -112,7 +112,7 @@ func _test_installation_actions() -> void:
 	var elev := ConstructionMenu.installation_actions(m, eid)
 	_check(elev.size() == 6 and elev[0].kind == "send", "elevador ativo: 3 envios + evoluir + desligar + desmontar")
 
-	m.place(2, "generator")
+	m.place(3, "generator")
 	var gid := m.installation_at_cell(Vector2i(16, 20)).id
 	m.advance(10.0)
 	var gen := ConstructionMenu.installation_actions(m, gid)
@@ -130,7 +130,7 @@ func _test_dynamic_size() -> void:
 	_check(ConstructionMenu.columns_for(9, 260.0) == 1, "largura estreita deve reduzir para 1 coluna")
 	_check(ConstructionMenu.columns_for(3, 2000.0) == 3, "colunas nunca passam do número de itens")
 
-	var few := _open_standalone(ConstructionMenu.free_point_actions(_manager(), 1))
+	var few := _open_standalone(ConstructionMenu.free_point_actions(_manager(), 2))
 	var many := _open_standalone(ConstructionMenu.free_terrain_actions(_manager(), TERRAIN_CELL))
 	var few_size: Vector2 = few.size
 	var many_size: Vector2 = many.size

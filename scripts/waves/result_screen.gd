@@ -9,7 +9,7 @@ var details: Label
 var restart_button: Button
 
 
-func show_result(medal: int, sent: Dictionary, balance: Dictionary, goals: PackedInt32Array) -> void:
+func show_result(medal: int, sent: Dictionary, balance: Dictionary, goals: PackedInt32Array, reason := "") -> void:
 	color = Color(0.0, 0.02, 0.04, 0.80)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	position = Vector2.ZERO
@@ -23,6 +23,8 @@ func show_result(medal: int, sent: Dictionary, balance: Dictionary, goals: Packe
 	title = _label("Fase concluída: %s!" % WaveConfig.MEDALS[medal - 1] if medal > 0 else "Fase não concluída", 32)
 	box.add_child(title)
 	var lines := PackedStringArray()
+	if reason != "":
+		lines.append(reason)
 	for resource: String in ConstructionManager.RESOURCES:
 		lines.append("%s enviado: %d   (nave-mãe: %d)" % [ConstructionConfig.RESOURCE_LABELS[resource].capitalize(), sent[resource], balance[resource]])
 	lines.append("Metas por recurso: Bronze %d, Prata %d, Ouro %d" % [goals[0], goals[1], goals[2]])

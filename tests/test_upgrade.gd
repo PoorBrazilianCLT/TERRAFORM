@@ -54,7 +54,7 @@ func _test_research_required_for_towers() -> void:
 	for aux in ["research_center", "matter_converter", "space_elevator", "recovery_station"]:
 		_check(m.validate_on_terrain(TOWER, aux) == "", "%s N1 não exige Centro" % aux)
 	_check(m.validate_at_point(0, "ore_extractor") == "", "extrator N1 não exige Centro")
-	_check(m.validate_at_point(1, "generator") == "", "gerador N1 não exige Centro")
+	_check(m.validate_at_point(2, "generator") == "", "gerador N1 não exige Centro")
 
 	m.place_on_terrain(CENTER, "research_center")
 	_check(m.validate_on_terrain(TOWER, "laser") == "research_required_1", "Centro em implantação ainda não libera")

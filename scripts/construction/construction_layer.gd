@@ -59,6 +59,8 @@ func _ready() -> void:
 	else:
 		# Diferido: o painel de avisos é criado no _ready do HUD, que roda depois deste.
 		call_deferred("_bind_feedback")
+		if _hud != null:
+			_hud.quick_send.connect(quick_send)
 		if _menu != null:
 			_menu.action_chosen.connect(_on_action_chosen)
 			_menu.closed.connect(_on_menu_closed)
@@ -354,6 +356,16 @@ func _on_action_chosen(action: Dictionary) -> void:
 			err = "unknown_action"
 	_clear_target()
 	_report(err, ok)
+
+
+## Envio rápido pelo painel da nave: um lote do recurso, sem abrir o menu do elevador.
+func quick_send(resource: String) -> void:
+	for inst in manager.installations:
+		if manager.service_for(inst.id) is SpaceElevator:
+			var err := manager.elevator_send_by_id(inst.id, resource)
+			_report(err, "Lote de %s na fila." % ConstructionConfig.RESOURCE_LABELS[resource])
+			return
+	_report("not_elevator")
 
 
 func _on_menu_closed() -> void:

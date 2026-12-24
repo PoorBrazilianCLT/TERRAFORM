@@ -8,10 +8,12 @@ script = ExtResource("1_wcfg")
 wave_sizes = PackedInt32Array(2, 4, 6, 8, 10, 12, 14, 16, 18, 20)
 ; Composição, preparação, intervalo de entrada e janela final aprovados em 23/12/2026, a balancear.
 wave_types = Array[PackedStringArray]([PackedStringArray("infiltrator"), PackedStringArray("infiltrator"), PackedStringArray("infiltrator", "raider"), PackedStringArray("infiltrator", "raider"), PackedStringArray("infiltrator", "raider", "predator", "adaptive"), PackedStringArray("infiltrator", "raider", "predator", "adaptive"), PackedStringArray("infiltrator", "raider", "predator", "adaptive", "armored"), PackedStringArray("infiltrator", "raider", "predator", "adaptive", "armored"), PackedStringArray("infiltrator", "raider", "predator", "adaptive", "armored", "brute"), PackedStringArray("infiltrator", "raider", "predator", "adaptive", "armored", "brute")])
-first_wave_delay = 60.0
+first_wave_delay = 120.0
 wave_interval = 90.0
 spawn_interval = 2.0
 final_window = 60.0
 fast_speed = 2.0
+; GDD seção 11: orbes roubados que saem do mapa; ao chegar ao limite, a fase é perdida.
+orb_loss_limit = 10
 ; GDD seção 11: metas PROVISÓRIAS.
 medal_thresholds = PackedInt32Array(100, 200, 300)

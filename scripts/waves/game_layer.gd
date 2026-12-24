@@ -31,6 +31,9 @@ func _ready() -> void:
 	manager = WaveManager.create(wave_config, _construction.manager, creature_layer.manager)
 	if manager == null:
 		return
+	var orbs := get_node_or_null("../Orbs") as OrbLayer
+	if orbs != null and orbs.manager != null:
+		orbs.manager.orbs_lost.connect(func(_resource: String, amount: int): manager.register_loss(amount))
 	manager.wave_started.connect(_on_wave_started)
 	manager.finished.connect(_on_finished)
 	_hud.pause_pressed.connect(toggle_pause)
@@ -82,7 +85,10 @@ func _on_finished(medal: int) -> void:
 	_construction.stop_input()
 	result_screen = ResultScreen.new()
 	_hud.get_parent().add_child(result_screen)
-	result_screen.show_result(medal, sent, ship_balance, wave_config.medal_thresholds)
+	var reason := ""
+	if manager.theft_limit_reached():
+		reason = "As criaturas levaram %d orbes (limite: %d)." % [manager.lost_orbs, wave_config.orb_loss_limit]
+	result_screen.show_result(medal, sent, ship_balance, wave_config.medal_thresholds, reason)
 	result_screen.restart_pressed.connect(restart)
 
 

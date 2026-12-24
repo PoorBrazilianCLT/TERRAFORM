@@ -44,7 +44,7 @@ func refresh(manager: ConstructionManager) -> void:
 	for resource: String in data.units:
 		parts.append("%s %d" % [ConstructionConfig.RESOURCE_LABELS[resource].capitalize(), data.units[resource]])
 	if data.count == 0:
-		detail.text = "Fila vazia. Toque no elevador para enviar."
+		detail.text = "Fila vazia. Toque nos ícones da nave-mãe para enviar."
 	elif data.stopped:
 		detail.text = "Parado: ligue o elevador. Aguardando: %s" % ", ".join(parts)
 	else:

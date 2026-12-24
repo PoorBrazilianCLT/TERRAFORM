@@ -232,6 +232,6 @@ func _test_integration_services() -> void:
 		"o lote continua dos 2 s já processados e gera 5 de energia")
 
 	var g := _manager()
-	_check(g.place(2, "generator") == "", "gerador deve continuar aceito no ponto de biomassa")
+	_check(g.place(3, "generator") == "", "gerador deve continuar aceito no ponto de biomassa")
 	_check(g.place_on_terrain(Vector2i(16, 20), "generator") == "not_terrain_type", "gerador não vai ao terreno livre")
-	_check(g.converter_enqueue(2, "biomass") == "not_converter", "ponto com gerador não aceita lote de conversor")
+	_check(g.converter_enqueue(3, "biomass") == "not_converter", "ponto com gerador não aceita lote de conversor")

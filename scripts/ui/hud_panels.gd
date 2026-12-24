@@ -7,6 +7,7 @@ extends Control
 signal pause_pressed
 signal speed_pressed
 signal end_phase_pressed
+signal quick_send(resource: String)
 
 const MARGIN := 10.0
 const PANEL_BG := Color(0.04, 0.07, 0.10, 0.82)
@@ -27,6 +28,9 @@ var _pause_button: Button
 var _speed_button: Button
 var _end_button: Button
 var _goals: Label
+var _loss_info: Label
+var _send_buttons := {}
+var _send_hint: Label
 var _ship_values := {}
 var _stock_values := {}
 var _tab_buttons: Array[Button] = []
@@ -61,6 +65,10 @@ func refresh(manager: ConstructionManager, phase_limit: int) -> void:
 		_ship_values[resource].text = "%d / %d" % [sent, phase_limit]
 		_stock_values[resource].text = str(manager.stock[resource])
 	_refresh_energy(manager)
+	var has_elevator := manager.elevator_service() != null
+	for resource: String in _send_buttons:
+		_send_buttons[resource].disabled = not has_elevator
+	_send_hint.visible = has_elevator
 	if elevator_status != null:
 		elevator_status.refresh(manager)
 	if conversions != null and conversions.visible:
@@ -95,6 +103,9 @@ func refresh_phase(waves: WaveManager, paused: bool, fast: bool) -> void:
 		total = waves.config.wave_interval
 	elif waves.state == WaveManager.State.FINAL_WINDOW:
 		total = waves.config.final_window
+	_loss_info.text = "Orbes perdidos: %d de %d" % [waves.lost_orbs, waves.config.orb_loss_limit]
+	var danger := waves.lost_orbs * 2 >= waves.config.orb_loss_limit
+	_loss_info.add_theme_color_override("font_color", COLOR_WARNING if danger else Color(0.9, 0.97, 1.0))
 	_wave_bar.value = 100.0 * (1.0 - clampf(waves.timer / maxf(total, 0.001), 0.0, 1.0))
 	match waves.state:
 		WaveManager.State.PREPARATION:
@@ -163,8 +174,40 @@ func _build_ship_panel() -> void:
 		var row := _resource_row(resource)
 		_ship_values[resource] = row.get_child(row.get_child_count() - 1)
 		box.add_child(row)
+		_make_send_button(row, resource)
 	_goals = _info("")
 	box.add_child(_goals)
+	_send_hint = _info("Toque no ícone para enviar um lote.")
+	_send_hint.visible = false
+	box.add_child(_send_hint)
+
+
+## O ícone da linha vira botão de envio quando existe um elevador.
+func _make_send_button(row: HBoxContainer, resource: String) -> void:
+	var button := Button.new()
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size = Vector2(46, 40)
+	button.tooltip_text = "Enviar um lote para a nave"
+	button.disabled = true
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		var style := StyleBoxFlat.new()
+		style.set_corner_radius_all(8)
+		style.set_border_width_all(0 if state == "disabled" else 2)
+		style.border_color = _resource_color(resource)
+		style.bg_color = Color(_resource_color(resource), {"normal": 0.18, "hover": 0.30, "pressed": 0.55, "disabled": 0.0}[state])
+		button.add_theme_stylebox_override(state, style)
+	button.pressed.connect(func(): quick_send.emit(resource))
+	var icon := row.get_child(0) as Control
+	row.remove_child(icon)
+	button.add_child(icon)
+	icon.position = Vector2(13, 10)
+	row.add_child(button)
+	row.move_child(button, 0)
+	_send_buttons[resource] = button
+
+
+func send_button(resource: String) -> Button:
+	return _send_buttons.get(resource)
 
 
 func _build_stock_panel() -> void:
@@ -223,6 +266,8 @@ func _build_wave_panel() -> void:
 	box.add_child(_next_info)
 	_creature_count = _info("Criaturas em campo: 0")
 	box.add_child(_creature_count)
+	_loss_info = _info("")
+	box.add_child(_loss_info)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	box.add_child(row)

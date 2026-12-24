@@ -9,7 +9,7 @@ const MEDALS: PackedStringArray = ["Bronze", "Prata", "Ouro"]
 ## Categorias de cada onda. A onda alterna entre elas, na ordem dada.
 @export var wave_types: Array[PackedStringArray] = []
 ## Segundos de preparação antes da primeira onda.
-@export var first_wave_delay: float = 60.0
+@export var first_wave_delay: float = 120.0
 ## Segundos do início de uma onda ao início da seguinte.
 @export var wave_interval: float = 90.0
 ## Segundos entre criaturas da mesma onda.
@@ -18,6 +18,8 @@ const MEDALS: PackedStringArray = ["Bronze", "Prata", "Ouro"]
 @export var final_window: float = 60.0
 ## Multiplicador da velocidade acelerada.
 @export var fast_speed: float = 2.0
+## Orbes roubados que escapam do mapa; ao atingir este total, a fase é perdida.
+@export var orb_loss_limit: int = 10
 ## Orbes enviados de cada recurso para Bronze, Prata e Ouro.
 @export var medal_thresholds: PackedInt32Array = [100, 200, 300]
 
@@ -42,6 +44,8 @@ func validate(creature_config: CreatureConfig) -> PackedStringArray:
 		errors.append("Tempos de preparação e final não podem ser negativos.")
 	if fast_speed <= 1.0:
 		errors.append("fast_speed deve ser maior que 1.")
+	if orb_loss_limit <= 0:
+		errors.append("orb_loss_limit deve ser positivo.")
 	if medal_thresholds.size() != MEDALS.size():
 		errors.append("São necessárias três metas.")
 	else:

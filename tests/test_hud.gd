@@ -57,7 +57,7 @@ func _test_categories_and_orbs() -> void:
 func _test_point_layout() -> void:
 	var map := load(MAP_PATH) as MapConfig
 	var layout := PathLayout.create(map)
-	_check(map.ore_points.size() + map.biomass_points.size() == 5, "o mapa 8×8 tem 5 pontos")
+	_check(map.ore_points.size() + map.biomass_points.size() == 6, "o mapa 8×8 tem 6 pontos")
 	var cells: Array[Vector2i] = []
 	for a in map.ore_points:
 		cells.append(a)
@@ -197,8 +197,8 @@ func _test_hud_scene() -> void:
 	_check(layer._reserved_rects().size() == 4, "menu deve receber as áreas dos painéis como reservadas")
 
 	# Globo de biomassa muda de cor conforme a instalação escolhida.
-	layer.manager.place(2, "generator")
-	_check(ConstructionArt.orb_color(layer.manager.get_installation_at_point(2).type_id) == ConstructionArt.COLOR_ENERGY,
+	layer.manager.place(3, "generator")
+	_check(ConstructionArt.orb_color(layer.manager.get_installation_at_point(3).type_id) == ConstructionArt.COLOR_ENERGY,
 		"globo do ponto de biomassa deve ficar amarelo após escolher gerador")
 
 	main.queue_free()

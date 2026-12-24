@@ -11,8 +11,8 @@ grid_size = Vector2i(32, 32)
 waypoints = Array[Vector2i]([Vector2i(1, 5), Vector2i(5, 5), Vector2i(5, 9), Vector2i(9, 9), Vector2i(9, 13), Vector2i(13, 13), Vector2i(13, 17), Vector2i(21, 17), Vector2i(21, 21), Vector2i(25, 21), Vector2i(25, 25), Vector2i(29, 25)])
 path_width = 4
 ; PROVISIONAL: quantidade e posição dos pontos de extração (GDD seção 14), até a simulação da economia.
-; Módulos: minério (1,0); biomassa/energia (3,2), (4,5), (6,4) e (5,6). Alinhados à grade e encostados na rota.
-ore_points = Array[Vector2i]([Vector2i(4, 0)])
+; Módulos: minério (1,0) e (4,3); biomassa/energia (3,2), (4,5), (6,4) e (5,6). Alinhados à grade e encostados na rota.
+ore_points = Array[Vector2i]([Vector2i(4, 0), Vector2i(16, 12)])
 biomass_points = Array[Vector2i]([Vector2i(12, 8), Vector2i(16, 20), Vector2i(24, 16), Vector2i(20, 24)])
 ; PROVISIONAL: valores visuais e de câmera para avaliação da geometria.
 tile_size = Vector2i(64, 32)

@@ -97,13 +97,13 @@ func _test_config() -> void:
 func _test_placement_rules() -> void:
 	var m := _default_manager()
 	# Índices: 0 = minério (2,7); 1 = biomassa (2,16); 2 = biomassa (20,4).
-	_check(m.points.size() == 5, "devem existir 5 pontos no mapa provisório")
+	_check(m.points.size() == 6, "devem existir 6 pontos no mapa provisório")
 
 	_check(m.place(0, "biomass_producer") == "type_not_allowed",
 		"produtor de biomassa não pode ir em ponto de minério")
-	_check(m.place(1, "ore_extractor") == "type_not_allowed",
+	_check(m.place(2, "ore_extractor") == "type_not_allowed",
 		"extrator de minério não pode ir em ponto de biomassa")
-	_check(m.place(1, "tipo_inexistente") == "type_not_allowed",
+	_check(m.place(2, "tipo_inexistente") == "type_not_allowed",
 		"tipo desconhecido deve ser recusado")
 	_check(m.place(99, "ore_extractor") == "unknown_point", "índice inexistente deve ser recusado")
 	_check(m.place(-1, "ore_extractor") == "unknown_point", "índice negativo deve ser recusado")
@@ -114,7 +114,7 @@ func _test_placement_rules() -> void:
 		"custo deve ser debitado (energia 50, minério 50): %s" % m.stock)
 	_check(m.place(0, "ore_extractor") == "point_occupied", "segunda instalação no mesmo ponto deve ser recusada")
 
-	_check(m.place(2, "generator") == "", "gerador deve ser aceito em ponto de biomassa")
+	_check(m.place(3, "generator") == "", "gerador deve ser aceito em ponto de biomassa")
 	_check(m.installations.size() == 2, "devem existir 2 instalações")
 
 	# Ponto fora da grade é rejeitado pela configuração do mapa (o gerenciador não é criado).
@@ -158,9 +158,9 @@ func _test_timers_and_states() -> void:
 
 	_check(m.demolish(0) == "", "instalação ativa deve poder ser desmontada")
 	_check(m.demolish(0) == "not_active", "desmontagem já iniciada não pode ser reiniciada")
-	_check(m.place(2, "generator") == "", "ponto livre deve aceitar construção")
-	_check(m.demolish(2) == "not_active", "instalação em implantação não pode ser desmontada")
-	_check(m.demolish(1) == "no_installation", "desmontar ponto vazio deve ser recusado")
+	_check(m.place(3, "generator") == "", "ponto livre deve aceitar construção")
+	_check(m.demolish(3) == "not_active", "instalação em implantação não pode ser desmontada")
+	_check(m.demolish(2) == "no_installation", "desmontar ponto vazio deve ser recusado")
 
 
 # --- Desmontagem e devolução -------------------------------------------------
@@ -270,10 +270,10 @@ func _test_simultaneous_progress() -> void:
 	var m := _default_manager()
 	m.place(0, "ore_extractor")
 	m.advance(4.0)
-	m.place(1, "biomass_producer")
+	m.place(2, "biomass_producer")
 	m.advance(3.0)
 	var a := m.get_installation_at_point(0)
-	var b := m.get_installation_at_point(1)
+	var b := m.get_installation_at_point(2)
 	_check(is_equal_approx(m.get_progress(a), 0.7), "operação A deve estar em 70%% (recebido %f)" % m.get_progress(a))
 	_check(is_equal_approx(m.get_progress(b), 0.3), "operação B deve estar em 30%% (recebido %f)" % m.get_progress(b))
 
@@ -328,9 +328,9 @@ func _test_feedback_panel() -> void:
 	# Limite de avisos simultâneos.
 	# Cada ciclo gera 2 avisos (início e fim de construção) e 2 de desmontagem.
 	for i in 6:
-		_check(m.place(1, "biomass_producer") == "", "ciclo %d: colocação deve funcionar" % i)
+		_check(m.place(2, "biomass_producer") == "", "ciclo %d: colocação deve funcionar" % i)
 		m.advance(10.0)
-		_check(m.demolish(1) == "", "ciclo %d: desmontagem deve funcionar" % i)
+		_check(m.demolish(2) == "", "ciclo %d: desmontagem deve funcionar" % i)
 		m.advance(10.0)
 	_check(fb.toast_count() == 4, "avisos simultâneos devem ser limitados a 4 (recebido %d)" % fb.toast_count())
 
@@ -341,11 +341,11 @@ func _test_feedback_panel() -> void:
 	fb2.bind(m2)
 	m2.place(0, "ore_extractor")
 	m2.advance(4.0)
-	m2.place(1, "biomass_producer")
+	m2.place(2, "biomass_producer")
 	m2.advance(3.0)
 	fb2.refresh()
 	var id_a := m2.get_installation_at_point(0).id
-	var id_b := m2.get_installation_at_point(1).id
+	var id_b := m2.get_installation_at_point(2).id
 	_check(fb2.operation_count() == 2, "duas operações devem ter duas barras")
 	_check(is_equal_approx(fb2.operation_bar_value(id_a), 70.0), "barra A deve estar em 70%")
 	_check(is_equal_approx(fb2.operation_bar_value(id_b), 30.0), "barra B deve estar em 30%")

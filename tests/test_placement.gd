@@ -61,15 +61,15 @@ func _manager(stock_ore := 300) -> ConstructionManager:
 func _test_ore_point_rules() -> void:
 	var m := _manager()
 	_check(m.validate_at_point(0, "ore_extractor") == "", "extrator deve ser permitido no ponto de minério")
-	_check(m.validate_at_point(1, "ore_extractor") == "type_not_allowed", "extrator não pode ir em ponto de biomassa (1)")
-	_check(m.validate_at_point(2, "ore_extractor") == "type_not_allowed", "extrator não pode ir em ponto de biomassa (2)")
+	_check(m.validate_at_point(2, "ore_extractor") == "type_not_allowed", "extrator não pode ir em ponto de biomassa (1)")
+	_check(m.validate_at_point(3, "ore_extractor") == "type_not_allowed", "extrator não pode ir em ponto de biomassa (2)")
 
 
 # 2) Produtor e gerador somente em ponto de biomassa.
 func _test_biomass_point_rules() -> void:
 	var m := _manager()
-	_check(m.validate_at_point(1, "biomass_producer") == "", "produtor deve ser permitido no ponto de biomassa")
-	_check(m.validate_at_point(2, "generator") == "", "gerador deve ser permitido no ponto de biomassa")
+	_check(m.validate_at_point(2, "biomass_producer") == "", "produtor deve ser permitido no ponto de biomassa")
+	_check(m.validate_at_point(3, "generator") == "", "gerador deve ser permitido no ponto de biomassa")
 	_check(m.validate_at_point(0, "biomass_producer") == "type_not_allowed", "produtor não pode ir em ponto de minério")
 	_check(m.validate_at_point(0, "generator") == "type_not_allowed", "gerador não pode ir em ponto de minério")
 
@@ -146,7 +146,7 @@ func _test_incompatible_at_points() -> void:
 	_check(m.place(0, "matter_converter") == "type_not_allowed", "conversor não pode ir a ponto de extração")
 	_check(m.place(0, "research_center") == "type_not_allowed", "Centro não pode ir a ponto de extração")
 	_check(m.place(0, "laser") == "type_not_allowed", "torre não pode ir a ponto de extração")
-	_check(m.place(1, "space_elevator") == "type_not_allowed", "elevador não pode ir a ponto de biomassa")
+	_check(m.place(2, "space_elevator") == "type_not_allowed", "elevador não pode ir a ponto de biomassa")
 	_check(m.place(9, "ore_extractor") == "unknown_point", "índice de ponto inexistente deve ser recusado")
 
 

@@ -9,8 +9,8 @@ const ECON_PATH := "res://data/economy/economy_config.tres"
 const CREATURES_PATH := "res://data/creatures/creature_config.tres"
 const RECOVERY_PATH := "res://data/recovery/recovery_config.tres"
 ## Pontos de extração do mapa: 1 = biomassa em (12,8); 2 = biomassa em (16,20).
-const FIRST := 1
-const SECOND := 2
+const FIRST := 2
+const SECOND := 3
 
 var _checks := 0
 var _failures := 0

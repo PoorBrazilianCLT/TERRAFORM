@@ -20,6 +20,8 @@ var current_wave := 0
 ## Segundos até a próxima onda (preparação e ondas) ou até o fim (janela final).
 var timer := 0.0
 var medal := 0
+## Orbes roubados que já saíram do mapa (não voltam mais).
+var lost_orbs := 0
 
 var _pending: Array[String] = []
 var _spawn_timer := 0.0
@@ -64,6 +66,16 @@ func advance(delta: float) -> void:
 		_process_events()
 
 
+## Conta orbes perdidos de vez. O fim por roubo é aplicado no passo em andamento.
+func register_loss(amount: int) -> void:
+	if state != State.FINISHED:
+		lost_orbs += amount
+
+
+func theft_limit_reached() -> bool:
+	return lost_orbs >= config.orb_loss_limit
+
+
 ## Encerra a fase durante a janela final. Retorna false fora dela.
 func end_now() -> bool:
 	if state != State.FINAL_WINDOW:
@@ -77,6 +89,9 @@ func _timer_running() -> bool:
 
 
 func _process_events() -> void:
+	if theft_limit_reached():
+		_finish()
+		return
 	if current_wave < total_waves() and timer <= EPS:
 		_start_wave()
 	if not _pending.is_empty() and _spawn_timer <= EPS:
@@ -103,5 +118,5 @@ func _finish() -> void:
 	state = State.FINISHED
 	timer = 0.0
 	# Só os lotes que terminaram de subir contam.
-	medal = config.medal_for(construction.ship_stock)
+	medal = 0 if theft_limit_reached() else config.medal_for(construction.ship_stock)
 	finished.emit(medal)

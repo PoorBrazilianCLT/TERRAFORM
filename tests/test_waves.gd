@@ -37,6 +37,7 @@ func _run() -> void:
 	DirAccess.remove_absolute(TEST_SAVE)
 	await _test_scene()
 	await _test_pinch()
+	await _test_theft_and_quick_send()
 	DirAccess.remove_absolute(TEST_SAVE)
 	print("Verificações: %d | Falhas: %d" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -68,7 +69,7 @@ func _test_config() -> void:
 	var creatures := load(CREATURES_PATH) as CreatureConfig
 	_check(cfg.validate(creatures).is_empty(), "configuração válida")
 	_check(Array(cfg.wave_sizes) == [2, 4, 6, 8, 10, 12, 14, 16, 18, 20], "quantidades do GDD")
-	_check(cfg.first_wave_delay == 60.0 and cfg.wave_interval == 90.0 and cfg.spawn_interval == 2.0 and cfg.final_window == 60.0, "tempos aprovados")
+	_check(cfg.first_wave_delay == 120.0 and cfg.wave_interval == 90.0 and cfg.spawn_interval == 2.0 and cfg.final_window == 60.0, "tempos aprovados")
 	_check(Array(cfg.composition(0)) == ["infiltrator", "infiltrator"], "onda 1")
 	_check(Array(cfg.composition(2)).count("raider") == 3, "onda 3 alterna com a Saqueadora")
 	_check(not cfg.composition(5).has("armored") and cfg.composition(6).has("armored"), "Blindada entra na onda 7")
@@ -83,10 +84,10 @@ func _test_config() -> void:
 
 func _test_preparation_and_spawn_timing() -> void:
 	_setup()
-	waves.advance(59.9)
+	waves.advance(119.9)
 	_check(waves.state == WaveManager.State.PREPARATION and spawned.is_empty(), "60 s de preparação")
 	waves.advance(0.1)
-	_check(waves.current_wave == 1 and spawned.size() == 1, "a primeira entra aos 60 s")
+	_check(waves.current_wave == 1 and spawned.size() == 1, "a primeira entra aos 120 s")
 	waves.advance(1.9)
 	_check(spawned.size() == 1, "intervalo de 2 s")
 	waves.advance(0.1)
@@ -100,7 +101,7 @@ func _test_preparation_and_spawn_timing() -> void:
 
 func _test_full_phase() -> void:
 	_setup()
-	waves.advance(60.0 + 9 * 90.0)
+	waves.advance(120.0 + 9 * 90.0)
 	_check(waves.current_wave == 10 and waves.state == WaveManager.State.RUNNING, "décima onda aos 14,5 minutos")
 	waves.advance(38.0 + waves.creatures.route.length - 1.0)
 	_check(spawned.size() == 110 and waves.state == WaveManager.State.RUNNING, "110 criaturas, ainda há uma em campo")
@@ -125,7 +126,7 @@ func _test_medals() -> void:
 func _test_end_now() -> void:
 	_setup()
 	_check(not waves.end_now() and medals.is_empty(), "não encerra antes da janela final")
-	waves.advance(60.0 + 9 * 90.0 + 115.0)
+	waves.advance(120.0 + 9 * 90.0 + 115.0)
 	for r: String in con.ship_stock:
 		con.ship_stock[r] = 200
 	_check(waves.end_now() and medals == [2], "encerrar avalia os envios")
@@ -193,6 +194,41 @@ func _test_pinch() -> void:
 	await process_frame
 
 
+func _test_theft_and_quick_send() -> void:
+	var main := (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
+	root.add_child(main)
+	await process_frame
+	await process_frame
+	var game := main.get_node("Game") as GameLayer
+	var building := (main.get_node("Construction") as ConstructionLayer).manager
+	var hud := main.get_node("Hud/HudPanels") as HudPanels
+	var orbs := main.get_node("Orbs") as OrbLayer
+	_check(hud.send_button("ore").disabled, "sem elevador o envio rápido fica desligado")
+	for resource: String in building.stock:
+		building.stock[resource] = 5000
+	_check(building.place_module(Vector2i(0, 4), "space_elevator") == "", "constrói o elevador")
+	building.advance(20.0)
+	await process_frame
+	_check(not hud.send_button("ore").disabled, "com elevador o envio rápido liga")
+	var before: int = building.stock["ore"]
+	hud.send_button("ore").pressed.emit()
+	_check(building.elevator_service().queue.size() == 1 and building.stock["ore"] < before, "um toque enfileira um lote")
+	orbs.manager.orbs_lost.emit("ore", 9)
+	game.manager.advance(0.1)
+	_check(game.manager.state != WaveManager.State.FINISHED, "9 orbes perdidos ainda não encerram")
+	building.ship_stock["biomass"] = 500
+	building.ship_stock["energy"] = 500
+	building.ship_stock["ore"] = 500
+	orbs.manager.orbs_lost.emit("biomass", 1)
+	game.manager.advance(200.0)
+	_check(game.manager.state == WaveManager.State.FINISHED and game.manager.medal == 0, "10 orbes perdidos encerram sem medalha")
+	_check(game.manager.current_wave <= 1, "nada avança depois da derrota")
+	_check(game.result_screen.details.text.contains("limite: 10"), "a tela explica o motivo")
+	Engine.time_scale = 1.0
+	main.queue_free()
+	await process_frame
+
+
 func _test_scene() -> void:
 	var main := (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
@@ -208,10 +244,10 @@ func _test_scene() -> void:
 	await process_frame
 	var before := game.manager.timer
 	var building := (main.get_node("Construction") as ConstructionLayer).manager
-	_check(building.place(1, "generator") == "", "dá para construir pausado")
+	_check(building.place(2, "generator") == "", "dá para construir pausado")
 	for i in 5:
 		await process_frame
-	_check(game.manager.timer == before and building.get_progress(building.get_installation_at_point(1)) == 0.0, "nada avança na pausa")
+	_check(game.manager.timer == before and building.get_progress(building.get_installation_at_point(2)) == 0.0, "nada avança na pausa")
 	hud.speed_pressed.emit()
 	_check(Engine.time_scale == 0.0, "acelerar não tira da pausa")
 	hud.pause_pressed.emit()
@@ -219,7 +255,7 @@ func _test_scene() -> void:
 	hud.speed_pressed.emit()
 	_check(Engine.time_scale == 1.0, "velocidade normal")
 	_check(not hud._end_button.visible, "Encerrar escondido durante as ondas")
-	game.manager.advance(60.0 + 9 * 90.0 + 115.0)
+	game.manager.advance(120.0 + 9 * 90.0 + 115.0)
 	hud.refresh_phase(game.manager, false, false)
 	_check(hud._end_button.visible, "Encerrar aparece na janela final")
 	var kept := GameLayer.ship_balance.duplicate()
@@ -238,7 +274,7 @@ func _test_scene() -> void:
 	await process_frame
 	await process_frame
 	game = main.get_node("Game") as GameLayer
-	game.manager.advance(60.0 + 9 * 90.0 + 115.0)
+	game.manager.advance(120.0 + 9 * 90.0 + 115.0)
 	var ship := (main.get_node("Construction") as ConstructionLayer).manager.ship_stock
 	for r: String in ship:
 		ship[r] = 100
