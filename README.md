@@ -26,7 +26,7 @@ Na primeira abertura, o Godot cria a pasta `.godot/` com arquivos de cache. Ela 
   "CAMINHO\PARA\Godot_v4.8-stable_win64_console.exe" --path .
   ```
 
-A cena principal mostra o mapa com a rota do primeiro planeta, a construção por módulos, a economia, os auxiliares, as criaturas, as torres e o roubo de recursos (etapas 1 a 8). Ondas, vitória e derrota ainda não existem.
+A cena principal mostra o mapa com a rota do primeiro planeta, a construção por módulos, a economia, os auxiliares, as criaturas, as torres, o roubo de recursos e as ondas com vitória e derrota (etapas 1 a 9). Uma fase dura cerca de 21 minutos.
 
 ### Controles do mapa
 - **Roda do mouse:** zoom in/out.
@@ -38,7 +38,7 @@ A cena principal mostra o mapa com a rota do primeiro planeta, a construção po
 - **Torres** exigem um Centro de Pesquisa ativo. As demais construções N1 são livres.
 - **Toque numa instalação pronta:** evoluir (até N3), ligar/desligar, desmontar e, conforme o tipo, converter ou enviar à nave.
 - **Energia:** o topo da tela mostra o estoque e o saldo por ciclo de 10 s. Sem energia, prédios desligam (auxiliares, extração, torres) e religam sozinhos quando ela volta.
-- **Criaturas (teste provisório):** no painel "Ondas", "Teste: soltar 6" põe em campo uma de cada categoria. Esse botão sai com as ondas.
+- **Ondas:** a primeira começa após 60 s. No painel "Ondas" há pausa e velocidade 2x; na pausa ainda dá para construir. No fim, envie o que falta ou toque em "Encerrar". O saldo da nave-mãe vale só enquanto o jogo está aberto.
 - **Torres:** atiram sozinhas quando prontas, ligadas e com energia. O círculo azul mostra o alcance ao posicionar ou tocar na torre.
 - **Roubo:** as criaturas levam biomassa ou energia ao passar por um produtor ou gerador. Se morrerem, os orbes voltam pelo caminho; se escaparem, a perda é definitiva. A Estação de Recuperação acelera a volta.
 - **Teclas 1, 2 e 3:** atalhos de teste no PC para extrator, produtor e gerador.
@@ -67,6 +67,8 @@ scripts/construction/  instalações, regras de construção e desmontagem, cama
 scripts/economy/    estoque central, ciclo de 10 s, produção, consumo e desligamento por energia
 scripts/creatures/  criaturas: dados, rota, movimento, vida e desenho provisório
 scripts/recovery/   roubo, queda e retorno dos orbes
+scripts/waves/      ondas, fim da fase, pausa, velocidade e tela final
+data/waves/         ondas, tempos e metas
 data/recovery/      carência de roubo, velocidade de volta e bônus das estações
 scripts/combat/     torres: alcance, mira, dano, mísseis e efeitos visuais provisórios
 data/towers/        dano, intervalo e alcance de cada torre (um .tres por torre)

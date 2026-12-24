@@ -1,12 +1,12 @@
 ## Painéis fixos da interface: nave-mãe (topo esquerdo), estoque local (topo direito),
 ## instalações/conversões com avisos (base esquerda) e ondas (base direita).
 ## Só apresentação: lê o ConstructionManager e encaminha avisos. Não contém regras.
-## Ondas ainda não têm sistema (GDD pendente): o painel mostra "—", sem valores inventados.
 class_name HudPanels
 extends Control
 
-## PROVISIONAL: botão de teste que solta criaturas (sai com as ondas).
-signal test_spawn_pressed
+signal pause_pressed
+signal speed_pressed
+signal end_phase_pressed
 
 const MARGIN := 10.0
 const PANEL_BG := Color(0.04, 0.07, 0.10, 0.82)
@@ -19,6 +19,12 @@ const COLOR_WARNING := Color(1.00, 0.35, 0.30)
 var feedback: ConstructionFeedback
 var conversions: ConversionList
 var _creature_count: Label
+var _wave_info: Label
+var _next_info: Label
+var _pause_button: Button
+var _speed_button: Button
+var _end_button: Button
+var _goals: Label
 var _ship_values := {}
 var _stock_values := {}
 var _tab_buttons: Array[Button] = []
@@ -73,6 +79,37 @@ func refresh_creatures(count: int) -> void:
 		_creature_count.text = "Criaturas em campo: %d" % count
 
 
+## Onda atual, contagem e botões de tempo. Só lê o WaveManager.
+func refresh_phase(waves: WaveManager, paused: bool, fast: bool) -> void:
+	if _wave_info == null:
+		return
+	var seconds := ceili(waves.timer)
+	var clock := "%d:%02d" % [seconds / 60, seconds % 60]
+	var next := ""
+	match waves.state:
+		WaveManager.State.PREPARATION:
+			_wave_info.text = "Primeira onda em %s" % clock
+		WaveManager.State.RUNNING:
+			_wave_info.text = "Onda %d de %d" % [waves.current_wave, waves.total_waves()]
+			_wave_info.text += "   Próxima em %s" % clock if waves.current_wave < waves.total_waves() else "   (última)"
+		WaveManager.State.FINAL_WINDOW:
+			_wave_info.text = "Fim da fase em %s. Envie o que falta." % clock
+		WaveManager.State.FINISHED:
+			_wave_info.text = "Fase encerrada."
+	if waves.current_wave < waves.total_waves():
+		next = "Próxima: %d criaturas" % waves.config.wave_sizes[waves.current_wave]
+	_next_info.text = next
+	_next_info.visible = next != ""
+	_pause_button.text = "Continuar" if paused else "Pausar"
+	_speed_button.text = "Velocidade 2x" if fast else "Velocidade 1x"
+	_end_button.visible = waves.state == WaveManager.State.FINAL_WINDOW
+
+
+func show_goals(goals: PackedInt32Array) -> void:
+	if _goals != null:
+		_goals.text = "Bronze %d · Prata %d · Ouro %d" % [goals[0], goals[1], goals[2]]
+
+
 func show_message(text: String) -> void:
 	if feedback != null:
 		feedback.show_message(text)
@@ -116,6 +153,8 @@ func _build_ship_panel() -> void:
 		var row := _resource_row(resource)
 		_ship_values[resource] = row.get_child(row.get_child_count() - 1)
 		box.add_child(row)
+	_goals = _info("")
+	box.add_child(_goals)
 
 
 func _build_stock_panel() -> void:
@@ -156,19 +195,29 @@ func _build_wave_panel() -> void:
 	var panel := _make_panel(PRESET_BOTTOM_RIGHT, true)
 	var box := _column(panel)
 	box.add_child(_title("Ondas"))
-	box.add_child(_info("Sistema de ondas ainda não implementado."))
-	box.add_child(_info("Onda: —   Total: —"))
-	box.add_child(_info("Próxima onda: —"))
+	_wave_info = _info("")
+	box.add_child(_wave_info)
+	_next_info = _info("")
+	box.add_child(_next_info)
 	_creature_count = _info("Criaturas em campo: 0")
 	box.add_child(_creature_count)
-	box.add_child(_test_button("Teste: soltar 6", test_spawn_pressed))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	box.add_child(row)
+	_pause_button = _command_button("Pausar", pause_pressed)
+	row.add_child(_pause_button)
+	_speed_button = _command_button("Velocidade 1x", speed_pressed)
+	row.add_child(_speed_button)
+	_end_button = _command_button("Encerrar", end_phase_pressed)
+	_end_button.visible = false
+	row.add_child(_end_button)
 
 
-func _test_button(text: String, pressed_signal: Signal) -> Button:
+func _command_button(text: String, pressed_signal: Signal) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(140, 44)
+	b.custom_minimum_size = Vector2(110, 44)
 	b.pressed.connect(func(): pressed_signal.emit())
 	return b
 

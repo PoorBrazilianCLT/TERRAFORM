@@ -1,4 +1,4 @@
-## Camada das criaturas: avança o CreatureManager, desenha e atende ao botão provisório de teste.
+## Camada das criaturas: desenha. Quem avança o tempo é o WaveManager (GameLayer).
 ## Não contém regras: vida, movimento, morte e saída são do CreatureManager.
 class_name CreatureLayer
 extends Node2D
@@ -16,9 +16,6 @@ var manager: CreatureManager
 var _hud: HudPanels
 ## Mortes recentes, só para o efeito visual: {data, pos, facing, step, left}.
 var _fading: Array[Dictionary] = []
-## Teste: categorias aguardando entrada e tempo até a próxima.
-var _test_queue: Array[String] = []
-var _test_wait := 0.0
 
 
 func _ready() -> void:
@@ -27,38 +24,17 @@ func _ready() -> void:
 		return
 	manager.creature_died.connect(_on_creature_died)
 	_hud = get_node_or_null("../Hud/HudPanels") as HudPanels
-	if _hud != null:
-		_hud.test_spawn_pressed.connect(queue_test_group)
 
 
 func _process(delta: float) -> void:
 	if manager == null:
 		return
-	advance(delta)
-	if _hud != null:
-		_hud.refresh_creatures(manager.creatures.size())
-	queue_redraw()
-
-
-func advance(delta: float) -> void:
 	for f in _fading:
 		f.left -= delta
 	_fading = _fading.filter(func(f: Dictionary) -> bool: return f.left > 0.0)
-	# Divide o tempo nas entradas do grupo de teste, para o espaçamento não depender do FPS.
-	var remaining := delta
-	while not _test_queue.is_empty() and _test_wait <= remaining:
-		manager.advance(_test_wait)
-		remaining -= _test_wait
-		manager.spawn(_test_queue.pop_front())
-		_test_wait = creature_config.test_spawn_interval
-	_test_wait = maxf(_test_wait - remaining, 0.0)
-	manager.advance(remaining)
-
-
-## PROVISIONAL (teste): uma criatura de cada categoria, em fila.
-func queue_test_group() -> void:
-	for data in creature_config.creatures:
-		_test_queue.append(data.type_id)
+	if _hud != null:
+		_hud.refresh_creatures(manager.creatures.size())
+	queue_redraw()
 
 
 func screen_position(creature: Creature) -> Vector2:

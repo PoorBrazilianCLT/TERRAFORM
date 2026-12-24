@@ -112,8 +112,15 @@ func _handle_pointer(pressed: bool, pos: Vector2) -> void:
 	elif _pressing:
 		_pressing = false
 		# Soltar longe do ponto de pressão é arraste da câmera, não toque.
-		if pos.distance_to(_press_pos) <= CLICK_TOLERANCE:
+		# Toque nos painéis (pausa, velocidade) não chega ao mapa.
+		if pos.distance_to(_press_pos) <= CLICK_TOLERANCE and not _reserved_rects().any(func(r: Rect2) -> bool: return r.has_point(pos)):
 			process_tap(pos)
+
+
+## Fim da fase: fecha o menu e deixa de aceitar toques e teclas.
+func stop_input() -> void:
+	_cancel_all()
+	set_process_unhandled_input(false)
 
 
 ## Ponto de entrada único para toque e clique. Coordenadas de tela do evento.

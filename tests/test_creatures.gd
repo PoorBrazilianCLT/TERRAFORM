@@ -183,17 +183,8 @@ func _test_scene() -> void:
 	var hud := main.get_node("Hud/HudPanels") as HudPanels
 	layer.set_process(false)
 	_check(layer.manager.creatures.is_empty(), "o campo começa vazio")
-	hud.test_spawn_pressed.emit()
-	layer.advance(0.0)
-	_check(layer.manager.creatures.size() == 1, "a primeira entra na hora")
-	layer.advance(3.0)
-	_check(layer.manager.creatures.size() == 2, "a segunda entra após o intervalo")
-	layer.advance(17.0)
-	_check(layer.manager.creatures.size() == 6, "entram as seis categorias")
-	var spaced := true
-	for i in 6:
-		spaced = spaced and is_equal_approx(layer.manager.creatures[i].progress, 20.0 - 2.0 * i)
-	_check(spaced, "espaçamento não depende do tamanho do quadro")
+	layer.manager.spawn("raider")
+	_check(layer.manager.creatures.size() == 1, "criatura em campo")
 	hud.refresh_creatures(5)
 	_check(hud._creature_count.text.ends_with("5"), "painel mostra criaturas em campo")
 	main.queue_free()

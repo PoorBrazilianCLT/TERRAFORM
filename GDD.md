@@ -212,6 +212,13 @@ Alcance medido em blocos, a partir do centro da torre. Base no N1 (aprovada em 2
 ## 10. Ondas e fases
 10 ondas por fase; quantidades: 2, 4, 6, 8, 10, 12, 14, 16, 18, 20. Intervalo padrão 2 minutos, configurável. Composição pode variar; protótipo pode usar somente Infiltradoras. Painel mostra ondas e quantidade. Pausa, velocidade normal e acelerada. Duração-alvo 10–30 minutos. Rota única no MVP; bifurcações futuras.
 
+Regras aprovadas em 23/12/2026 (valores a balancear):
+- **Preparação:** 60 s antes da primeira onda. O intervalo de 2 minutos conta do início de uma onda ao início da seguinte.
+- **Entrada:** uma criatura a cada 2 s, alternando entre as categorias da onda.
+- **Composição:** ondas 1–2 Infiltradora; 3–4 entra a Saqueadora; 5–6 Predadora e Adaptável; 7–8 Blindada; 9–10 Brutamontes.
+- **Pausa:** o tempo para, e as ordens de construção continuam aceitas. **Velocidade acelerada:** 2x.
+- **Fim da fase:** depois da última criatura, há 60 s para enviar o que falta, ou o jogador toca em "Encerrar". Só contam os lotes que terminaram de subir.
+
 ## 11. Vitória e derrota
 Ao fim das ondas, o resultado depende da quantidade de orbes enviados à nave-mãe durante a partida. Valores **PROVISÓRIOS**, a definir no balanceamento:
 
@@ -241,7 +248,7 @@ Múltiplos planetas completos, bifurcações, IA complexa, todas as criaturas, l
 2. ~~Míssil sem alvo alternativo~~ — definido na seção 9. Falta aprovar a velocidade do míssil (provisória: 10 blocos/s).
 3. Resistências por torre? (A quantidade de orbes por criatura está na seção 8.)
 4. Quantidade e posição finais dos pontos de extração do primeiro planeta (simular a economia).
-5. Valores finais de Bronze, Prata e Ouro e composição das ondas.
+5. Valores finais de Bronze, Prata e Ouro. (Composição inicial das ondas na seção 10, a balancear.)
 6. Preços da loja e detalhes do inventário premium.
 
 ## 15. Critérios de aceite

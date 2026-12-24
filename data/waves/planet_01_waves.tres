@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="WaveConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/waves/wave_config.gd" id="1_wcfg"]
+
+[resource]
+script = ExtResource("1_wcfg")
+; GDD seção 10: 10 ondas, intervalo de 2 minutos.
+wave_sizes = PackedInt32Array(2, 4, 6, 8, 10, 12, 14, 16, 18, 20)
+; Composição, preparação, intervalo de entrada e janela final aprovados em 23/12/2026, a balancear.
+wave_types = Array[PackedStringArray]([PackedStringArray("infiltrator"), PackedStringArray("infiltrator"), PackedStringArray("infiltrator", "raider"), PackedStringArray("infiltrator", "raider"), PackedStringArray("infiltrator", "raider", "predator", "adaptive"), PackedStringArray("infiltrator", "raider", "predator", "adaptive"), PackedStringArray("infiltrator", "raider", "predator", "adaptive", "armored"), PackedStringArray("infiltrator", "raider", "predator", "adaptive", "armored"), PackedStringArray("infiltrator", "raider", "predator", "adaptive", "armored", "brute"), PackedStringArray("infiltrator", "raider", "predator", "adaptive", "armored", "brute")])
+first_wave_delay = 60.0
+wave_interval = 120.0
+spawn_interval = 2.0
+final_window = 60.0
+fast_speed = 2.0
+; GDD seção 11: metas PROVISÓRIAS.
+medal_thresholds = PackedInt32Array(300, 600, 1000)

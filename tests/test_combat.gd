@@ -310,8 +310,10 @@ func _test_scene() -> void:
 	building.process_tap(building.area_screen_center(Rect2i(MODULE * 4, Vector2i(4, 4))))
 	_check(building.highlighted_building().get("level", 0) == 1, "torre tocada mostra o alcance")
 	building._cancel_all()
-	creature_layer.queue_test_group()
-	creature_layer.advance(25.0)
+	for data in creature_layer.creature_config.creatures:
+		creature_layer.manager.spawn(data.type_id)
+		creature_layer.manager.advance(2.0)
+	creature_layer.manager.advance(13.0)
 	_check(creature_layer.manager.creatures[0].hp < creature_layer.manager.creatures[0].data.max_hp
 		or creature_layer.manager.creatures.size() < 6, "na cena real, a torre fere as criaturas")
 	await process_frame

@@ -169,10 +169,10 @@ func _test_hud_scene() -> void:
 	hud.show_message("Teste de aviso.")
 	_check(feedback.last_toast_text() == "Teste de aviso.", "aviso manual deve aparecer no painel de avisos")
 
-	# 12) Painel de ondas: informa que o sistema não existe, sem valores inventados.
+	# 12) Painel de ondas: tem os controles de tempo.
 	var wave_text := _collect_text(hud)
-	_check(wave_text.contains("Sistema de ondas ainda não implementado."), "painel de ondas deve informar a pendência")
-	_check(wave_text.contains("Onda: —"), "painel de ondas não deve inventar número de onda")
+	_check(wave_text.contains("Criaturas em campo"), "painel de ondas deve contar as criaturas")
+	_check(hud._pause_button != null and hud._speed_button != null, "painel de ondas deve ter pausa e velocidade")
 
 	# 9) Painéis fixos não cobrem o centro da tela e não há barra de comandos centralizada embaixo.
 	var viewport := Vector2(1280, 720)

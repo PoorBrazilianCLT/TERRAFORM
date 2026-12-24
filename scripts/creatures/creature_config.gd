@@ -1,11 +1,8 @@
-## Catálogo das categorias de criatura e parâmetros provisórios de teste.
+## Catálogo das categorias de criatura.
 class_name CreatureConfig
 extends Resource
 
 @export var creatures: Array[CreatureData] = []
-
-## PROVISIONAL: botão de teste que solta criaturas. Sai quando existirem ondas.
-@export var test_spawn_interval: float = 2.0
 
 
 ## Lista de erros. Vazia = configuração válida.
@@ -22,8 +19,6 @@ func validate() -> PackedStringArray:
 		if seen.has(data.type_id):
 			errors.append("Categoria repetida: %s." % data.type_id)
 		seen[data.type_id] = true
-	if test_spawn_interval <= 0.0:
-		errors.append("test_spawn_interval deve ser positivo.")
 	return errors
 
 
