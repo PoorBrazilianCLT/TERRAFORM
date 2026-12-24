@@ -37,6 +37,19 @@ func direction_at(distance: float) -> Vector2:
 	return (_points[i + 1] - _points[i]).normalized()
 
 
+## Distância percorrida até o ponto da rota mais próximo da posição dada. Empate: o primeiro da rota.
+func nearest_distance(point: Vector2) -> float:
+	var best := 0.0
+	var best_gap := INF
+	for i in _points.size() - 1:
+		var on_route := Geometry2D.get_closest_point_to_segment(point, _points[i], _points[i + 1])
+		var gap := on_route.distance_to(point)
+		if gap < best_gap - 0.0001:
+			best_gap = gap
+			best = _starts[i] + _points[i].distance_to(on_route)
+	return best
+
+
 func _segment_at(distance: float) -> int:
 	for i in range(1, _starts.size() - 1):
 		if distance < _starts[i]:

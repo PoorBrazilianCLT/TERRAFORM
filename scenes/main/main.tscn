@@ -1,4 +1,4 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://scripts/map/iso_map_view.gd" id="1_mapview"]
 [ext_resource type="Script" path="res://scripts/map/map_camera.gd" id="2_mapcam"]
@@ -13,6 +13,8 @@
 [ext_resource type="Resource" path="res://data/creatures/creature_config.tres" id="11_crcfg"]
 [ext_resource type="Script" path="res://scripts/combat/combat_layer.gd" id="12_cblayer"]
 [ext_resource type="Resource" path="res://data/towers/combat_config.tres" id="13_cbcfg"]
+[ext_resource type="Script" path="res://scripts/recovery/orb_layer.gd" id="14_orblayer"]
+[ext_resource type="Resource" path="res://data/recovery/recovery_config.tres" id="15_rccfg"]
 
 [node name="Main" type="Node2D"]
 
@@ -30,6 +32,11 @@ economy_config = ExtResource("7_econcfg")
 script = ExtResource("10_crlayer")
 map_config = ExtResource("3_mapcfg")
 creature_config = ExtResource("11_crcfg")
+
+[node name="Orbs" type="Node2D" parent="."]
+script = ExtResource("14_orblayer")
+map_config = ExtResource("3_mapcfg")
+recovery_config = ExtResource("15_rccfg")
 
 [node name="Combat" type="Node2D" parent="."]
 script = ExtResource("12_cblayer")

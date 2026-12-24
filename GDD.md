@@ -63,8 +63,8 @@ A quantidade e a posição dos pontos M e B são **PROVISÓRIAS** até a simula�
 | Recurso | Cor |
 |---|---|
 | Biomassa | Verde |
-| Energia | Azul |
-| Minério refinado | Dourado |
+| Energia | Amarelo |
+| Minério refinado | Azul |
 
 Estoque centralizado e ilimitado. Toda produção é creditada no estoque central; não há estoque real separado por edifício. Criaturas retiram recursos do estoque central. Orbes visuais podem retornar pelo caminho e ser recolhidos pela instalação compatível mais próxima. Envio ao elevador debita o estoque central. Nenhuma criatura rouba minério.
 
@@ -183,10 +183,15 @@ Duas N1=+20%; duas N3=+100%; duas N4=+150%.
 | Predadora | Média | 600 | Recurso próximo e orbes abandonados |
 | Adaptável | Média | 500 | Recurso mais próximo |
 
-Pequenas carregam 1 orbe; médias 2–4; grandes 4–6. Nenhuma criatura rouba minério. Infiltradora sem biomassa e Blindada sem energia seguem sem roubar outro recurso. Outras categorias procuram biomassa/energia. Criaturas são instintivas, não destroem edifícios e surgem gradualmente nas fases iniciais. Velocidade inicial de todas: 1 bloco/s, configurável. Valores individuais e resistências ainda poderão ser ajustados.
+Quantidade roubada (aprovada em 23/12/2026, a balancear): pequenas 1 orbe; médias 3; grandes 5; se o estoque tiver menos, levam o que houver. Cada criatura rouba uma vez e leva um só tipo de recurso. Nenhuma criatura rouba minério. Infiltradora sem biomassa e Blindada sem energia seguem sem roubar outro recurso. Outras categorias procuram biomassa/energia. Criaturas são instintivas, não destroem edifícios e surgem gradualmente nas fases iniciais. Velocidade inicial de todas: 1 bloco/s, configurável. Valores individuais e resistências ainda poderão ser ajustados.
 
 ### Roubo e recuperação
-Orbes são retirados do estoque central. Instalações concluídas só podem sofrer roubo 3s após a conclusão. Roubo só é definitivo se a criatura alcançar a saída. Se morrer, os orbes retornam lentamente pelo caminho percorrido; outra criatura pode recolhê-los. Entrega na instalação compatível mais próxima. Estação acelera retorno.
+Orbes são retirados do estoque central. Instalações concluídas só podem sofrer roubo 3s após a conclusão. Roubo só é definitivo se a criatura alcançar a saída. Se morrer, os orbes retornam lentamente pelo caminho percorrido. Estação acelera retorno.
+
+Regras aprovadas em 23/12/2026:
+- **Onde:** ao passar pelo ponto do caminho mais próximo de um produtor de biomassa ou gerador concluído. A criatura não sai do caminho nem para. Sem esses prédios, não há roubo.
+- **Volta:** 0,5 bloco/s (a balancear), até o primeiro prédio compatível no caminho de volta. Se não houver nenhum, os orbes vão até a entrada e são devolvidos ao estoque.
+- **Orbes caídos:** outra criatura de mãos vazias pode recolhê-los, se roubar aquele recurso. A Predadora pode juntar orbes do mesmo recurso mesmo já carregando, até 4.
 
 ## 9. Torres e combate
 Cada torre seleciona independentemente a criatura fisicamente mais próxima dentro do alcance. Torres podem atacar o mesmo alvo. Ao morrer o alvo, seleciona outro.
@@ -234,7 +239,7 @@ Múltiplos planetas completos, bifurcações, IA complexa, todas as criaturas, l
 ## 14. Pendências — não inventar
 1. ~~Alcance-base das torres~~ — definido na seção 9; ajustar no balanceamento.
 2. ~~Míssil sem alvo alternativo~~ — definido na seção 9. Falta aprovar a velocidade do míssil (provisória: 10 blocos/s).
-3. Quantidade exata de orbes por criatura dentro das faixas; resistências por torre?
+3. Resistências por torre? (A quantidade de orbes por criatura está na seção 8.)
 4. Quantidade e posição finais dos pontos de extração do primeiro planeta (simular a economia).
 5. Valores finais de Bronze, Prata e Ouro e composição das ondas.
 6. Preços da loja e detalhes do inventário premium.

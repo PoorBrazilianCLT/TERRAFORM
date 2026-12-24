@@ -10,6 +10,11 @@ label = "Predadora"
 size_class = "medium"
 max_hp = 600
 speed = 1.0
+; Roubo: GDD seção 8 (quantidades aprovadas em 23/12/2026, a balancear).
+steals = PackedStringArray("biomass", "energy")
+steal_amount = 3
+carry_limit = 4
+stacks_dropped_orbs = true
 ; PROVISIONAL: apenas visual.
 body_color = Color(0.68, 0.38, 0.88, 1)
 draw_radius = 15.0

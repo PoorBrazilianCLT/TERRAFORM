@@ -1,5 +1,5 @@
 ## Criaturas em campo: entrada, movimento pela rota, dano, morte e saída. Lógica pura (sem nós).
-## Roubo de recursos (etapa 8) e ondas (etapa 9) ainda não existem: a criatura só atravessa o mapa.
+## O roubo é do OrbRecoveryManager. As ondas (etapa 9) ainda não existem.
 class_name CreatureManager
 extends RefCounted
 
@@ -65,6 +65,7 @@ func _move(delta: float) -> void:
 	for creature: Creature in creatures.duplicate():
 		if creature.state != Creature.State.WALKING:
 			continue
+		creature.previous_progress = creature.progress
 		creature.progress = minf(creature.progress + creature.data.speed * delta, route.length)
 		# Tolerância: a soma de muitos quadros pode parar um fio antes do fim.
 		if creature.progress >= route.length - 0.0001:

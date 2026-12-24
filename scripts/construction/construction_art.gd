@@ -151,7 +151,7 @@ static func _top_detail(canvas: CanvasItem, tile: Vector2, cx: float, cy: float,
 			# Estrutura com vegetação: três talos com folhas verdes.
 			for dx in [-u * 0.35, 0.0, u * 0.35]:
 				var base: Vector2 = top + Vector2(dx, 0)
-				var tip: Vector2 = base + Vector2(0, -u * (0.6 + absf(dx) * 0.4))
+				var tip: Vector2 = base + Vector2(0, -(u * 0.6 + absf(dx) * 0.4))
 				canvas.draw_line(base, tip, Color(0.22, 0.55, 0.22, alpha), 2.0)
 				canvas.draw_circle(tip, u * 0.22, Color(0.30, 0.82, 0.35, alpha))
 			canvas.draw_circle(top + Vector2(0, -u * 0.1), u * 0.18, Color(0.55, 1.0, 0.55, 0.9 * alpha))

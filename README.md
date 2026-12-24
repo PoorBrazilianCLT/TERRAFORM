@@ -26,7 +26,7 @@ Na primeira abertura, o Godot cria a pasta `.godot/` com arquivos de cache. Ela 
   "CAMINHO\PARA\Godot_v4.8-stable_win64_console.exe" --path .
   ```
 
-A cena principal mostra o mapa com a rota do primeiro planeta, a construção por módulos, a economia, os auxiliares, as criaturas e as torres atirando (etapas 1 a 7). Roubo de recursos e ondas ainda não existem.
+A cena principal mostra o mapa com a rota do primeiro planeta, a construção por módulos, a economia, os auxiliares, as criaturas, as torres e o roubo de recursos (etapas 1 a 8). Ondas, vitória e derrota ainda não existem.
 
 ### Controles do mapa
 - **Roda do mouse:** zoom in/out.
@@ -40,6 +40,7 @@ A cena principal mostra o mapa com a rota do primeiro planeta, a construção po
 - **Energia:** o topo da tela mostra o estoque e o saldo por ciclo de 10 s. Sem energia, prédios desligam (auxiliares, extração, torres) e religam sozinhos quando ela volta.
 - **Criaturas (teste provisório):** no painel "Ondas", "Teste: soltar 6" põe em campo uma de cada categoria. Esse botão sai com as ondas.
 - **Torres:** atiram sozinhas quando prontas, ligadas e com energia. O círculo azul mostra o alcance ao posicionar ou tocar na torre.
+- **Roubo:** as criaturas levam biomassa ou energia ao passar por um produtor ou gerador. Se morrerem, os orbes voltam pelo caminho; se escaparem, a perda é definitiva. A Estação de Recuperação acelera a volta.
 - **Teclas 1, 2 e 3:** atalhos de teste no PC para extrator, produtor e gerador.
 - Pontos de extração e valores de balanceamento são **provisórios** (GDD, seção 14).
 
@@ -65,6 +66,8 @@ scripts/map/        grade, projeção isométrica, caminho, visualização e câ
 scripts/construction/  instalações, regras de construção e desmontagem, camada visual
 scripts/economy/    estoque central, ciclo de 10 s, produção, consumo e desligamento por energia
 scripts/creatures/  criaturas: dados, rota, movimento, vida e desenho provisório
+scripts/recovery/   roubo, queda e retorno dos orbes
+data/recovery/      carência de roubo, velocidade de volta e bônus das estações
 scripts/combat/     torres: alcance, mira, dano, mísseis e efeitos visuais provisórios
 data/towers/        dano, intervalo e alcance de cada torre (um .tres por torre)
 data/creatures/     vida, velocidade e porte de cada categoria (um .tres por categoria)

@@ -9,6 +9,13 @@ var data: CreatureData
 var hp: int
 ## Distância percorrida na rota, em blocos.
 var progress: float = 0.0
+## Distância no início do último passo, para saber por onde passou.
+var previous_progress: float = 0.0
+## Orbes carregados. O recurso só vale se a quantidade for maior que zero.
+var carried_resource: String = ""
+var carried_amount: int = 0
+## Cada criatura rouba do estoque uma única vez.
+var has_stolen := false
 var state := State.WALKING
 
 

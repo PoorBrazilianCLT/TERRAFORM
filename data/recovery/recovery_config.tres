@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="RecoveryConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/recovery/recovery_config.gd" id="1_rcfg"]
+
+[resource]
+script = ExtResource("1_rcfg")
+; GDD seção 8. Velocidade inicial aprovada em 23/12/2026, a balancear.
+theft_grace_seconds = 3.0
+return_speed = 0.5
+; GDD seção 7: Estação de Recuperação, N1 a N4.
+station_bonus_percent_by_level = PackedInt32Array(10, 25, 50, 75)

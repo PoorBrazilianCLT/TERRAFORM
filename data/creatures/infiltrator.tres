@@ -10,6 +10,10 @@ label = "Infiltradora"
 size_class = "small"
 max_hp = 300
 speed = 1.0
+; Roubo: GDD seção 8 (quantidades aprovadas em 23/12/2026, a balancear).
+steals = PackedStringArray("biomass")
+steal_amount = 1
+carry_limit = 1
 ; PROVISIONAL: apenas visual.
 body_color = Color(0.55, 0.90, 0.35, 1)
 draw_radius = 10.0
