@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CreatureConfig" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/creatures/creature_config.gd" id="1_ccfg"]
+[ext_resource type="Resource" path="res://data/creatures/infiltrator.tres" id="c_infiltrator"]
+[ext_resource type="Resource" path="res://data/creatures/raider.tres" id="c_raider"]
+[ext_resource type="Resource" path="res://data/creatures/brute.tres" id="c_brute"]
+[ext_resource type="Resource" path="res://data/creatures/armored.tres" id="c_armored"]
+[ext_resource type="Resource" path="res://data/creatures/predator.tres" id="c_predator"]
+[ext_resource type="Resource" path="res://data/creatures/adaptive.tres" id="c_adaptive"]
+
+[resource]
+script = ExtResource("1_ccfg")
+creatures = Array[CreatureData]([ExtResource("c_infiltrator"), ExtResource("c_raider"), ExtResource("c_brute"), ExtResource("c_armored"), ExtResource("c_predator"), ExtResource("c_adaptive")])
+; PROVISIONAL: botões de teste da etapa 6.
+test_spawn_interval = 2.0
+test_damage = 100

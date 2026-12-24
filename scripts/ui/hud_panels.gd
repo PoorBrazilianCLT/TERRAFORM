@@ -5,6 +5,10 @@
 class_name HudPanels
 extends Control
 
+## PROVISIONAL: botões de teste da etapa 6 (saem com as ondas e as torres).
+signal test_spawn_pressed
+signal test_damage_pressed
+
 const MARGIN := 10.0
 const PANEL_BG := Color(0.04, 0.07, 0.10, 0.82)
 const PANEL_EDGE := Color(0.20, 0.85, 0.95, 0.75)
@@ -15,6 +19,7 @@ const COLOR_WARNING := Color(1.00, 0.35, 0.30)
 
 var feedback: ConstructionFeedback
 var conversions: ConversionList
+var _creature_count: Label
 var _ship_values := {}
 var _stock_values := {}
 var _tab_buttons: Array[Button] = []
@@ -62,6 +67,11 @@ func _refresh_energy(manager: ConstructionManager) -> void:
 	if low and not _energy_low:
 		show_message("A energia vai acabar. Construa um gerador ou desligue algo.")
 	_energy_low = low
+
+
+func refresh_creatures(count: int) -> void:
+	if _creature_count != null:
+		_creature_count.text = "Criaturas em campo: %d" % count
 
 
 func show_message(text: String) -> void:
@@ -150,7 +160,22 @@ func _build_wave_panel() -> void:
 	box.add_child(_info("Sistema de ondas ainda não implementado."))
 	box.add_child(_info("Onda: —   Total: —"))
 	box.add_child(_info("Próxima onda: —"))
-	box.add_child(_info("Criaturas em campo: —"))
+	_creature_count = _info("Criaturas em campo: 0")
+	box.add_child(_creature_count)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	box.add_child(row)
+	row.add_child(_test_button("Teste: soltar 6", test_spawn_pressed))
+	row.add_child(_test_button("Teste: ferir todas", test_damage_pressed))
+
+
+func _test_button(text: String, pressed_signal: Signal) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(140, 44)
+	b.pressed.connect(func(): pressed_signal.emit())
+	return b
 
 
 # --- Construtores de peças ----------------------------------------------------------------

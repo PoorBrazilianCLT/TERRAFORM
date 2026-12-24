@@ -26,7 +26,7 @@ Na primeira abertura, o Godot cria a pasta `.godot/` com arquivos de cache. Ela 
   "CAMINHO\PARA\Godot_v4.8-stable_win64_console.exe" --path .
   ```
 
-A cena principal mostra o mapa com a rota do primeiro planeta, a construção por módulos, a economia e os auxiliares (etapas 1 a 5). Criaturas, combate e ondas ainda não existem.
+A cena principal mostra o mapa com a rota do primeiro planeta, a construção por módulos, a economia, os auxiliares e as criaturas andando pela rota (etapas 1 a 6). Combate, roubo e ondas ainda não existem.
 
 ### Controles do mapa
 - **Roda do mouse:** zoom in/out.
@@ -38,6 +38,7 @@ A cena principal mostra o mapa com a rota do primeiro planeta, a construção po
 - **Torres** exigem um Centro de Pesquisa ativo. As demais construções N1 são livres.
 - **Toque numa instalação pronta:** evoluir (até N3), ligar/desligar, desmontar e, conforme o tipo, converter ou enviar à nave.
 - **Energia:** o topo da tela mostra o estoque e o saldo por ciclo de 10 s. Sem energia, prédios desligam (auxiliares, extração, torres) e religam sozinhos quando ela volta.
+- **Criaturas (teste provisório):** no painel "Ondas", "Teste: soltar 6" põe em campo uma de cada categoria e "Teste: ferir todas" tira 100 de vida de cada uma. Esses botões saem com as ondas e as torres.
 - **Teclas 1, 2 e 3:** atalhos de teste no PC para extrator, produtor e gerador.
 - Pontos de extração e valores de balanceamento são **provisórios** (GDD, seção 14).
 
@@ -62,6 +63,8 @@ scenes/main/        cena principal (mapa + câmera)
 scripts/map/        grade, projeção isométrica, caminho, visualização e câmera
 scripts/construction/  instalações, regras de construção e desmontagem, camada visual
 scripts/economy/    estoque central, ciclo de 10 s, produção, consumo e desligamento por energia
+scripts/creatures/  criaturas: dados, rota, movimento, vida e desenho provisório
+data/creatures/     vida, velocidade e porte de cada categoria (um .tres por categoria)
 data/economy/       configuração econômica (economy_config.tres) e tipos de edifício (buildings/)
 data/map/           configuração do mapa (planet_01_map.tres)
 data/construction/  parâmetros de construção (construction_config.tres)

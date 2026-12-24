@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CreatureData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/creatures/creature_data.gd" id="1_cdata"]
+
+[resource]
+script = ExtResource("1_cdata")
+; Vida e porte: GDD seção 8. Velocidade inicial de todas: 1 bloco/s.
+type_id = "brute"
+label = "Brutamontes"
+size_class = "large"
+max_hp = 1000
+speed = 1.0
+; PROVISIONAL: apenas visual.
+body_color = Color(0.80, 0.28, 0.25, 1)
+draw_radius = 20.0
