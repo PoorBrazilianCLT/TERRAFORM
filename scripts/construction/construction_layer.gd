@@ -96,6 +96,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		var touch := event as InputEventScreenTouch
 		if touch.index == 0:
 			_handle_pointer(touch.pressed, touch.position)
+		else:
+			# Segundo dedo: é gesto de zoom, não toque de construção.
+			_pressing = false
 	elif event is InputEventMouseButton:
 		var button := event as InputEventMouseButton
 		# Mouse emulado a partir do toque chega com device de emulação: o toque real já foi tratado acima.

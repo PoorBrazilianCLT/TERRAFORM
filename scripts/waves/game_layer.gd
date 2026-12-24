@@ -5,8 +5,10 @@ extends Node
 
 @export var wave_config: WaveConfig
 
-## Saldo da nave-mãe: vale enquanto o jogo estiver aberto (gravar no aparelho fica para a etapa 10).
+## Saldo da nave-mãe: gravado no aparelho a cada vitória.
 static var ship_balance: Dictionary = SpaceElevator.empty_totals()
+## Arquivo do saldo. Os testes trocam o caminho para não tocar no jogo salvo.
+static var save_path := "user://nave_mae.cfg"
 
 var manager: WaveManager
 var paused := false
@@ -22,6 +24,7 @@ func _ready() -> void:
 	var creature_layer := get_node_or_null("../Creatures") as CreatureLayer
 	_hud = get_node_or_null("../Hud/HudPanels") as HudPanels
 	Engine.time_scale = 1.0
+	ship_balance = load_balance(save_path)
 	if _construction == null or creature_layer == null or _hud == null:
 		push_error("GameLayer: construção, criaturas e HUD são necessários.")
 		return
@@ -74,12 +77,34 @@ func _on_finished(medal: int) -> void:
 	if medal > 0:
 		for resource: String in sent:
 			ship_balance[resource] += sent[resource]
+		save_balance(save_path, ship_balance)
 	Engine.time_scale = 0.0
 	_construction.stop_input()
 	result_screen = ResultScreen.new()
 	_hud.get_parent().add_child(result_screen)
 	result_screen.show_result(medal, sent, ship_balance, wave_config.medal_thresholds)
 	result_screen.restart_pressed.connect(restart)
+
+
+## Saldo gravado; arquivo ausente ou inválido vale zero.
+static func load_balance(path: String) -> Dictionary:
+	var totals := SpaceElevator.empty_totals()
+	var file := ConfigFile.new()
+	if file.load(path) != OK:
+		return totals
+	for resource: String in totals:
+		var value = file.get_value("nave", resource, 0)
+		if value is int and value > 0:
+			totals[resource] = value
+	return totals
+
+
+static func save_balance(path: String, totals: Dictionary) -> void:
+	var file := ConfigFile.new()
+	for resource: String in totals:
+		file.set_value("nave", resource, totals[resource])
+	if file.save(path) != OK:
+		push_error("GameLayer: não foi possível gravar o saldo da nave em %s." % path)
 
 
 func restart() -> void:

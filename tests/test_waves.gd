@@ -9,6 +9,8 @@ const ECON_PATH := "res://data/economy/economy_config.tres"
 const CREATURES_PATH := "res://data/creatures/creature_config.tres"
 const WAVES_PATH := "res://data/waves/planet_01_waves.tres"
 
+const TEST_SAVE := "user://teste_nave_mae.cfg"
+
 var _checks := 0
 var _failures := 0
 var con: ConstructionManager
@@ -30,7 +32,12 @@ func _run() -> void:
 	_test_end_now()
 	_test_independent_of_fps()
 	_test_invalid_creation()
+	_test_save()
+	GameLayer.save_path = TEST_SAVE
+	DirAccess.remove_absolute(TEST_SAVE)
 	await _test_scene()
+	await _test_pinch()
+	DirAccess.remove_absolute(TEST_SAVE)
 	print("Verificações: %d | Falhas: %d" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -140,6 +147,50 @@ func _test_invalid_creation() -> void:
 	_setup()
 	_check(WaveManager.create(null, con, crs) == null, "sem configuração não cria")
 	_check(WaveManager.create(load(WAVES_PATH) as WaveConfig, con, null) == null, "sem criaturas não cria")
+
+
+func _test_save() -> void:
+	var path := "user://teste_saldo.cfg"
+	DirAccess.remove_absolute(path)
+	_check(GameLayer.load_balance(path) == _sent(0, 0, 0), "sem arquivo, saldo zero")
+	GameLayer.save_balance(path, _sent(100, 200, 300))
+	_check(GameLayer.load_balance(path) == _sent(100, 200, 300), "grava e lê o saldo")
+	var bad := FileAccess.open(path, FileAccess.WRITE)
+	bad.store_string("[nave]\nbiomass=\"muito\"\nore=-5\n")
+	bad.close()
+	_check(GameLayer.load_balance(path) == _sent(0, 0, 0), "valores inválidos são ignorados")
+	DirAccess.remove_absolute(path)
+
+
+func _touch(index: int, at: Vector2, pressed: bool) -> InputEventScreenTouch:
+	var event := InputEventScreenTouch.new()
+	event.index = index
+	event.position = at
+	event.pressed = pressed
+	return event
+
+
+func _test_pinch() -> void:
+	var main := (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
+	root.add_child(main)
+	await process_frame
+	await process_frame
+	var camera := main.get_node("Camera") as MapCamera
+	var start := camera.zoom.x
+	camera._input(_touch(0, Vector2(500, 300), true))
+	camera._input(_touch(1, Vector2(600, 300), true))
+	var drag := InputEventScreenDrag.new()
+	drag.index = 1
+	drag.position = Vector2(700, 300)
+	camera._unhandled_input(drag)
+	_check(is_equal_approx(camera.zoom.x, start * 2.0), "afastar os dedos aproxima o mapa")
+	camera._input(_touch(1, Vector2(700, 300), false))
+	drag.index = 0
+	drag.position = Vector2(100, 300)
+	camera._unhandled_input(drag)
+	_check(is_equal_approx(camera.zoom.x, start * 2.0), "um dedo só não muda o zoom")
+	main.queue_free()
+	await process_frame
 
 
 func _test_scene() -> void:

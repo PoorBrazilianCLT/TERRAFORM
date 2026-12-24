@@ -29,7 +29,7 @@ Ajustar somente com justificativa e atualizar a documentação. Não criar pasta
 - **Creature/CreatureData:** HP, velocidade, categoria, capacidade, progresso na rota, estado e seleção de recurso.
 - **CombatManager/Tower:** aquisição de alvo, alcance, dano temporal, área do lança-chamas e mísseis com retarget.
 - **OrbRecoveryManager:** cargas roubadas, retorno pela rota, recolhimento por criatura e crédito no estoque central.
-- **WaveManager:** agenda de ondas, composição, intervalo, progresso, janela final e resultado; é quem avança as criaturas. `GameLayer` controla pausa e velocidade por `Engine.time_scale` e mostra o resultado. O saldo da nave fica em memória até a etapa 10.
+- **WaveManager:** agenda de ondas, composição, intervalo, progresso, janela final e resultado; é quem avança as criaturas. `GameLayer` controla pausa e velocidade por `Engine.time_scale` e mostra o resultado. O saldo da nave é gravado em `user://nave_mae.cfg` a cada vitória.
 - **SpaceElevator:** fila única de pedidos para os três recursos, validação de saldo, limite e capacidade.
 - **MatterConverter:** filas independentes, lotes de 10, conversão e temporização.
 - **UIManager:** apresentação de estoque, ondas, metas, estados e comandos; não contém regras econômicas/de combate.

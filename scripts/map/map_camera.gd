@@ -1,6 +1,6 @@
 ## Câmera do mapa: zoom com roda do mouse e arraste com o botão esquerdo.
 ## Toque: com emulate_mouse_from_touch (padrão do Godot), o arraste com um dedo chega como
-## arraste de mouse. Pinch-to-zoom ainda não implementado (pendente de validação em Android).
+## arraste de mouse. Dois dedos aproximam e afastam (pinça).
 class_name MapCamera
 extends Camera2D
 
@@ -8,6 +8,8 @@ extends Camera2D
 
 var _dragging := false
 var _bounds := Rect2()
+## Dedos na tela: índice -> posição.
+var _touches := {}
 
 
 func _ready() -> void:
@@ -21,10 +23,28 @@ func _ready() -> void:
 	_apply_clamp()
 
 
+## Os dedos são acompanhados antes dos painéis, para nenhum ficar "preso" ao soltar sobre um botão.
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		var touch := event as InputEventScreenTouch
+		if touch.pressed:
+			_touches[touch.index] = touch.position
+		else:
+			_touches.erase(touch.index)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if config == null:
 		return
-	if event is InputEventMouseButton:
+	if event is InputEventScreenDrag:
+		var drag := event as InputEventScreenDrag
+		if _touches.has(drag.index):
+			var before := _pinch_distance()
+			_touches[drag.index] = drag.position
+			var after := _pinch_distance()
+			if before > 0.0 and after > 0.0:
+				set_zoom_level(zoom.x * after / before)
+	elif event is InputEventMouseButton:
 		var button := event as InputEventMouseButton
 		if button.button_index == MOUSE_BUTTON_WHEEL_UP and button.pressed:
 			set_zoom_level(zoom.x * config.zoom_step)
@@ -32,10 +52,18 @@ func _unhandled_input(event: InputEvent) -> void:
 			set_zoom_level(zoom.x / config.zoom_step)
 		elif button.button_index == MOUSE_BUTTON_LEFT:
 			_dragging = button.pressed
-	elif event is InputEventMouseMotion and _dragging:
+	elif event is InputEventMouseMotion and _dragging and _touches.size() < 2:
 		var motion := event as InputEventMouseMotion
 		position -= motion.relative / zoom.x
 		_apply_clamp()
+
+
+## Distância entre os dois primeiros dedos; 0 se houver menos de dois.
+func _pinch_distance() -> float:
+	if _touches.size() < 2:
+		return 0.0
+	var points: Array = _touches.values()
+	return (points[0] as Vector2).distance_to(points[1])
 
 
 func set_zoom_level(value: float) -> void:
