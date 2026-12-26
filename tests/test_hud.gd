@@ -157,9 +157,9 @@ func _test_hud_scene() -> void:
 
 	# 4) Painel inferior esquerdo: abas Instalações / Conversões.
 	_check(hud.current_tab() == 0, "aba padrão deve ser Instalações")
-	_check(feedback._ops_box.visible and not hud.conversions.visible, "aba Instalações mostra operações e esconde conversões")
+	_check(hud.installation_list.visible and not hud.conversions.visible, "aba Instalações mostra operações e esconde conversões")
 	hud.set_tab(1)
-	_check(not feedback._ops_box.visible and hud.conversions.visible, "aba Conversões esconde operações e mostra conversões")
+	_check(not hud.installation_list.visible and hud.conversions.visible, "aba Conversões esconde operações e mostra conversões")
 	hud.set_tab(0)
 
 	# Avisos vão ao painel inferior esquerdo (mesmo sem trocar de aba).

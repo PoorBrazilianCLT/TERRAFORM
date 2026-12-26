@@ -315,7 +315,7 @@ func _make_button(action: Dictionary) -> Button:
 	b.text = str(action.get("label", ""))
 	b.icon = _icon_for(action.get("kind", ""))
 	if action.get("kind", "") == "build":
-		b.icon = _thumbnail(action.type_id)
+		b.icon = thumbnail(action.type_id)
 		b.expand_icon = false
 		b.add_theme_constant_override("icon_max_width", 52)
 	b.custom_minimum_size = Vector2(BUTTON_MIN_WIDTH, BUTTON_HEIGHT)
@@ -353,7 +353,7 @@ func _on_action_pressed(action: Dictionary) -> void:
 
 
 ## Miniatura da construção, recortada da própria imagem do jogo.
-func _thumbnail(type_id: String) -> Texture2D:
+static func thumbnail(type_id: String) -> Texture2D:
 	var tex := AtlasTexture.new()
 	tex.atlas = SpriteBook.texture("building_" + type_id)
 	if ConstructionArt.TOWER_TYPES.has(type_id):
@@ -365,7 +365,7 @@ func _thumbnail(type_id: String) -> Texture2D:
 ## Base e arma da torre juntas numa só imagem.
 static func _with_turret(type_id: String) -> Texture2D:
 	var image := SpriteBook.texture("building_" + type_id).get_image()
-	var turret := SpriteBook.texture("turret_%s_2" % type_id).get_image()
+	var turret := SpriteBook.texture("turret_%s_4" % type_id).get_image()
 	for part: Image in [image, turret]:
 		if part.is_compressed():
 			part.decompress()

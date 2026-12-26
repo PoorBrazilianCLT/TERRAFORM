@@ -36,6 +36,12 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if manager != null:
+		# A torre acompanha o alvo o tempo todo, não só na hora do tiro.
+		for inst in _construction.manager.installations:
+			var target := manager.target_of(inst.id)
+			if target != null:
+				_construction.aim_tower(inst, _creatures.manager.grid_position(target))
 	for e in _effects:
 		e.left -= delta
 	_effects = _effects.filter(func(e: Dictionary) -> bool: return e.left > 0.0)
@@ -44,7 +50,7 @@ func _process(delta: float) -> void:
 
 func _on_tower_fired(inst: Installation, data: TowerData, targets: Array[Creature]) -> void:
 	if not targets.is_empty():
-		_construction.aim_tower(inst, _creatures.manager.grid_position(targets[0]))
+		_construction.kick_tower(inst)
 	if data.kind == "missile":
 		return
 	var time := SHOT_TIME
@@ -53,7 +59,7 @@ func _on_tower_fired(inst: Installation, data: TowerData, targets: Array[Creatur
 	elif data.type_id == "laser":
 		time = BEAM_TIME
 	for target in targets:
-		_effects.append({"kind": data.type_id, "from": _muzzle(inst), "at": _body_position(target),
+		_effects.append({"kind": data.type_id, "tower": inst, "from": _muzzle(inst), "at": _body_position(target),
 			"target": target, "left": time, "time": time})
 
 
@@ -68,7 +74,7 @@ func _to_screen(grid_pos: Vector2) -> Vector2:
 
 ## Ponta da arma, na direção em que a torre está virada.
 func _muzzle(inst: Installation) -> Vector2:
-	var reach := Vector2.from_angle(_construction.tower_direction(inst.id) * TAU / ConstructionArt.TURRET_DIRECTIONS) * 1.55
+	var reach := Vector2.from_angle(_construction.tower_angle(inst.id)) * 1.55
 	var height := ConstructionArt.height_px(1.75 if inst.type_id == "laser" else 1.18)
 	return _to_screen(CombatManager.center_of(inst.footprint) + reach) + Vector2(0, -height)
 
@@ -85,6 +91,8 @@ func _draw() -> void:
 		# O tiro acompanha o alvo vivo; se ele morreu, fica no último ponto.
 		if e.target != null and e.target.state == Creature.State.WALKING:
 			e.at = _body_position(e.target)
+		if e.has("tower"):
+			e.from = _muzzle(e.tower)
 		_draw_effect(e.kind, e.from, e.at, e.left / e.time)
 	for missile in manager.missiles:
 		_draw_missile(missile)

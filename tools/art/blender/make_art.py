@@ -33,9 +33,9 @@ def reset():
     scene.cycles.samples = 96
     scene.cycles.use_denoising = True
     scene.render.film_transparent = True
-    scene.view_settings.view_transform = "AgX"
-    scene.view_settings.look = "AgX - Medium High Contrast"
-    scene.view_settings.exposure = 0.35
+    scene.view_settings.view_transform = "Standard"
+    scene.view_settings.look = "Medium High Contrast"
+    scene.view_settings.exposure = -0.05
     world = bpy.data.worlds.new("w")
     scene.world = world
     world.use_nodes = True
@@ -182,11 +182,11 @@ def mat_glass(name, color, glow):
 
 def materials():
     return dict(
-        hull=mat("hull", (0.62, 0.66, 0.70), 0.75, 0.42, "Metal032", 0.8),
+        hull=mat("hull", (0.50, 0.58, 0.68), 0.6, 0.36, "Metal032", 0.8),
         dark=mat("dark", (0.13, 0.14, 0.16), 0.7, 0.45, "Metal032", 1.2),
         plate=mat("plate", (0.55, 0.57, 0.60), 0.8, 0.4, "DiamondPlate009", 0.9),
         stone=mat("stone", (0.50, 0.49, 0.46), 0.0, 0.9, "Rock058", 0.6),
-        yellow=mat("yellow", (2.1, 1.05, 0.03), 0.15, 0.35, "Metal032", 1.0),
+        yellow=mat("yellow", (1.9, 0.92, 0.015), 0.1, 0.32, "Metal032", 1.0),
         copper=mat("copper", (0.85, 0.42, 0.18), 1.0, 0.28),
         warm=mat("warm", (1.0, 0.28, 0.006), glow=2.2),
         red=mat("red", (1.0, 0.012, 0.004), glow=1.3),
@@ -202,6 +202,11 @@ def materials():
         ice=mat_glass("ice", (0.004, 0.16, 1.0), 0.55),
         glass=mat_glass("glass", (0.55, 1.0, 0.75), 0.08),
         dome=mat("dome", (0.22, 0.08, 0.55), 0.6, 0.18),
+        amber=mat_glass("amber", (1.0, 0.30, 0.005), 0.7),
+        sprout=mat("sprout", (0.05, 0.75, 0.02), glow=0.55),
+        moss=mat("moss", (0.09, 0.22, 0.03), 0.5, 0.35),
+        pearl=mat_glass("pearl", (0.85, 0.92, 1.0), 0.12),
+        spark=mat("spark", (0.75, 0.9, 1.0), glow=2.5),
         leaf=mat("leaf", (0.07, 0.30, 0.06), 0.0, 0.55),
     )
 
@@ -309,63 +314,95 @@ def greebles(M, light):
     ball(0.04, (-0.98, 0.98, 1.47), M["red"])
 
 
-# --- Construções ---------------------------------------------------------------
+# --- Construções: estilo da imagem de referência (referencias/REF.V1.png) ----------
+# Câmera vê as faces -Y e +X. Alturas seguem os efeitos desenhados pelo código.
+def plinth(M, side=2.5):
+    """Base quadrada alinhada à grade, com contorno neon."""
+    box((side, side, 0.14), (0, 0, 0.07), M["dark"], 0.04)
+    box((side - 0.26, side - 0.26, 0.10), (0, 0, 0.19), M["plate"], 0.025)
+    h = side / 2 - 0.05
+    for turn in range(4):
+        a = turn * math.pi / 2
+        c, sn = math.cos(a), math.sin(a)
+        box((side - 0.5, 0.045, 0.03), (h * sn, -h * c, 0.15), M["cyan"], 0.008, (0, 0, a))
+        box((0.3, 0.3, 0.22), (h * (sn + c), h * (sn - c), 0.17), M["hull"], 0.05, (0, 0, a), top=0.75)
+        box((0.09, 0.09, 0.03), (h * (sn + c), h * (sn - c), 0.29), M["warm"], 0.01)
+
+
+def house(M, size, loc, body="hull", trim="yellow", wins=True, roof=True):
+    """Módulo blindado: paredes com painéis, pilares escuros, janelas acesas e telhado com borda."""
+    sx, sy, sz = size
+    x, y, z = loc  # z = piso
+    block(size, (x, y, z + sz / 2), M[body], 1.0, inset=0.05)
+    for dx in (-1, 1):
+        for dy in (-1, 1):
+            box((0.11, 0.11, sz + 0.03), (x + dx * sx / 2, y + dy * sy / 2, z + sz / 2), M["dark"], 0.025)
+    if roof:
+        box((sx + 0.09, sy + 0.09, 0.07), (x, y, z + sz + 0.02), M["dark"], 0.02)
+        box((sx - 0.1, sy - 0.1, 0.07), (x, y, z + sz + 0.07), M[body], 0.02)
+        for d in (-1, 1):
+            box((sx * 0.8, 0.035, 0.035), (x, y + d * (sy / 2 + 0.03), z + sz + 0.04), M[trim], 0.006)
+            box((0.035, sy * 0.8, 0.035), (x + d * (sx / 2 + 0.03), y, z + sz + 0.04), M[trim], 0.006)
+    if wins:
+        for face, width in (("y", sx), ("x", sy)):
+            n = max(1, int(width / 0.3))
+            step = (width - 0.14) / n
+            for i in range(n):
+                t = -width / 2 + 0.07 + step * (i + 0.5)
+                at = (x + t, y - sy / 2 - 0.015, z + sz * 0.45) if face == "y" else (x + sx / 2 + 0.015, y + t, z + sz * 0.45)
+                frame = (step * 0.78, 0.035, 0.24) if face == "y" else (0.035, step * 0.78, 0.24)
+                pane = (step * 0.55, 0.055, 0.15) if face == "y" else (0.055, step * 0.55, 0.15)
+                box(frame, at, M["black"], 0.008)
+                box(pane, at, M["warm"], 0.006)
+
+
+def vent(M, loc, r=0.13):
+    cyl(r, r, 0.14, loc, M["hull"], 14)
+    cyl(r * 0.7, r * 0.7, 0.03, (loc[0], loc[1], loc[2] + 0.08), M["black"], 14)
+    ring(r, 0.018, (loc[0], loc[1], loc[2] + 0.07), M["dark"])
+
+
+def tank(M, loc, r, height, band="warm"):
+    x, y, z = loc
+    cyl(r, r, height, (x, y, z + height / 2), M["hull"], 24)
+    ball(r, (x, y, z + height), M["hull"], scale=(1, 1, 0.3))
+    for k in (0.08, 0.92):
+        ring(r * 1.02, 0.04, (x, y, z + height * k), M["dark"])
+    ring(r * 1.01, 0.045, (x, y, z + height * 0.55), M[band])
+    ring(r * 1.02, 0.02, (x, y, z + height * 0.73), M["yellow"])
+
+
 def tower_base(M, kind):
-    platform(M, M["red"])
-    greebles(M, M["red"])
-    cyl(1.0, 0.80, 0.34, (0, 0, 0.62), M["hull"], 8, 0.05, (0, 0, math.pi / 8))
-    cyl(0.80, 0.70, 0.18, (0, 0, 0.87), M["dark"], 8, 0.03, (0, 0, math.pi / 8))
-    ring(0.70, 0.03, (0, 0, 0.97), M["steel"])
-    for a, p in around(8, 0.92, 0.62):
-        block((0.14, 0.40, 0.30), p, M["yellow"], 0.8, (0, 0, a), inset=0.03)
-    for a, p in around(16, 0.58, 0.975):
-        ball(0.028, p, M["steel"])
-    if kind == "laser":
-        for a, p in around(4, 0.98, 0.9, math.pi / 4):
-            cyl(0.13, 0.13, 0.5, p, M["dark"])
-            for k in range(3):
-                ring(0.14, 0.02, (p[0], p[1], 0.76 + k * 0.13), M["cyan"])
-    elif kind == "flamethrower":
-        for a, p in around(3, 1.0, 0.82, 0.9):
-            cyl(0.19, 0.19, 0.55, p, M["copper"])
-            ball(0.19, (p[0], p[1], 1.1), M["copper"], scale=(1, 1, 0.55))
-            pipe([(p[0], p[1], 1.14), (p[0] * 0.75, p[1] * 0.75, 1.2), (p[0] * 0.45, p[1] * 0.45, 0.95)], 0.04, M["dark"])
-    elif kind == "missile_launcher":
-        for a, p in around(4, 1.0, 0.66, math.pi / 4):
-            block((0.34, 0.34, 0.4), p, M["dark"], 0.85, (0, 0, a), inset=0.04)
-            for d in (-0.07, 0.07):
-                cyl(0.055, 0.0, 0.16, (p[0] + d, p[1], 0.94), M["white"], 14)
-    else:
-        for a, p in around(4, 0.98, 0.72, math.pi / 4):
-            block((0.36, 0.30, 0.36), p, M["dark"], 0.9, (0, 0, a), inset=0.04)
-            for i in range(5):
-                cyl(0.03, 0.03, 0.14, (p[0] + (i - 2) * 0.055, p[1], 0.95), M["copper"], 8)
+    plinth(M, 1.9)
+    box((1.25, 1.25, 0.2), (0, 0, 0.34), M["dark"], 0.05, top=0.86)
+    block((0.86, 0.86, 0.34), (0, 0, 0.6), M["hull"], 0.72, inset=0.05)
+    cyl(0.33, 0.27, 0.22, (0, 0, 0.87), M["dark"], 16)
+    ring(0.34, 0.035, (0, 0, 0.93), M["yellow"])
+    for a, q in around(4, 0.62, 0.42, math.pi / 4):
+        rod(q, (q[0] * 0.45, q[1] * 0.45, 0.82), 0.07, 0.05, M["yellow"])
+        box((0.2, 0.2, 0.1), (q[0], q[1], 0.45), M["dark"], 0.03)
+    box((0.4, 0.04, 0.12), (0, -0.43, 0.6), M["black"], 0.008)
+    box((0.3, 0.06, 0.06), (0, -0.43, 0.6), M["red"], 0.006)
 
 
 def generator(M):
-    platform(M, M["warm"])
-    greebles(M, M["warm"])
-    block((1.50, 1.50, 0.50), (0, 0, 0.70), M["hull"], 0.86)
-    windows(M, M["warm"], 0.70, 0.70)
-    cyl(0.72, 0.60, 0.16, (0, 0, 1.02), M["dark"], 8)
-    cyl(0.34, 0.34, 0.5, (0, 0, 1.30), M["black"])
-    for i in range(6):
-        ring(0.42, 0.028, (0, 0, 1.12 + i * 0.075), M["copper"])
-    ball(0.34, (0, 0, 1.80), M["core"])
-    for i in range(4):
-        a = i * math.pi / 2 + math.pi / 4
-        c, s = math.cos(a), math.sin(a)
-        pipe([(c * 0.62, s * 0.62, 1.05), (c * 0.62, s * 0.62, 1.70), (c * 0.30, s * 0.30, 2.18), (0, 0, 2.26)], 0.055, M["hull"])
-        for k in range(3):
-            cyl(0.085, 0.085, 0.05, (c * 0.63, s * 0.63, 1.3 + k * 0.18), M["yellow"])
-    ring(0.40, 0.02, (0, 0, 1.80), M["steel"])
-    cyl(0.18, 0.10, 0.14, (0, 0, 2.30), M["dark"])
-    for x, y in ((0.92, 0.28), (0.28, -0.92)):
-        cyl(0.19, 0.19, 0.5, (x, y, 0.70), M["yellow"])
-        ball(0.19, (x, y, 0.95), M["yellow"], scale=(1, 1, 0.5))
-        for z in (0.55, 0.85):
-            ring(0.195, 0.015, (x, y, z), M["black"])
-        pipe([(x, y, 1.02), (x * 0.8, y * 0.8, 1.22), (x * 0.45, y * 0.45, 1.15)], 0.04, M["copper"])
+    plinth(M)
+    cyl(0.93, 0.86, 0.5, (0, 0, 0.49), M["hull"], 8, 0.04, (0, 0, math.pi / 8))
+    for a, q in around(8, 0.9, 0.52):
+        box((0.04, 0.34, 0.2), q, M["black"], 0.01, (0, 0, a))
+        box((0.04, 0.24, 0.11), (q[0] * 1.02, q[1] * 1.02, q[2]), M["warm"], 0.008, (0, 0, a))
+    cyl(0.92, 0.80, 0.14, (0, 0, 0.8), M["dark"], 8, 0.03, (0, 0, math.pi / 8))
+    cyl(0.68, 0.66, 0.28, (0, 0, 1.0), M["hull"], 24)
+    ring(0.70, 0.05, (0, 0, 1.14), M["yellow"])
+    ball(0.62, (0, 0, 1.16), M["amber"], scale=(1, 1, 1.0))
+    ball(0.28, (0, 0, 1.55), M["core"])
+    for i in range(3):
+        ring(0.625, 0.03, (0, 0, 1.16), M["dark"], (math.pi / 2, 0, i * math.pi / 3 + 0.2))
+    cyl(0.17, 0.11, 0.16, (0, 0, 1.82), M["dark"])
+    ball(0.06, (0, 0, 1.93), M["warm"])
+    for a, q in around(4, 1.04, 0.24, math.pi / 4):
+        tank(M, q, 0.2, 0.62)
+        pipe([(q[0], q[1], 0.92), (q[0] * 0.82, q[1] * 0.82, 1.2), (q[0] * 0.55, q[1] * 0.55, 1.08)], 0.06, M["dark"])
 
 
 def crystal(base, height, radius, lean, m):
@@ -377,149 +414,136 @@ def crystal(base, height, radius, lean, m):
 
 
 def ore_extractor(M):
-    platform(M, M["blue"])
-    greebles(M, M["blue"])
-    block((1.60, 1.60, 0.56), (0, 0, 0.73), M["hull"], 0.84)
-    windows(M, M["blue"], 0.75, 0.70)
-    cyl(0.70, 0.56, 0.20, (0, 0, 1.11), M["dark"], 8)
-    crystal((0, 0, 1.15), 1.05, 0.22, (0, 0, 0), M["ice"])
-    for dx, dy, h, r in ((0.30, -0.10, 0.70, 0.15), (-0.28, -0.20, 0.62, 0.14), (0.02, 0.34, 0.78, 0.16), (-0.22, 0.22, 0.5, 0.11), (0.2, -0.32, 0.44, 0.1)):
-        crystal((dx, dy, 1.15), h, r, (dx * 1.3, dy * 1.3, 0), M["ice"])
-    # braços da broca
-    for side in (-1, 1):
-        x = side * 0.98
-        block((0.22, 0.3, 0.9), (x, -side * 0.2, 0.9), M["yellow"], 0.75, inset=0.03)
-        rod((x, -side * 0.2, 1.35), (side * 0.36, -side * 0.08, 1.75), 0.075, 0.055, M["yellow"])
-        ball(0.1, (x, -side * 0.2, 1.36), M["dark"])
-        cyl(0.11, 0.02, 0.28, (side * 0.34, -side * 0.08, 1.64), M["steel"], 8)
+    plinth(M)
+    house(M, (1.05, 1.25, 0.66), (0.52, 0.28, 0.24))
+    house(M, (0.6, 0.62, 0.42), (0.55, -0.68, 0.24), "white")
+    vent(M, (0.72, 0.52, 1.06))
+    vent(M, (0.36, 0.52, 1.06))
+    box((0.5, 0.4, 0.1), (0.5, 0.02, 1.02), M["cyan"], 0.02)
+    # jazida de cristais azuis
+    random.seed(21)
+    for x, y, h, r in ((-0.55, -0.1, 1.55, 0.23), (-0.82, -0.55, 1.0, 0.17), (-0.3, -0.62, 0.85, 0.15), (-0.85, 0.35, 1.15, 0.18),
+                       (-0.35, 0.45, 0.95, 0.16), (-0.55, -0.85, 0.55, 0.11), (-0.15, -0.3, 0.6, 0.12), (-0.95, -0.15, 0.6, 0.11)):
+        crystal((x, y, 0.22), h, r, (random.uniform(-0.2, 0.2), random.uniform(-0.2, 0.2), 0), M["ice"])
+    rod((0.25, 0.75, 0.9), (-0.45, 0.6, 1.75), 0.07, 0.05, M["yellow"])
+    rod((-0.45, 0.6, 1.75), (-0.5, 0.05, 1.8), 0.055, 0.04, M["yellow"])
+    cyl(0.11, 0.02, 0.26, (-0.5, 0.0, 1.68), M["steel"], 8)
 
 
 def biomass_producer(M):
-    platform(M, M["green"])
-    greebles(M, M["green"])
-    cyl(1.0, 0.92, 0.36, (0, 0, 0.62), M["hull"], 12)
-    for a, p in around(12, 0.97, 0.62, math.pi / 12):
-        block((0.08, 0.34, 0.28), p, M["dark"], rot=(0, 0, a), inset=0.025)
-        box((0.02, 0.16, 0.05), (p[0] * 1.05, p[1] * 1.05, 0.70), M["green"], 0.004, (0, 0, a))
-    cyl(0.84, 0.84, 0.06, (0, 0, 0.81), M["black"])
+    plinth(M)
+    cyl(0.98, 0.9, 0.42, (0, 0, 0.45), M["dark"], 8, 0.04, (0, 0, math.pi / 8))
+    for a, q in around(8, 0.93, 0.47):
+        box((0.04, 0.34, 0.16), q, M["green"], 0.008, (0, 0, a))
+    cyl(0.84, 0.82, 0.14, (0, 0, 0.72), M["hull"], 24)
     random.seed(8)
-    for i in range(46):
-        a, r = random.uniform(0, math.tau), random.uniform(0, 0.66)
-        base = Vector((math.cos(a) * r, math.sin(a) * r, 0.82))
-        tip = base + Vector((random.uniform(-0.12, 0.12), random.uniform(-0.12, 0.12), random.uniform(0.18, 0.62) * (1 - r * 0.5)))
-        pipe([base, (base + tip) / 2 + Vector((0, 0, 0.06)), tip], 0.016, M["leaf"])
-        ball(0.075, tip, M["leaf"], scale=(1, 0.7, 0.4))
-        if i % 4 == 0:
-            ball(0.04, tip + Vector((0, 0, 0.05)), M["green"])
-    ball(0.90, (0, 0, 0.84), M["glass"], scale=(1, 1, 0.98))
-    for i in range(3):
-        ring(0.905, 0.028, (0, 0, 0.84), M["steel"], (math.pi / 2, 0, i * math.pi / 3))
-    ring(0.91, 0.06, (0, 0, 0.84), M["dark"])
-    cyl(0.20, 0.14, 0.18, (0, 0, 1.76), M["dark"])
-    ball(0.07, (0, 0, 1.88), M["green"])
-    for x, y in ((0.98, 0.45), (-0.45, -0.98)):
-        cyl(0.17, 0.17, 0.6, (x, y, 0.75), M["white"])
-        ball(0.17, (x, y, 1.05), M["white"], scale=(1, 1, 0.5))
-        ring(0.175, 0.025, (x, y, 0.8), M["green"])
-        pipe([(x, y, 1.1), (x * 0.82, y * 0.82, 1.28), (x * 0.6, y * 0.6, 1.1)], 0.045, M["copper"])
+    for i in range(40):
+        a, r = random.uniform(0, math.tau), random.uniform(0, 0.6)
+        base = Vector((math.cos(a) * r, math.sin(a) * r, 0.78))
+        tip = base + Vector((random.uniform(-0.12, 0.12), random.uniform(-0.12, 0.12), random.uniform(0.18, 0.6) * (1 - r * 0.5)))
+        pipe([base, tip], 0.02, M["leaf"])
+        ball(0.085, tip, M["sprout"], scale=(1, 0.7, 0.45))
+    ball(0.8, (0, 0, 0.8), M["glass"])
+    ball(0.17, (0, 0, 1.5), M["green"])
+    for i in range(4):
+        ring(0.81, 0.045, (0, 0, 0.8), M["dark"], (math.pi / 2, 0, i * math.pi / 4))
+    ring(0.83, 0.07, (0, 0, 0.8), M["yellow"])
+    cyl(0.2, 0.13, 0.16, (0, 0, 1.63), M["hull"])
+    for a, q in around(8, 0.98, 0.24, math.pi / 8):
+        rod(q, (q[0] * 0.78, q[1] * 0.78, 1.0), 0.09, 0.05, M["moss"])
+    for x, y in ((0.95, -0.95), (-0.95, -0.95), (0.95, 0.95)):
+        tank(M, (x, y, 0.24), 0.2, 0.55, "green")
+        pipe([(x, y, 0.85), (x * 0.8, y * 0.8, 1.05), (x * 0.55, y * 0.55, 0.9)], 0.065, M["moss"])
 
 
 def research_center(M):
-    platform(M, M["violet"])
-    greebles(M, M["violet"])
-    block((1.62, 1.62, 0.62), (0, 0, 0.76), M["white"], 0.9)
-    windows(M, M["violet"], 0.775, 0.74)
-    block((1.2, 0.7, 0.2), (0.12, 0.34, 1.17), M["hull"])
-    # cúpula do observatório (altura do brilho: 1.3)
-    cyl(0.46, 0.46, 0.14, (-0.28, -0.26, 1.14), M["dark"])
-    ball(0.44, (-0.28, -0.26, 1.24), M["dome"], scale=(1, 1, 0.82))
-    for i in range(3):
-        ring(0.445, 0.014, (-0.28, -0.26, 1.24), M["dark"], (math.pi / 2, 0, i * math.pi / 3))
-    ring(0.447, 0.03, (-0.28, -0.26, 1.30), M["violet"])
-    # antena parabólica
-    rod((0.48, 0.36, 1.2), (0.48, 0.36, 1.85), 0.075, 0.05, M["dark"])
-    tilt = (math.radians(38), math.radians(30), 0)
-    cyl(0.07, 0.55, 0.2, (0.52, 0.32, 1.97), M["white"], 40, 0.01, tilt)
-    ring(0.55, 0.022, (0.58, 0.26, 2.05), M["dark"], tilt)
-    rod((0.55, 0.29, 2.0), (0.8, 0.06, 2.32), 0.016, 0.016, M["steel"])
-    ball(0.055, (0.8, 0.06, 2.32), M["violet"])
+    plinth(M)
+    house(M, (1.6, 1.45, 0.66), (0.08, 0.12, 0.24), "white", "cyan")
+    house(M, (0.66, 0.6, 0.42), (-0.62, -0.72, 0.24), "hull", "cyan")
+    house(M, (0.7, 0.7, 0.34), (-0.18, -0.05, 1.0), "hull", "cyan", wins=False)
+    box((0.52, 0.04, 0.16), (-0.18, -0.42, 1.18), M["blue"], 0.008)
+    ball(0.3, (-0.3, -0.35, 1.35), M["dome"], scale=(1, 1, 0.7))
+    # antena parabólica grande
+    rod((0.38, 0.3, 1.0), (0.38, 0.3, 1.8), 0.1, 0.06, M["dark"])
+    tilt = (math.radians(40), math.radians(28), 0)
+    cyl(0.1, 0.8, 0.26, (0.42, 0.24, 1.96), M["white"], 40, 0.012, tilt)
+    ring(0.8, 0.035, (0.49, 0.16, 2.06), M["hull"], tilt)
+    for dx, dy in ((0.5, 0.2), (-0.3, -0.5), (0.1, 0.5)):
+        rod((0.49 + dx, 0.16 + dy * 0.6, 2.1), (0.72, -0.06, 2.42), 0.014, 0.014, M["dark"])
+    ball(0.07, (0.72, -0.06, 2.42), M["cyan"])
+    vent(M, (0.66, -0.32, 1.06), 0.1)
+    rod((-0.62, 0.6, 1.0), (-0.62, 0.6, 1.9), 0.022, 0.01, M["dark"])
+    ball(0.045, (-0.62, 0.6, 1.92), M["red"])
 
 
 def matter_converter(M):
-    platform(M, M["violet"])
-    greebles(M, M["violet"])
-    block((1.7, 1.7, 0.26), (0, 0, 0.58), M["dark"])
-    for x, y, light in ((-0.46, -0.46, M["green"]), (0.46, 0.46, M["blue"])):
-        cyl(0.40, 0.40, 0.82, (x, y, 1.12), M["hull"])
-        ball(0.40, (x, y, 1.53), M["hull"], scale=(1, 1, 0.45))
-        for z in (0.80, 1.45):
-            ring(0.41, 0.035, (x, y, z), M["dark"])
-        ring(0.41, 0.03, (x, y, 1.15), light)
-        for a, p in around(10, 0.405, 1.12):
-            rod((x + p[0], y + p[1], 0.75), (x + p[0], y + p[1], 1.5), 0.014, 0.014, M["steel"])
-        cyl(0.13, 0.13, 0.1, (x, y, 1.73), M["dark"])
-        pipe([(x, y, 1.76), (x * 0.8, y * 0.8, 2.0), (x * 0.25, y * 0.25, 1.82), (0, 0, 1.75)], 0.06, M["copper"])
-    ball(0.21, (0, 0, 1.75), M["violet"])
-    ring(0.29, 0.018, (0, 0, 1.75), M["steel"], (math.pi / 2, 0, math.pi / 4))
-    block((0.62, 0.62, 0.62), (0.46, -0.46, 0.98), M["hull"], 0.8, (0, 0, math.pi / 4))
-    ball(0.15, (0.46, -0.46, 1.32), M["violet"], scale=(1, 1, 0.6))
-    block((0.5, 0.5, 0.4), (-0.5, 0.5, 0.9), M["yellow"], 0.8)
+    plinth(M)
+    house(M, (1.75, 1.0, 0.44), (0.0, -0.4, 0.24))
+    for x in (-0.56, 0.56):
+        tank(M, (x, 0.38, 0.24), 0.48, 1.22)
+        for a, q in around(10, 0.49, 0.95):
+            rod((x + q[0], 0.38 + q[1], 0.5), (x + q[0], 0.38 + q[1], 1.3), 0.02, 0.02, M["dark"])
+        ring(0.33, 0.07, (x, 0.38, 1.55), M["dark"])
+        cyl(0.3, 0.3, 0.05, (x, 0.38, 1.6), M["warm"], 24)
+        pipe([(x, 0.38, 1.62), (x * 0.6, 0.3, 1.95), (0, 0.1, 1.75)], 0.07, M["copper"])
+    ball(0.2, (0, 0.05, 1.75), M["violet"])
+    ring(0.28, 0.022, (0, 0.05, 1.75), M["steel"], (math.pi / 2, 0, math.pi / 4))
+    rod((0, 0.05, 0.7), (0, 0.05, 1.55), 0.09, 0.07, M["dark"])
+    house(M, (0.46, 0.4, 0.26), (0.66, -0.86, 0.24), "white", wins=False)
 
 
 def space_elevator(M):
-    platform(M, M["cyan"])
-    cyl(1.0, 0.78, 0.34, (0, 0, 0.60), M["hull"], 8, 0.04, (0, 0, math.pi / 8))
-    ring(0.56, 0.05, (0, 0, 0.78), M["cyan"])
-    legs = [Vector((math.cos(a) * 0.68, math.sin(a) * 0.68, 0)) for a in (0.5, 0.5 + math.tau / 3, 0.5 + 2 * math.tau / 3)]
-    for leg in legs:
-        rod(leg + Vector((0, 0, 0.6)), leg * 0.28 + Vector((0, 0, 3.05)), 0.085, 0.045, M["white"])
-        block((0.3, 0.3, 0.5), leg * 1.32 + Vector((0, 0, 0.66)), M["dark"], 0.7, inset=0.035)
-        rod(leg * 1.32 + Vector((0, 0, 0.9)), leg * 0.8 + Vector((0, 0, 1.5)), 0.05, 0.04, M["yellow"])
-    for level in range(5):
-        t = level / 5.0
-        for i in range(3):
-            a = legs[i] * (1 - 0.72 * t) + Vector((0, 0, 0.6 + 2.45 * t))
-            b = legs[(i + 1) % 3] * (1 - 0.72 * (t + 0.2)) + Vector((0, 0, 0.6 + 2.45 * (t + 0.2)))
-            rod(a, b, 0.02, 0.02, M["steel"])
-    rod((0, 0, 0.7), (0, 0, 3.2), 0.05, 0.05, M["cyan"])
-    for z, r in ((1.45, 0.52), (2.25, 0.36)):
-        ring(r, 0.035, (0, 0, z), M["dark"])
-        ring(r, 0.012, (0, 0, z + 0.07), M["yellow"])
-    block((0.34, 0.34, 0.36), (0, 0, 1.75), M["yellow"], 0.82, inset=0.04)
-    box((0.2, 0.02, 0.12), (0, -0.17, 1.78), M["cyan"], 0.004)
-    ring(0.30, 0.055, (0, 0, 3.02), M["yellow"])
-    for a, p in around(6, 0.9, 0.82):
-        block((0.18, 0.2, 0.18), p, M["steel"], rot=(0, 0, a), inset=0.025)
+    plinth(M, 2.6)
+    house(M, (1.6, 1.6, 0.4), (0, 0, 0.24))
+    ring(0.5, 0.05, (0, 0, 0.78), M["cyan"])
+    for a, q in around(4, 0.98, 0.3, math.pi / 4):
+        base = Vector((q[0], q[1], 0.24))
+        top = Vector((q[0] * 0.24, q[1] * 0.24, 3.0))
+        block((0.34, 0.34, 0.7), (q[0], q[1], 0.55), M["hull"], 0.7, (0, 0, a), inset=0.04)
+        rod(base + Vector((0, 0, 0.6)), top, 0.11, 0.06, M["white"])
+        rod(base * 0.82 + Vector((0, 0, 0.7)), top * 0.9 + Vector((0, 0, 0.3)), 0.025, 0.02, M["yellow"])
+    for z, k in ((1.5, 0.56), (2.3, 0.4)):
+        for turn in range(4):
+            a = turn * math.pi / 2
+            box((k * 1.35, 0.07, 0.09), (k * 0.68 * math.sin(a), -k * 0.68 * math.cos(a), z), M["dark"], 0.015, (0, 0, a))
+    rod((0, 0, 0.7), (0, 0, 3.1), 0.11, 0.09, M["cyan"])
+    for z in (1.1, 1.9, 2.65):
+        ring(0.17, 0.035, (0, 0, z), M["dark"])
+    box((0.46, 0.46, 0.16), (0, 0, 3.08), M["hull"], 0.04, top=0.7)
+    box((0.3, 0.3, 0.14), (0, 0, 3.22), M["yellow"], 0.04)
+    rod((0, 0, 3.28), (0, 0, 3.55), 0.03, 0.006, M["dark"])
+    ball(0.05, (0, 0, 3.55), M["cyan"])
 
 
 def recovery_station(M):
-    platform(M, M["mint"])
-    greebles(M, M["mint"])
-    block((1.60, 1.60, 0.46), (0, 0, 0.68), M["hull"], 0.86)
-    windows(M, M["mint"], 0.75, 0.66)
-    cyl(0.6, 0.45, 0.18, (0, 0, 1.0), M["dark"], 8)
+    plinth(M)
+    house(M, (1.5, 1.5, 0.52), (0, 0, 0.24), "hull", "mint")
+    cyl(0.55, 0.42, 0.18, (0, 0, 0.93), M["dark"], 8)
     rot = (math.pi / 2, 0, math.pi / 4)
-    ring(0.70, 0.085, (0, 0, 1.52), M["white"], rot)
-    ring(0.56, 0.025, (0, 0, 1.52), M["mint"], rot)
+    ring(0.70, 0.1, (0, 0, 1.52), M["white"], rot)
+    ring(0.55, 0.03, (0, 0, 1.52), M["mint"], rot)
     u = Vector((math.cos(math.pi / 4), math.sin(math.pi / 4), 0))
     for i in range(10):
         a = i * math.tau / 10
-        p = u * math.cos(a) * 0.70 + Vector((0, 0, 1.52 + math.sin(a) * 0.70))
-        block((0.17, 0.17, 0.17), p, M["dark"], inset=0.025)
-        ball(0.03, p + Vector((0.07, -0.07, 0.04)), M["mint"])
+        q = u * math.cos(a) * 0.70 + Vector((0, 0, 1.52 + math.sin(a) * 0.70))
+        block((0.18, 0.18, 0.18), q, M["dark"], inset=0.025)
+        ball(0.035, q + Vector((0.08, -0.08, 0.04)), M["warm"])
     ball(0.19, (0, 0, 1.52), M["mint"])
     for side in (-1, 1):
-        rod(u * side * 0.85 + Vector((0, 0, 0.8)), u * side * 0.62 + Vector((0, 0, 1.3)), 0.11, 0.07, M["yellow"])
+        rod(u * side * 0.85 + Vector((0, 0, 0.8)), u * side * 0.62 + Vector((0, 0, 1.3)), 0.12, 0.08, M["yellow"])
+    for x, y in ((0.95, -0.95), (-0.95, -0.95)):
+        tank(M, (x, y, 0.24), 0.18, 0.5, "mint")
 
 
 # --- Torres (parte que gira, apontada para +X; ponta a 1.55 do centro) ----------
 def turret(M, kind, direction):
     pivot = bpy.data.objects.new("pivot", None)
     bpy.context.scene.collection.objects.link(pivot)
-    pivot.rotation_euler = (0, 0, -direction * math.tau / 16)
+    pivot.rotation_euler = (0, 0, -direction * math.tau / 32)
     p = pivot
     lay = (0, math.pi / 2, 0)
-    cyl(0.50, 0.50, 0.12, (0, 0, 1.02), M["dark"], parent=p)
+    cyl(0.40, 0.40, 0.12, (0, 0, 1.02), M["dark"], parent=p)
+    ring(0.41, 0.03, (0, 0, 1.06), M["yellow"], parent=p)
     if kind == "machine_gun":
         block((0.95, 0.60, 0.46), (-0.05, 0, 1.30), M["yellow"], 0.78, parent=p)
         block((0.55, 0.36, 0.16), (-0.2, 0, 1.6), M["dark"], parent=p)
@@ -600,18 +624,15 @@ def ore_node(M):
 
 
 def bio_node(M):
-    for i, (a, p) in enumerate(around(9, 0.82, 0.06)):
-        rock(p, 0.2, M["stone"], i)
-    ring(0.62, 0.11, (0, 0, 0.1), M["dark"])
-    ring(0.50, 0.03, (0, 0, 0.18), M["mint"])
-    for a, p in around(4, 0.72, 0.1, math.pi / 4):
-        pipe([p, (p[0] * 1.02, p[1] * 1.02, 0.55), (p[0] * 0.62, p[1] * 0.62, 0.82)], 0.065, M["steel"])
-        ball(0.075, (p[0] * 0.6, p[1] * 0.6, 0.83), M["mint"])
-    for a, p in around(11, 0.95, 0.04, 0.3):
-        for k in range(3):
-            tip = (p[0] * (1.12 + 0.06 * k), p[1] * (1.12 + 0.06 * k), 0.16 + 0.1 * k)
-            pipe([p, tip], 0.018, M["leaf"])
-            ball(0.07, tip, M["leaf"], scale=(1, 0.6, 0.35))
+    """Esfera de vidro branco em pedestal (imagem de referência)."""
+    plinth(M, 1.7)
+    cyl(0.56, 0.44, 0.24, (0, 0, 0.36), M["dark"], 24)
+    ring(0.45, 0.04, (0, 0, 0.5), M["hull"])
+    cyl(0.3, 0.36, 0.1, (0, 0, 0.53), M["hull"], 24)
+    ball(0.58, (0, 0, 1.08), M["pearl"])
+    for i in range(2):
+        ring(0.585, 0.008, (0, 0, 1.08), M["hull"], (math.pi / 2, 0, i * math.pi / 2 + 0.4))
+    ball(0.16, (0, 0, 1.08), M["spark"])
 
 
 # --- Criaturas ------------------------------------------------------------------
@@ -894,7 +915,7 @@ def make_creature(kind):
                 wing((0.1, 0.43, side * 0.05) if big else (0.05, 0.3, side * 0.04), 0.26 if big else 0.19, 0.1 if big else 0.075, side, flap, membrane, deep, body)
         moving.extend(set(scene.collection.objects) - before)
         body.location.z = math.sin(phase * math.tau * 2.0) * 0.012
-        root.rotation_euler.z = -direction * math.tau / 8
+        root.rotation_euler.z = -direction * math.tau / 32  # 0 a 90 graus
 
     return pose
 
@@ -909,11 +930,11 @@ def creatures(wanted):
         camera(scene, 200, 190, 138)
         random.seed(3)
         pose = make_creature(kind)
-        for d in range(8):
-            for f in range(10):
+        for d in range(9):
+            for f in range(20):
                 if PREVIEW and (d, f) != (0, 2):
                     continue
-                pose(d, f / 10.0)
+                pose(d, f / 20.0)
                 shot("creature_%s_%d_%d" % (kind, d, f))
 
 
@@ -1274,7 +1295,6 @@ def terrain(wanted):
             bpy.data.images.remove(final)
 
 
-# --- Lote --------------------------------------------------------------------
 def save_faded():
     """Desfaz a sombra antes da borda da imagem, para não sair cortada em linha reta."""
     import numpy as np
@@ -1332,7 +1352,7 @@ def run(args):
                 sprite("building_" + name, build)
     if "turrets" in args:
         for kind in TOWERS:
-            for d in range(16):
+            for d in range(32):
                 if wanted("%s_%d" % (kind, d)):
                     sprite("turret_%s_%d" % (kind, d), lambda M: turret(M, kind, d), shadow=0)
     if "props" in args:

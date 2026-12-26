@@ -115,17 +115,17 @@ static func center_of(area: Rect2i) -> Vector2:
 
 
 ## Direções em que a torre é desenhada.
-const TURRET_DIRECTIONS := 16
+const TURRET_DIRECTIONS := 32
 
 
-## Direção da torre (0..15) para olhar de um ponto a outro, em coordenadas de grade.
-static func turret_direction(from: Vector2, to: Vector2) -> int:
-	return posmod(roundi((to - from).angle() / (TAU / TURRET_DIRECTIONS)), TURRET_DIRECTIONS)
+## Imagem da torre (0..31) para um ângulo na grade.
+static func turret_frame(angle: float) -> int:
+	return posmod(roundi(angle / (TAU / TURRET_DIRECTIONS)), TURRET_DIRECTIONS)
 
 
 ## Desenha a construção. time anima os efeitos; direction e recoil valem para torres.
 static func draw_building(canvas: CanvasItem, area: Rect2i, tile: Vector2, type_id: String, alpha := 1.0,
-		time := 0.0, direction := 2, recoil := 0.0) -> void:
+		time := 0.0, direction := 4, recoil := 0.0) -> void:
 	var ground := IsoProjection.grid_to_screen(center_of(area), tile)
 	var accent := accent_color(category_for_type(type_id))
 	var tint := Color(1, 1, 1, alpha)

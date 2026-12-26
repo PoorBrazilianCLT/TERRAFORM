@@ -23,6 +23,11 @@ func _ready() -> void:
 	if manager == null:
 		return
 	manager.creature_died.connect(_on_creature_died)
+	# Carrega os quadros antes, para não engasgar quando uma criatura aparece.
+	for data in creature_config.creatures:
+		for direction in CreatureArt.DIRECTIONS:
+			for frame in CreatureArt.FRAMES:
+				SpriteBook.texture("creature_%s_%d_%d" % [data.type_id, direction, frame])
 	_hud = get_node_or_null("../Hud/HudPanels") as HudPanels
 
 
@@ -38,13 +43,20 @@ func _process(delta: float) -> void:
 
 
 func screen_position(creature: Creature) -> Vector2:
-	return IsoProjection.grid_to_screen(manager.grid_position(creature), Vector2(map_config.tile_size))
+	return IsoProjection.grid_to_screen(_smooth_position(creature.progress), Vector2(map_config.tile_size))
+
+
+## Arredonda as quinas da rota, só no desenho (a lógica continua na rota exata).
+func _smooth_position(progress: float) -> Vector2:
+	var sum := Vector2.ZERO
+	for i in range(-3, 4):
+		sum += manager.route.position_at(progress + i * 0.2)
+	return sum / 7.0
 
 
 func _direction(creature: Creature) -> int:
-	# Média do trecho ao redor, para a criatura virar aos poucos nas curvas.
-	var ahead := manager.route.position_at(creature.progress + 0.7)
-	var behind := manager.route.position_at(maxf(creature.progress - 0.7, 0.0))
+	var ahead := _smooth_position(creature.progress + 0.35)
+	var behind := _smooth_position(creature.progress - 0.35)
 	return CreatureArt.direction_of(ahead - behind)
 
 

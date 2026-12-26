@@ -54,6 +54,9 @@ func _add_grid(tile: Vector2) -> void:
 	lines.draw.connect(func():
 		var half := Vector2(0.5, 0.5)
 		var size := Vector2(config.grid_size)
+		for i in config.grid_size.x:
+			lines.draw_line(IsoProjection.grid_to_screen(Vector2(i, 0) - half, tile), IsoProjection.grid_to_screen(Vector2(i, size.y) - half, tile), Color(0.5, 0.9, 0.8, 0.07), 1.0)
+			lines.draw_line(IsoProjection.grid_to_screen(Vector2(0, i) - half, tile), IsoProjection.grid_to_screen(Vector2(size.x, i) - half, tile), Color(0.5, 0.9, 0.8, 0.07), 1.0)
 		for i in range(0, config.grid_size.x + 1, 4):
 			var edge: bool = i == 0 or i == config.grid_size.x
 			lines.draw_line(IsoProjection.grid_to_screen(Vector2(i, 0) - half, tile), IsoProjection.grid_to_screen(Vector2(i, size.y) - half, tile),

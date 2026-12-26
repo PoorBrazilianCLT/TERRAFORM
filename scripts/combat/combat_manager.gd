@@ -40,6 +40,12 @@ static func center_of(footprint: Rect2i) -> Vector2:
 	return Vector2(footprint.position) + Vector2(footprint.size - Vector2i.ONE) * 0.5
 
 
+## Alvo atual da torre, ou null (só leitura, para a mira desenhada).
+func target_of(inst_id: int) -> Creature:
+	var target: Creature = _towers.get(inst_id, {}).get("target")
+	return target if target != null and target.state == Creature.State.WALKING else null
+
+
 func _step(delta: float) -> void:
 	# Mísseis já em voo primeiro: um míssil lançado agora só anda no próximo passo.
 	_advance_missiles(delta)

@@ -72,6 +72,10 @@ signal batch_queued
 
 
 func _bind_feedback() -> void:
+	# Carrega as direções das torres antes, para não engasgar ao girar.
+	for type_id in ConstructionArt.TOWER_TYPES:
+		for direction in ConstructionArt.TURRET_DIRECTIONS:
+			SpriteBook.texture("turret_%s_%d" % [type_id, direction])
 	var feedback := _feedback()
 	if feedback != null and manager != null:
 		feedback.bind(manager)
@@ -86,30 +90,40 @@ func _process(delta: float) -> void:
 		if _recoil[id] <= 0.0:
 			_recoil.erase(id)
 	for id: int in _aim:
-		var now: float = _shown.get(id, 2.0)
-		var turn := wrapf(_aim[id] - now, -ConstructionArt.TURRET_DIRECTIONS * 0.5, ConstructionArt.TURRET_DIRECTIONS * 0.5)
-		_shown[id] = now + clampf(turn, -delta * 45.0, delta * 45.0)
+		var now := tower_angle(id)
+		var turn := wrapf(_aim[id] - now, -PI, PI)
+		# Acelera e freia: rápido quando longe, suave ao chegar.
+		_shown[id] = now + clampf(turn * minf(delta * 14.0, 1.0), -delta * TAU * 1.5, delta * TAU * 1.5)
 	manager.advance(delta)
 	_refresh()
 
 
 ## Relógio das animações (para na pausa).
 var _time := 0.0
-## Torres: id -> direção mostrada (0..15) e recuo do último tiro.
+## Torres: id -> ângulo desejado (radianos na grade) e recuo do último tiro.
+const REST_ANGLE := PI * 0.25
 var _aim := {}
 var _recoil := {}
-## Direção desenhada, que gira aos poucos até o alvo.
+## Ângulo desenhado, que gira aos poucos até o alvo.
 var _shown := {}
 
 
 ## Vira a torre para o alvo (só apresentação; chamado pela camada de combate).
 func aim_tower(inst: Installation, target: Vector2) -> void:
-	_aim[inst.id] = ConstructionArt.turret_direction(ConstructionArt.center_of(inst.footprint), target)
+	_aim[inst.id] = (target - ConstructionArt.center_of(inst.footprint)).angle()
+
+
+## Recuo de um disparo (só apresentação).
+func kick_tower(inst: Installation) -> void:
 	_recoil[inst.id] = 1.0
 
 
+func tower_angle(inst_id: int) -> float:
+	return _shown.get(inst_id, REST_ANGLE)
+
+
 func tower_direction(inst_id: int) -> int:
-	return posmod(roundi(_shown.get(inst_id, 2.0)), ConstructionArt.TURRET_DIRECTIONS)
+	return ConstructionArt.turret_frame(tower_angle(inst_id))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -468,9 +482,7 @@ func _draw() -> void:
 		else:
 			SpriteBook.glow(self, center, Vector2(100, 52), Color(0.8, 0.95, 1.0, 0.18))
 			SpriteBook.draw(self, "prop_bio_node", center, 1.25)
-			var orb := center + Vector2(0, -34.0 + bob)
-			SpriteBook.glow(self, orb, Vector2(40, 40), Color(0.85, 0.95, 1.0, 0.55))
-			ConstructionArt.draw_orb(self, orb, tile.y * 0.45, ConstructionArt.orb_color(""))
+			SpriteBook.glow(self, center + Vector2(0, -52.0), Vector2(40, 40), Color(0.85, 0.95, 1.0, 0.3 + bob * 0.03))
 
 	# Instalações, de trás para a frente, para as da frente cobrirem as de trás.
 	var ordered := manager.installations.duplicate()
@@ -488,10 +500,10 @@ func _draw() -> void:
 		var base := _base_point(inst.footprint, tile) + Vector2(0, -tile.y * 0.6)
 		if inst.state != Installation.State.ACTIVE:
 			_draw_progress(base + Vector2(0, -24), manager.get_progress(inst), _state_color(inst))
-		_draw_badge(base, ConstructionArt.category_for_type(inst.type_id), tile.y * 0.4)
-		draw_string_outline(ThemeDB.fallback_font, base + Vector2(tile.x * 0.2, 5), "N%d" % inst.level,
+		_draw_badge(base, inst.type_id, tile.y * 0.55)
+		draw_string_outline(ThemeDB.fallback_font, base + Vector2(tile.x * 0.3, 5), "N%d" % inst.level,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, Color.BLACK)
-		draw_string(ThemeDB.fallback_font, base + Vector2(tile.x * 0.2, 5), "N%d" % inst.level,
+		draw_string(ThemeDB.fallback_font, base + Vector2(tile.x * 0.3, 5), "N%d" % inst.level,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
 
 	# Pré-visualização: módulo verde (válido) ou vermelho (inválido), com o nome acima.
@@ -527,16 +539,20 @@ func _draw_progress(center: Vector2, ratio: float, color: Color) -> void:
 	draw_rect(Rect2(origin, Vector2(size.x * clampf(ratio, 0.0, 1.0), size.y)), Color(color, 1.0))
 
 
-## Selo hexagonal da categoria, na frente do prédio.
-func _draw_badge(at: Vector2, category: String, radius: float) -> void:
+## Selo hexagonal com o ícone da construção, na frente do prédio.
+func _draw_badge(at: Vector2, type_id: String, radius: float) -> void:
+	var category := ConstructionArt.category_for_type(type_id)
 	var color := ConstructionArt.accent_color(category)
 	var points := PackedVector2Array()
 	for i in 6:
 		points.append(at + Vector2.from_angle(TAU * i / 6.0 + PI / 6.0) * radius)
-	draw_colored_polygon(points, Color(0.04, 0.07, 0.10, 0.95))
+	draw_colored_polygon(points, color.darkened(0.62))
 	points.append(points[0])
-	draw_polyline(points, color, 2.0)
-	ConstructionArt.draw_category_icon(self, at, category, radius * 0.55)
+	draw_polyline(points, color.lightened(0.15), 2.0, true)
+	var names := {"ore_extractor": "ore", "biomass_producer": "biomass", "generator": "energy", "research_center": "research",
+		"matter_converter": "converter", "space_elevator": "elevator", "recovery_station": "recovery"}
+	var size := Vector2.ONE * radius * 1.25
+	draw_texture_rect(UiStyle.icon(names.get(type_id, "tower")), Rect2(at - size * 0.5, size), false)
 
 
 func _state_color(inst: Installation) -> Color:

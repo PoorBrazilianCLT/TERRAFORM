@@ -21,6 +21,7 @@ const COLOR_WARNING := Color(1.00, 0.35, 0.30)
 
 var feedback: ConstructionFeedback
 var conversions: ConversionList
+var installation_list: InstallationList
 var elevator_status: ElevatorStatus
 var _creature_count: Label
 var _wave_info: Label
@@ -76,6 +77,8 @@ func refresh(manager: ConstructionManager, phase_limit: int) -> void:
 	_send_hint.visible = has_elevator
 	if elevator_status != null:
 		elevator_status.refresh(manager)
+	if installation_list != null and installation_list.visible:
+		installation_list.refresh(manager)
 	if conversions != null and conversions.visible:
 		conversions.refresh(manager)
 
@@ -85,7 +88,7 @@ func _refresh_energy(manager: ConstructionManager) -> void:
 	var label: Label = _stock_values["energy"]
 	label.text = "%d (%+d por ciclo)" % [manager.stock["energy"], manager.economy.energy_balance(manager.installations)]
 	var low := manager.economy.is_energy_low(manager.installations)
-	label.add_theme_color_override("font_color", COLOR_WARNING if low else _resource_color("energy"))
+	label.add_theme_color_override("font_color", COLOR_WARNING if low else Color.WHITE)
 	if low and not _energy_low:
 		show_message("A energia vai acabar. Construa um gerador ou desligue algo.")
 	_energy_low = low
@@ -116,8 +119,8 @@ func refresh_phase(waves: WaveManager, paused: bool, fast: bool) -> void:
 		WaveManager.State.PREPARATION:
 			_wave_info.text = "Primeira onda em %s" % clock
 		WaveManager.State.RUNNING:
-			_wave_info.text = "Onda %d de %d" % [waves.current_wave, waves.total_waves()]
-			_wave_info.text += "   Próxima em %s" % clock if waves.current_wave < waves.total_waves() else "   (última)"
+			_wave_info.text = "Onda %d / %d" % [waves.current_wave, waves.total_waves()]
+			_wave_info.text += "   ·   %s" % clock if waves.current_wave < waves.total_waves() else "   (última)"
 		WaveManager.State.FINAL_WINDOW:
 			_wave_info.text = "Fim da fase em %s. Envie o que falta." % clock
 		WaveManager.State.FINISHED:
@@ -167,7 +170,10 @@ func set_tab(index: int) -> void:
 	for i in _tab_buttons.size():
 		_tab_buttons[i].button_pressed = i == index
 	if feedback != null:
-		feedback.set_operations_visible(index == 0)
+		# O andamento agora aparece na lista de instalações; aqui ficam só os avisos.
+		feedback.set_operations_visible(false)
+	if installation_list != null:
+		installation_list.visible = index == 0
 	if conversions != null:
 		conversions.visible = index == 1
 
@@ -179,13 +185,31 @@ func current_tab() -> int:
 # --- Painéis --------------------------------------------------------------------------
 
 func _build_ship_panel() -> void:
+	var logo := HBoxContainer.new()
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	logo.position = Vector2(MARGIN + 4, 4)
+	logo.add_theme_constant_override("separation", 6)
+	logo.add_child(_icon("planet", 36))
+	var name_label := _info("TERRAFORM")
+	name_label.add_theme_font_size_override("font_size", 24)
+	name_label.add_theme_color_override("font_color", Color(0.45, 0.93, 1.0))
+	name_label.add_theme_color_override("font_outline_color", Color(0.02, 0.10, 0.18))
+	name_label.add_theme_constant_override("outline_size", 8)
+	logo.add_child(name_label)
+	add_child(logo)
 	var panel := _make_panel(PRESET_TOP_LEFT, false)
+	panel.offset_top = 48.0
 	var box := _column(panel)
-	box.add_child(_title("NAVE-MÃE  (enviado / limite)"))
+	box.add_child(_title("NAVE-MÃE – ENVIO DE ORBES"))
 	for resource in ConstructionManager.RESOURCES:
-		var row := _resource_row(resource)
-		_ship_values[resource] = row.get_child(row.get_child_count() - 1)
-		box.add_child(row)
+		var row := _resource_row(resource, false)
+		var value: Label = row.get_child(row.get_child_count() - 1)
+		value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		value.add_theme_color_override("font_color", Color.WHITE)
+		value.add_theme_font_size_override("font_size", 16)
+		_ship_values[resource] = value
+		box.add_child(_boxed(row, _resource_color(resource)))
 		_make_send_button(row, resource)
 	_goals = _info("")
 	box.add_child(_goals)
@@ -198,7 +222,7 @@ func _build_ship_panel() -> void:
 func _make_send_button(row: HBoxContainer, resource: String) -> void:
 	var button := Button.new()
 	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size = Vector2(46, 40)
+	button.custom_minimum_size = Vector2(46, 34)
 	button.tooltip_text = "Enviar um lote para a nave"
 	button.disabled = true
 	for state in ["normal", "hover", "pressed", "disabled"]:
@@ -212,7 +236,7 @@ func _make_send_button(row: HBoxContainer, resource: String) -> void:
 	var icon := row.get_child(0) as Control
 	row.remove_child(icon)
 	button.add_child(icon)
-	icon.position = Vector2(13, 10)
+	icon.position = Vector2(11, 5)
 	row.add_child(button)
 	row.move_child(button, 0)
 	_send_buttons[resource] = button
@@ -228,8 +252,13 @@ func _build_stock_panel() -> void:
 	box.add_theme_constant_override("separation", 12)
 	panel.add_child(box)
 	for resource in ConstructionManager.RESOURCES:
-		var row := _resource_row(resource)
-		_stock_values[resource] = row.get_child(row.get_child_count() - 1)
+		var row := _resource_row(resource, false)
+		var value: Label = row.get_child(row.get_child_count() - 1)
+		value.add_theme_color_override("font_color", Color.WHITE)
+		value.add_theme_font_size_override("font_size", 19)
+		_stock_values[resource] = value
+		if box.get_child_count() > 0:
+			box.add_child(VSeparator.new())
 		box.add_child(row)
 
 
@@ -243,7 +272,12 @@ func _build_bottom_left_panel() -> void:
 		var b := Button.new()
 		b.text = i
 		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(120, 44)
+		b.custom_minimum_size = Vector2(150, 44)
+		b.icon = UiStyle.icon("tower" if i == "Instalações" else "converter")
+		b.add_theme_constant_override("icon_max_width", 22)
+		var active := UiStyle.frame(Color(0.42, 0.29, 0.05), Color(0.20, 0.13, 0.02), UiStyle.GOLD)
+		b.add_theme_stylebox_override("pressed", active)
+		b.add_theme_stylebox_override("hover_pressed", active)
 		var idx := _tab_buttons.size()
 		b.pressed.connect(func(): set_tab(idx))
 		tabs.add_child(b)
@@ -251,6 +285,9 @@ func _build_bottom_left_panel() -> void:
 	if feedback != null:
 		feedback.get_parent().remove_child(feedback)
 		box.add_child(feedback)
+	installation_list = InstallationList.new()
+	box.add_child(installation_list)
+	box.move_child(installation_list, 1)
 	# Fila do elevador: fica à vista nas duas abas.
 	elevator_status = ElevatorStatus.new()
 	box.add_child(elevator_status)
@@ -265,9 +302,11 @@ func _build_wave_panel() -> void:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 6)
 	box.add_child(header)
-	var caption := _title("ONDAS")
-	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(caption)
+	header.add_child(_icon("skull", 30))
+	_wave_info = _info("")
+	_wave_info.add_theme_font_size_override("font_size", 18)
+	_wave_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(_wave_info)
 	_music_button = _command_button("Música", music_pressed)
 	_effects_button = _command_button("Sons", effects_pressed)
 	for button: Button in [_music_button, _effects_button]:
@@ -275,8 +314,6 @@ func _build_wave_panel() -> void:
 		button.custom_minimum_size = Vector2(70, 36)
 		button.add_theme_font_size_override("font_size", 13)
 		header.add_child(button)
-	_wave_info = _info("")
-	box.add_child(_wave_info)
 	_wave_bar = ProgressBar.new()
 	_wave_bar.show_percentage = false
 	_wave_bar.custom_minimum_size = Vector2(0, 10)
@@ -289,9 +326,9 @@ func _build_wave_panel() -> void:
 	_next_info = _info("")
 	box.add_child(_next_info)
 	_creature_count = _info("Criaturas em campo: 0")
-	box.add_child(_creature_count)
+	box.add_child(_icon_row("creature", _creature_count))
 	_loss_info = _info("")
-	box.add_child(_loss_info)
+	box.add_child(_icon_row("heart", _loss_info))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	box.add_child(row)
@@ -336,36 +373,45 @@ func _column(parent: Control) -> VBoxContainer:
 	return box
 
 
-func _resource_row(resource: String) -> HBoxContainer:
+func _icon(name: String, size: float) -> TextureRect:
+	var rect := TextureRect.new()
+	rect.texture = UiStyle.icon(name)
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	rect.custom_minimum_size = Vector2(size, size)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return rect
+
+
+func _icon_row(name: String, label: Label) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.add_child(_icon(name, 18))
+	row.add_child(label)
+	return row
+
+
+## Linha dentro de uma moldura fina.
+func _boxed(row: Control, edge: Color) -> PanelContainer:
+	var holder := PanelContainer.new()
+	var style := UiStyle.frame(Color(0.05, 0.13, 0.20), Color(0.03, 0.08, 0.14), edge.darkened(0.45)).duplicate() as StyleBoxFlat
+	style.set_content_margin_all(2)
+	style.shadow_size = 0
+	holder.add_theme_stylebox_override("panel", style)
+	holder.add_child(row)
+	return holder
+
+
+func _resource_row(resource: String, with_caption := true) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
-	var dot := Control.new()
-	dot.custom_minimum_size = Vector2(20, 20)
-	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dot.draw.connect(func(): _draw_resource_icon(dot, resource))
-	row.add_child(dot)
-	var caption := _info(ConstructionConfig.RESOURCE_LABELS[resource].capitalize())
-	row.add_child(caption)
+	row.add_child(_icon(resource, 24))
+	if with_caption:
+		row.add_child(_info(ConstructionConfig.RESOURCE_LABELS[resource].capitalize()))
 	var value := _info("0")
 	value.add_theme_color_override("font_color", _resource_color(resource))
 	row.add_child(value)
 	return row
-
-
-## Folha (biomassa), raio (energia) e cristal (minério).
-func _draw_resource_icon(icon: Control, resource: String) -> void:
-	var c := Vector2(10, 10)
-	var color := _resource_color(resource)
-	match resource:
-		"biomass":
-			icon.draw_colored_polygon(PackedVector2Array([c + Vector2(-8, 7), c + Vector2(-7, -1), c + Vector2(-1, -7),
-				c + Vector2(8, -8), c + Vector2(7, 1), c + Vector2(1, 6)]), color)
-			icon.draw_line(c + Vector2(-8, 8), c + Vector2(4, -4), color.darkened(0.5), 1.5)
-		"energy":
-			icon.draw_colored_polygon(PackedVector2Array([c + Vector2(2, -10), c + Vector2(-6, 2), c + Vector2(0, 2),
-				c + Vector2(-2, 10), c + Vector2(6, -2), c + Vector2(0, -2)]), color)
-		_:
-			ConstructionArt.draw_crystal(icon, c, 9.0, color)
 
 
 func _resource_color(resource: String) -> Color:
