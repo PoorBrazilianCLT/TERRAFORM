@@ -22,13 +22,8 @@ func _ready() -> void:
 	var tile := Vector2(config.tile_size)
 	_add_ground(tile)
 	_add_grid(tile)
-	_add_route(tile)
 	_add_fireflies(tile)
-	var markers := Node2D.new()
-	markers.draw.connect(func():
-		_draw_marker(markers, layout.get_entrance(), config.entrance_color, "E", tile)
-		_draw_marker(markers, layout.get_exit(), config.exit_color, "S", tile))
-	add_child(markers)
+	_add_arrows(tile)
 
 
 func _add_ground(tile: Vector2) -> void:
@@ -54,9 +49,6 @@ func _add_grid(tile: Vector2) -> void:
 	lines.draw.connect(func():
 		var half := Vector2(0.5, 0.5)
 		var size := Vector2(config.grid_size)
-		for i in config.grid_size.x:
-			lines.draw_line(IsoProjection.grid_to_screen(Vector2(i, 0) - half, tile), IsoProjection.grid_to_screen(Vector2(i, size.y) - half, tile), Color(0.5, 0.9, 0.8, 0.07), 1.0)
-			lines.draw_line(IsoProjection.grid_to_screen(Vector2(0, i) - half, tile), IsoProjection.grid_to_screen(Vector2(size.x, i) - half, tile), Color(0.5, 0.9, 0.8, 0.07), 1.0)
 		for i in range(0, config.grid_size.x + 1, 4):
 			var edge: bool = i == 0 or i == config.grid_size.x
 			lines.draw_line(IsoProjection.grid_to_screen(Vector2(i, 0) - half, tile), IsoProjection.grid_to_screen(Vector2(i, size.y) - half, tile),
@@ -68,22 +60,28 @@ func _add_grid(tile: Vector2) -> void:
 	add_child(lines)
 
 
-func _add_route(tile: Vector2) -> void:
-	var line := Line2D.new()
-	for wp in layout.get_route_waypoints():
-		line.add_point(IsoProjection.grid_to_screen(Vector2(wp), tile))
-	line.width = 26.0
-	line.joint_mode = Line2D.LINE_JOINT_ROUND
-	line.texture_mode = Line2D.LINE_TEXTURE_TILE
-	var white := Image.create_empty(32, 32, false, Image.FORMAT_RGBA8)
-	white.fill(Color.WHITE)
-	line.texture = ImageTexture.create_from_image(white)
-	line.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-	var material := ShaderMaterial.new()
-	material.shader = preload("res://scripts/map/route_flow.gdshader")
-	material.set_shader_parameter("glow", config.route_line_color)
-	line.material = material
-	add_child(line)
+## Três setas suaves fora da área jogável: por onde as criaturas entram e por onde saem.
+func _add_arrows(tile: Vector2) -> void:
+	var arrows := Node2D.new()
+	arrows.draw.connect(func():
+		var route := layout.get_route_waypoints()
+		for end in [[route[0], route[1]], [route[-1], route[-2]]]:
+			var outer := Vector2(end[0])
+			var inward := (Vector2(end[1]) - outer).normalized()
+			var into: bool = end[0] == route[0]
+			var travel := inward if into else -inward
+			# Primeira célula do caminho fora da grade, vindo de dentro.
+			var edge := Vector2(end[1])
+			while layout.is_inside(Vector2i(edge)):
+				edge -= inward
+			for i in 3:
+				var at := edge - inward * (1.5 + 1.3 * i)
+				var side := travel.orthogonal() * 0.55
+				var points := PackedVector2Array()
+				for p in [at - travel * 0.4 + side, at + travel * 0.3, at - travel * 0.4 - side]:
+					points.append(IsoProjection.grid_to_screen(p, tile))
+				arrows.draw_polyline(points, Color(1.0, 0.9, 0.65, 0.38), 3.0, true))
+	add_child(arrows)
 
 
 ## Vaga-lumes flutuando sobre o mapa.
@@ -107,18 +105,3 @@ func _add_fireflies(tile: Vector2) -> void:
 	flies.color_ramp = fade
 	flies.z_index = 1
 	add_child(flies)
-
-
-## Portal hexagonal de entrada e saída.
-func _draw_marker(canvas: Node2D, cell: Vector2i, color: Color, label: String, tile: Vector2) -> void:
-	var center := IsoProjection.grid_to_screen(Vector2(cell), tile) + Vector2(0, -tile.y * 0.9)
-	SpriteBook.glow(canvas, center + Vector2(0, tile.y * 0.9), Vector2(120, 62), Color(color, 0.6))
-	var points := PackedVector2Array()
-	for i in 6:
-		points.append(center + Vector2.from_angle(TAU * i / 6.0 + PI / 6.0) * tile.y * 0.8)
-	SpriteBook.glow(canvas, center, Vector2.ONE * tile.y * 1.8, Color(color, 0.5))
-	canvas.draw_colored_polygon(points, color.darkened(0.45))
-	points.append(points[0])
-	canvas.draw_polyline(points, color.lightened(0.45), 2.5)
-	var font_size := int(tile.y * 0.8)
-	canvas.draw_string(ThemeDB.fallback_font, center + Vector2(-tile.y, font_size * 0.36), label, HORIZONTAL_ALIGNMENT_CENTER, tile.y * 2.0, font_size, Color.WHITE)

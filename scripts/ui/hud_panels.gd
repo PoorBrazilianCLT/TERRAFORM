@@ -31,7 +31,6 @@ var _wave_bar: ProgressBar
 var _pause_button: Button
 var _speed_button: Button
 var _end_button: Button
-var _goals: Label
 var _loss_info: Label
 var _send_buttons := {}
 var _convert_buttons := {}
@@ -39,10 +38,11 @@ var _ship_panel: PanelContainer
 var _convert_panel: PanelContainer
 var _convert_info: Label
 var _convert_bar: ProgressBar
-var _send_hint: Label
 var _music_button: Button
 var _effects_button: Button
 var _ship_values := {}
+var _ship_bars := {}
+var _convert_slots: SlotGrid
 var _stock_values := {}
 var _tab_buttons: Array[Button] = []
 var _tab_index := 0
@@ -75,13 +75,13 @@ func refresh(manager: ConstructionManager, phase_limit: int) -> void:
 		return
 	for resource in ConstructionManager.RESOURCES:
 		var sent: int = manager.ship_stock[resource]
-		_ship_values[resource].text = "%d / %d" % [sent, phase_limit]
+		_ship_values[resource].text = str(sent)
+		_ship_bars[resource].sent = mini(sent, phase_limit)
 		_stock_values[resource].text = str(manager.stock[resource])
 	_refresh_energy(manager)
 	var has_elevator := manager.elevator_service() != null
 	for resource: String in _send_buttons:
 		_send_buttons[resource].disabled = not has_elevator
-	_send_hint.visible = has_elevator
 	_refresh_convert(manager)
 	if elevator_status != null:
 		elevator_status.refresh(manager)
@@ -94,7 +94,7 @@ func refresh(manager: ConstructionManager, phase_limit: int) -> void:
 ## Energia: estoque, saldo por ciclo e aviso antes de faltar.
 func _refresh_energy(manager: ConstructionManager) -> void:
 	var label: Label = _stock_values["energy"]
-	label.text = "%d (%+d por ciclo)" % [manager.stock["energy"], manager.economy.energy_balance(manager.installations)]
+	label.text = str(manager.stock["energy"])
 	var low := manager.economy.is_energy_low(manager.installations)
 	label.add_theme_color_override("font_color", COLOR_WARNING if low else Color.WHITE)
 	if low and not _energy_low:
@@ -149,9 +149,11 @@ func refresh_audio(music_on: bool, effects_on: bool) -> void:
 		_effects_button.set_pressed_no_signal(effects_on)
 
 
+## As divisões das barras são as metas (Bronze, Prata e Ouro).
 func show_goals(goals: PackedInt32Array) -> void:
-	if _goals != null:
-		_goals.text = "Bronze %d · Prata %d · Ouro %d" % [goals[0], goals[1], goals[2]]
+	for bar: OrbBar in _ship_bars.values():
+		bar.goals = goals
+		bar.queue_redraw()
 
 
 func show_message(text: String) -> void:
@@ -209,22 +211,22 @@ func _build_ship_panel() -> void:
 	panel.offset_top = 48.0
 	_ship_panel = panel
 	var box := _column(panel)
-	box.add_child(_title("NAVE-MÃE – ENVIO DE ORBES"))
+	box.add_child(_title("ENVIO DE ORBES"))
 	for resource in ConstructionManager.RESOURCES:
 		var row := _resource_row(resource, false)
 		var value: Label = row.get_child(row.get_child_count() - 1)
-		value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		value.custom_minimum_size = Vector2(46, 0)
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		value.add_theme_color_override("font_color", Color.WHITE)
-		value.add_theme_font_size_override("font_size", 16)
+		value.add_theme_font_size_override("font_size", 19)
 		_ship_values[resource] = value
+		var bar := OrbBar.new()
+		bar.color = _resource_color(resource)
+		row.add_child(bar)
+		row.move_child(bar, value.get_index())
+		_ship_bars[resource] = bar
 		box.add_child(_boxed(row, _resource_color(resource)))
 		_send_buttons[resource] = _make_row_button(row, resource, quick_send, "Enviar um lote para a nave")
-	_goals = _info("")
-	box.add_child(_goals)
-	_send_hint = _info("Toque no ícone para enviar um lote.")
-	_send_hint.visible = false
-	box.add_child(_send_hint)
 
 
 ## Transforma o ícone da linha em botão que emite o sinal com o recurso.
@@ -275,13 +277,28 @@ func _build_convert_panel() -> void:
 	row.add_theme_constant_override("separation", 8)
 	box.add_child(row)
 	for resource in ["biomass", "ore"]:
-		var cell := _resource_row(resource, false)
-		var value: Label = cell.get_child(1)
-		value.text = "→ energia"
+		var cell := HBoxContainer.new()
+		cell.add_theme_constant_override("separation", 6)
+		cell.add_child(_icon(resource, 24))
 		_convert_buttons[resource] = _make_row_button(cell, resource, quick_convert, "Enfileirar um lote no conversor")
-		var holder := _boxed(cell, _resource_color(resource))
-		holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(holder)
+		var arrow := _info("→")
+		arrow.add_theme_color_override("font_color", _resource_color(resource))
+		cell.add_child(arrow)
+		var result := PanelContainer.new()
+		result.custom_minimum_size = Vector2(46, 34)
+		var frame := StyleBoxFlat.new()
+		frame.set_corner_radius_all(8)
+		frame.set_border_width_all(2)
+		frame.border_color = _resource_color("energy")
+		frame.bg_color = Color(_resource_color("energy"), 0.18)
+		result.add_theme_stylebox_override("panel", frame)
+		result.add_child(_icon("energy", 24))
+		cell.add_child(result)
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cell.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_child(cell)
+	_convert_slots = SlotGrid.new()
+	box.add_child(_convert_slots)
 	_convert_bar = ProgressBar.new()
 	_convert_bar.show_percentage = false
 	_convert_bar.custom_minimum_size = Vector2(0, 8)
@@ -297,7 +314,7 @@ func _place_convert_panel() -> void:
 
 
 func _refresh_convert(manager: ConstructionManager) -> void:
-	var queued := 0
+	var items: Array = []
 	var limit := 0
 	var progress := 0.0
 	var found := false
@@ -308,7 +325,7 @@ func _refresh_convert(manager: ConstructionManager) -> void:
 			continue
 		found = true
 		active = active or inst.state == Installation.State.ACTIVE
-		queued += service.queue.size()
+		items.append_array(service.queue.map(func(item): return item.resource))
 		limit += manager.economy.config.converter_slots_for(inst.level)
 		if not service.queue.is_empty() and service.queue[0].started:
 			progress = maxf(progress, 1.0 - service.queue[0].timer / manager.economy.config.converter_seconds_for(inst.level))
@@ -320,7 +337,8 @@ func _refresh_convert(manager: ConstructionManager) -> void:
 		return
 	for resource: String in _convert_buttons:
 		_convert_buttons[resource].disabled = not active
-	_convert_info.text = "CONVERSOR  ·  na fila %d de %d" % [queued, limit]
+	_convert_info.text = "CONVERSOR  ·  na fila %d de %d" % [items.size(), limit]
+	_convert_slots.show_queue(items, limit)
 	_convert_bar.value = progress * 100.0
 	_place_convert_panel()
 

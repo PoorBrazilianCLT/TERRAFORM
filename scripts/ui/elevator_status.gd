@@ -8,7 +8,7 @@ const WIDTH := 340.0
 var title: Label
 var detail: Label
 var bar: ProgressBar
-var _slots: HBoxContainer
+var _slots: SlotGrid
 
 
 ## Dados da fila, ou vazio se não houver elevador. Função pura para teste.
@@ -52,19 +52,7 @@ func refresh(manager: ConstructionManager) -> void:
 		detail.text = "%s · faltam %d s" % [", ".join(parts), data.seconds]
 	bar.value = data.progress * 100.0
 	bar.visible = data.count > 0
-	# Um quadrado por vaga, na ordem da fila, com a cor do recurso.
-	while _slots.get_child_count() < data.slots:
-		var slot := ColorRect.new()
-		slot.custom_minimum_size = Vector2(8, 14)
-		slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_slots.add_child(slot)
-	for i in _slots.get_child_count():
-		var color := Color(1, 1, 1, 0.14)
-		if i < data.items.size():
-			color = {"biomass": ConstructionArt.COLOR_BIOMASS, "energy": ConstructionArt.COLOR_ENERGY, "ore": ConstructionArt.COLOR_ORE}[data.items[i]]
-		(_slots.get_child(i) as ColorRect).color = color
-		(_slots.get_child(i) as ColorRect).visible = i < data.slots
+	_slots.show_queue(data.items, data.slots)
 
 
 func _ensure_ui() -> void:
@@ -73,9 +61,7 @@ func _ensure_ui() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_theme_constant_override("separation", 4)
 	title = _label()
-	_slots = HBoxContainer.new()
-	_slots.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_slots.add_theme_constant_override("separation", 3)
+	_slots = SlotGrid.new()
 	bar = ProgressBar.new()
 	bar.custom_minimum_size = Vector2(WIDTH, 10)
 	bar.show_percentage = false

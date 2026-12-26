@@ -138,14 +138,16 @@ func _test_hud_scene() -> void:
 	layer.manager.advance(5.0)
 	layer.manager.advance(5.0)
 	hud.refresh(manager, 1000)
-	_check(hud._ship_values["energy"].text == "10 / 1000", "nave deve mostrar energia enviada / 1000 (recebido '%s')" % hud._ship_values["energy"].text)
-	_check(hud._ship_values["biomass"].text == "0 / 1000", "nave sem envio de biomassa deve mostrar 0 / 1000")
+	_check(hud._ship_values["energy"].text == "10", "nave deve mostrar a energia enviada (recebido '%s')" % hud._ship_values["energy"].text)
+	_check(hud._ship_values["biomass"].text == "0", "nave sem envio de biomassa deve mostrar 0")
+	_check(OrbBar.fills(150, PackedInt32Array([100, 200, 300])) == PackedFloat32Array([1.0, 0.5, 0.0]), "barra enche um bloco de cada vez")
+	_check(OrbBar.fills(450, PackedInt32Array([100, 200, 300])) == PackedFloat32Array([1.0, 1.0, 1.0]), "barra cheia acima da maior meta")
 
 	# 3) Painel superior direito: estoque local com os números do gerenciador.
 	hud.refresh(manager, 1000)
 	_check(hud._stock_values["ore"].text == str(manager.stock["ore"]), "estoque local de minério deve bater")
-	_check(hud._stock_values["energy"].text == "%d (-1 por ciclo)" % manager.stock["energy"],
-		"energia deve mostrar estoque e saldo por ciclo (recebido '%s')" % hud._stock_values["energy"].text)
+	_check(hud._stock_values["energy"].text == str(manager.stock["energy"]),
+		"energia deve mostrar só o estoque (recebido '%s')" % hud._stock_values["energy"].text)
 	var saved: int = manager.stock["energy"]
 	manager.stock["energy"] = 2
 	hud.refresh(manager, 1000)
