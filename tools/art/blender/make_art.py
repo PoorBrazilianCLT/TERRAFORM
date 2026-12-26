@@ -1,0 +1,1348 @@
+"""Arte do jogo renderizada no Blender (Cycles), no mesmo enquadramento e nas mesmas alturas que
+o código usa para efeitos e tiros. Rodar (categorias: buildings turrets props creatures):
+  blender -b --factory-startup --python tools/art/blender/make_art.py -- art/sprites buildings ..."""
+import math, os, random, re, sys
+import bpy, bmesh
+from mathutils import Vector, noise
+
+OUT = os.path.abspath(sys.argv[sys.argv.index("--") + 1])
+TEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "textures")
+PPU = 90.51
+BACK = Vector((math.cos(math.pi / 6) * 0.7071068, -math.cos(math.pi / 6) * 0.7071068, 0.5))
+TO_SUN = Vector((-0.211, -0.579, 0.788))
+random.seed(5)
+
+
+def reset():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    for kind in ("OPTIX", "CUDA", "HIP", "ONEAPI"):
+        try:
+            prefs.compute_device_type = kind
+        except TypeError:
+            continue
+        prefs.get_devices()
+        if any(d.type == kind for d in prefs.devices):
+            for d in prefs.devices:
+                d.use = d.type == kind
+            scene.cycles.device = "GPU"
+            break
+    print("dispositivo:", scene.cycles.device)
+    scene.cycles.samples = 96
+    scene.cycles.use_denoising = True
+    scene.render.film_transparent = True
+    scene.view_settings.view_transform = "AgX"
+    scene.view_settings.look = "AgX - Medium High Contrast"
+    scene.view_settings.exposure = 0.35
+    world = bpy.data.worlds.new("w")
+    scene.world = world
+    world.use_nodes = True
+    bg = world.node_tree.nodes["Background"]
+    bg.inputs["Color"].default_value = (0.35, 0.47, 0.65, 1)
+    bg.inputs["Strength"].default_value = 0.7
+    sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
+    sun.data.energy = 4.2
+    sun.data.color = (1.0, 0.90, 0.76)
+    sun.data.angle = math.radians(6)
+    sun.rotation_euler = TO_SUN.to_track_quat("Z", "Y").to_euler()
+    scene.collection.objects.link(sun)
+    return scene
+
+
+def camera(scene, w, h, anchor_y):
+    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+    cam.data.type = "ORTHO"
+    cam.data.ortho_scale = max(w, h) / PPU
+    cam.data.shift_y = (anchor_y - h * 0.5) / max(w, h)
+    cam.location = BACK * 20
+    cam.rotation_euler = BACK.to_track_quat("Z", "Y").to_euler()
+    scene.collection.objects.link(cam)
+    scene.camera = cam
+    scene.render.resolution_x, scene.render.resolution_y = w, h
+
+
+def mat(name, color=(1, 1, 1), metal=0.0, rough=0.5, tex=None, scale=1.0, glow=0.0):
+    """Cor, ou foto CC0 projetada em caixa; quinas gastas e sujeira nas frestas."""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    bsdf = nt.nodes["Principled BSDF"]
+    bsdf.inputs["Base Color"].default_value = (*color, 1)
+    bsdf.inputs["Metallic"].default_value = metal
+    bsdf.inputs["Roughness"].default_value = rough
+    if glow:
+        bsdf.inputs["Emission Color"].default_value = (*color, 1)
+        bsdf.inputs["Emission Strength"].default_value = glow
+        return m
+    if not tex:
+        return m
+    coord = nt.nodes.new("ShaderNodeTexCoord")
+    mapping = nt.nodes.new("ShaderNodeMapping")
+    mapping.inputs["Scale"].default_value = (scale,) * 3
+    nt.links.new(coord.outputs["Object"], mapping.inputs["Vector"])
+
+    def image(file, data):
+        node = nt.nodes.new("ShaderNodeTexImage")
+        node.image = bpy.data.images.load(os.path.join(TEX, tex, file), check_existing=True)
+        if data:
+            node.image.colorspace_settings.name = "Non-Color"
+        node.projection = "BOX"
+        node.projection_blend = 0.3
+        nt.links.new(mapping.outputs["Vector"], node.inputs["Vector"])
+        return node
+
+    tint = nt.nodes.new("ShaderNodeMixRGB")
+    tint.blend_type = "MULTIPLY"
+    tint.inputs["Fac"].default_value = 1.0
+    tint.inputs["Color2"].default_value = (*color, 1)
+    nt.links.new(image("color.jpg", False).outputs["Color"], tint.inputs["Color1"])
+    ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+    ao.inputs["Distance"].default_value = 0.22
+    nt.links.new(tint.outputs["Color"], ao.inputs["Color"])
+    dirt = nt.nodes.new("ShaderNodeMixRGB")
+    dirt.blend_type = "MULTIPLY"
+    dirt.inputs["Fac"].default_value = 0.65
+    nt.links.new(tint.outputs["Color"], dirt.inputs["Color1"])
+    nt.links.new(ao.outputs["AO"], dirt.inputs["Color2"])
+    nt.links.new(dirt.outputs["Color"], bsdf.inputs["Base Color"])
+    normal = nt.nodes.new("ShaderNodeNormalMap")
+    normal.inputs["Strength"].default_value = 0.8
+    nt.links.new(image("normalgl.jpg", True).outputs["Color"], normal.inputs["Color"])
+    nt.links.new(normal.outputs["Normal"], bsdf.inputs["Normal"])
+    return m
+
+
+def obj(mesh_or_bm, material, loc=(0, 0, 0), rot=(0, 0, 0), bevel=0.0, smooth=False, parent=None):
+    mesh = bpy.data.meshes.new("m")
+    mesh_or_bm.to_mesh(mesh)
+    mesh_or_bm.free()
+    o = bpy.data.objects.new("o", mesh)
+    bpy.context.scene.collection.objects.link(o)
+    mesh.materials.append(material)
+    o.location, o.rotation_euler, o.parent = loc, rot, parent
+    for p in mesh.polygons:
+        p.use_smooth = smooth
+    if bevel:
+        mod = o.modifiers.new("b", "BEVEL")
+        mod.width, mod.segments, mod.limit_method = bevel, 3, "ANGLE"
+    return o
+
+
+def box(size, loc, m, bevel=0.04, rot=(0, 0, 0), parent=None, top=1.0):
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    for v in bm.verts:
+        k = top if v.co.z > 0 else 1.0
+        v.co = Vector((v.co.x * size[0] * k, v.co.y * size[1] * k, v.co.z * size[2]))
+    return obj(bm, m, loc, rot, bevel, parent=parent)
+
+
+def cyl(r0, r1, height, loc, m, sides=32, bevel=0.025, rot=(0, 0, 0), parent=None):
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=sides, radius1=r0, radius2=r1, depth=height)
+    return obj(bm, m, loc, rot, bevel, parent=parent)
+
+
+def ball(r, loc, m, parent=None, scale=(1, 1, 1)):
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=4, radius=r)
+    for v in bm.verts:
+        v.co = Vector((v.co.x * scale[0], v.co.y * scale[1], v.co.z * scale[2]))
+    return obj(bm, m, loc, smooth=True, parent=parent)
+
+
+def pipe(points, radius, m, parent=None):
+    curve = bpy.data.curves.new("c", "CURVE")
+    curve.dimensions, curve.bevel_depth, curve.use_fill_caps = "3D", radius, True
+    spline = curve.splines.new("BEZIER")
+    spline.bezier_points.add(len(points) - 1)
+    for point, co in zip(spline.bezier_points, points):
+        point.co = co
+        point.handle_left_type = point.handle_right_type = "AUTO"
+    curve.materials.append(m)
+    o = bpy.data.objects.new("p", curve)
+    o.parent = parent
+    bpy.context.scene.collection.objects.link(o)
+
+
+def mat_glass(name, color, glow):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    bsdf = m.node_tree.nodes["Principled BSDF"]
+    bsdf.inputs["Base Color"].default_value = (*color, 1)
+    bsdf.inputs["Roughness"].default_value = 0.06
+    bsdf.inputs["Transmission Weight"].default_value = 0.92
+    bsdf.inputs["IOR"].default_value = 1.35
+    bsdf.inputs["Emission Color"].default_value = (*color, 1)
+    bsdf.inputs["Emission Strength"].default_value = glow
+    return m
+
+
+def materials():
+    return dict(
+        hull=mat("hull", (0.62, 0.66, 0.70), 0.75, 0.42, "Metal032", 0.8),
+        dark=mat("dark", (0.13, 0.14, 0.16), 0.7, 0.45, "Metal032", 1.2),
+        plate=mat("plate", (0.55, 0.57, 0.60), 0.8, 0.4, "DiamondPlate009", 0.9),
+        stone=mat("stone", (0.50, 0.49, 0.46), 0.0, 0.9, "Rock058", 0.6),
+        yellow=mat("yellow", (2.1, 1.05, 0.03), 0.15, 0.35, "Metal032", 1.0),
+        copper=mat("copper", (0.85, 0.42, 0.18), 1.0, 0.28),
+        warm=mat("warm", (1.0, 0.28, 0.006), glow=2.2),
+        red=mat("red", (1.0, 0.012, 0.004), glow=1.3),
+        core=mat("core", (1.0, 0.58, 0.08), glow=2.6),
+        white=mat("white", (0.95, 0.95, 0.92), 0.25, 0.4, "Metal032", 0.9),
+        black=mat("black", (0.02, 0.022, 0.026), 0.6, 0.35),
+        steel=mat("steel", (0.62, 0.64, 0.66), 1.0, 0.25),
+        blue=mat("blue", (0.004, 0.22, 1.0), glow=1.5),
+        green=mat("green", (0.01, 1.0, 0.06), glow=1.2),
+        cyan=mat("cyan", (0.004, 0.62, 1.0), glow=1.7),
+        violet=mat("violet", (0.30, 0.02, 1.0), glow=1.8),
+        mint=mat("mint", (0.01, 1.0, 0.35), glow=1.4),
+        ice=mat_glass("ice", (0.004, 0.16, 1.0), 0.55),
+        glass=mat_glass("glass", (0.55, 1.0, 0.75), 0.08),
+        dome=mat("dome", (0.22, 0.08, 0.55), 0.6, 0.18),
+        leaf=mat("leaf", (0.07, 0.30, 0.06), 0.0, 0.55),
+    )
+
+
+def platform(M, light):
+    """Base comum: poucos volumes grandes, legíveis de longe."""
+    cyl(1.74, 1.60, 0.22, (0, 0, 0.11), M["stone"], 8, 0.05, (0, 0, math.pi / 8))
+    box((2.34, 2.34, 0.18), (0, 0, 0.30), M["dark"], 0.06)
+    box((2.02, 2.02, 0.07), (0, 0, 0.41), M["plate"], 0.02)
+    for turn in range(4):
+        a = turn * math.pi / 2
+        ca, sa = math.cos(a), math.sin(a)
+
+        def at(x, y, z):
+            return (x * ca - y * sa, x * sa + y * ca, z)
+
+        box((1.30, 0.20, 0.26), at(0, -1.20, 0.30), M["hull"], 0.05, (0, 0, a), top=0.86)
+        box((0.62, 0.04, 0.07), at(0, -1.31, 0.31), light, 0.01, (0, 0, a))
+        box((0.46, 0.46, 0.34), at(1.05, -1.05, 0.38), M["hull"], 0.10, (0, 0, a + math.pi / 4), top=0.8)
+        cyl(0.11, 0.11, 0.10, at(1.05, -1.05, 0.60), M["dark"], parent=None)
+        ball(0.075, at(1.05, -1.05, 0.68), light)
+
+
+def catcher(radius):
+    bm = bmesh.new()
+    bmesh.ops.create_circle(bm, cap_ends=True, segments=48, radius=radius)
+    obj(bm, mat("catch")).is_shadow_catcher = True
+
+
+def ring(radius, thick, loc, m, rot=(0, 0, 0), parent=None):
+    pts = [(radius * math.cos(i * math.tau / 24), radius * math.sin(i * math.tau / 24), 0) for i in range(24)]
+    curve = bpy.data.curves.new("r", "CURVE")
+    curve.dimensions, curve.bevel_depth = "3D", thick
+    spline = curve.splines.new("POLY")
+    spline.points.add(len(pts) - 1)
+    for p, co in zip(spline.points, pts):
+        p.co = (*co, 1)
+    spline.use_cyclic_u = True
+    curve.materials.append(m)
+    o = bpy.data.objects.new("r", curve)
+    o.location, o.rotation_euler, o.parent = loc, rot, parent
+    bpy.context.scene.collection.objects.link(o)
+
+
+def rod(a, b, r0, r1, m, sides=10, parent=None):
+    a, b = Vector(a), Vector(b)
+    d = b - a
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=sides, radius1=r0, radius2=max(r1, 0.001), depth=d.length)
+    o = obj(bm, m, (a + b) / 2, parent=parent)
+    o.rotation_mode = "QUATERNION"
+    o.rotation_quaternion = d.to_track_quat("Z", "Y")
+    return o
+
+
+def panels(o_bm, inset, depth):
+    """Recorta painéis rebaixados em cada face grande (sulcos que pegam luz e sombra)."""
+    faces = [f for f in o_bm.faces if f.calc_area() > 0.12]
+    bmesh.ops.inset_individual(o_bm, faces=faces, thickness=inset, depth=0.0)
+    bmesh.ops.inset_individual(o_bm, faces=faces, thickness=0.018, depth=-depth)
+    bmesh.ops.inset_individual(o_bm, faces=faces, thickness=0.03, depth=depth * 0.6)
+
+
+def block(size, loc, m, top=1.0, rot=(0, 0, 0), bevel=0.04, inset=0.07, parent=None):
+    """Volume blindado com painéis recortados."""
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    for v in bm.verts:
+        k = top if v.co.z > 0 else 1.0
+        v.co = Vector((v.co.x * size[0] * k, v.co.y * size[1] * k, v.co.z * size[2]))
+    bm.normal_update()
+    panels(bm, inset, 0.025)
+    return obj(bm, m, loc, rot, bevel * 0.4, parent=parent)
+
+
+def around(n, radius, z, phase=0.0):
+    for i in range(n):
+        a = i * math.tau / n + phase
+        yield a, (math.cos(a) * radius, math.sin(a) * radius, z)
+
+
+def windows(M, light, half, z, count=3, step=0.36):
+    for turn in range(4):
+        a = turn * math.pi / 2
+        for i in range(count):
+            x = (i - (count - 1) / 2) * step
+            p = (x * math.cos(a) + half * math.sin(a), x * math.sin(a) - half * math.cos(a), z)
+            box((step * 0.66, 0.05, 0.2), p, M["black"], 0.012, (0, 0, a))
+            q = (x * math.cos(a) + (half + 0.02) * math.sin(a), x * math.sin(a) - (half + 0.02) * math.cos(a), z)
+            box((step * 0.5, 0.03, 0.13), q, light, 0.008, (0, 0, a))
+
+
+def greebles(M, light):
+    """Miudezas do piso: tubos, caixas, dutos e antena."""
+    pipe([(-0.95, 0.7, 0.5), (-0.95, -0.2, 0.5), (-0.7, -0.75, 0.5), (0.1, -0.95, 0.5)], 0.045, M["copper"])
+    pipe([(-0.84, 0.7, 0.49), (-0.84, -0.18, 0.49), (-0.62, -0.66, 0.49), (0.1, -0.84, 0.49)], 0.03, M["dark"])
+    for loc, size in (((0.78, 0.82, 0.56), (0.3, 0.26, 0.24)), ((0.45, 0.93, 0.53), (0.22, 0.18, 0.18)), ((-0.85, 0.82, 0.54), (0.26, 0.26, 0.2))):
+        block(size, loc, M["hull"], inset=0.035)
+        box((size[0] * 0.5, 0.02, 0.035), (loc[0], loc[1] - size[1] / 2, loc[2]), light, 0.004)
+    for i in range(6):
+        box((0.05, 0.34, 0.035), (0.62 + i * 0.075, -0.86, 0.46), M["black"], 0.008)
+    rod((-0.98, 0.98, 0.45), (-0.98, 0.98, 1.45), 0.022, 0.008, M["dark"])
+    for z, w in ((1.1, 0.12), (1.26, 0.09)):
+        rod((-0.98 - w, 0.98, z), (-0.98 + w, 0.98, z), 0.009, 0.009, M["dark"])
+    ball(0.04, (-0.98, 0.98, 1.47), M["red"])
+
+
+# --- Construções ---------------------------------------------------------------
+def tower_base(M, kind):
+    platform(M, M["red"])
+    greebles(M, M["red"])
+    cyl(1.0, 0.80, 0.34, (0, 0, 0.62), M["hull"], 8, 0.05, (0, 0, math.pi / 8))
+    cyl(0.80, 0.70, 0.18, (0, 0, 0.87), M["dark"], 8, 0.03, (0, 0, math.pi / 8))
+    ring(0.70, 0.03, (0, 0, 0.97), M["steel"])
+    for a, p in around(8, 0.92, 0.62):
+        block((0.14, 0.40, 0.30), p, M["yellow"], 0.8, (0, 0, a), inset=0.03)
+    for a, p in around(16, 0.58, 0.975):
+        ball(0.028, p, M["steel"])
+    if kind == "laser":
+        for a, p in around(4, 0.98, 0.9, math.pi / 4):
+            cyl(0.13, 0.13, 0.5, p, M["dark"])
+            for k in range(3):
+                ring(0.14, 0.02, (p[0], p[1], 0.76 + k * 0.13), M["cyan"])
+    elif kind == "flamethrower":
+        for a, p in around(3, 1.0, 0.82, 0.9):
+            cyl(0.19, 0.19, 0.55, p, M["copper"])
+            ball(0.19, (p[0], p[1], 1.1), M["copper"], scale=(1, 1, 0.55))
+            pipe([(p[0], p[1], 1.14), (p[0] * 0.75, p[1] * 0.75, 1.2), (p[0] * 0.45, p[1] * 0.45, 0.95)], 0.04, M["dark"])
+    elif kind == "missile_launcher":
+        for a, p in around(4, 1.0, 0.66, math.pi / 4):
+            block((0.34, 0.34, 0.4), p, M["dark"], 0.85, (0, 0, a), inset=0.04)
+            for d in (-0.07, 0.07):
+                cyl(0.055, 0.0, 0.16, (p[0] + d, p[1], 0.94), M["white"], 14)
+    else:
+        for a, p in around(4, 0.98, 0.72, math.pi / 4):
+            block((0.36, 0.30, 0.36), p, M["dark"], 0.9, (0, 0, a), inset=0.04)
+            for i in range(5):
+                cyl(0.03, 0.03, 0.14, (p[0] + (i - 2) * 0.055, p[1], 0.95), M["copper"], 8)
+
+
+def generator(M):
+    platform(M, M["warm"])
+    greebles(M, M["warm"])
+    block((1.50, 1.50, 0.50), (0, 0, 0.70), M["hull"], 0.86)
+    windows(M, M["warm"], 0.70, 0.70)
+    cyl(0.72, 0.60, 0.16, (0, 0, 1.02), M["dark"], 8)
+    cyl(0.34, 0.34, 0.5, (0, 0, 1.30), M["black"])
+    for i in range(6):
+        ring(0.42, 0.028, (0, 0, 1.12 + i * 0.075), M["copper"])
+    ball(0.34, (0, 0, 1.80), M["core"])
+    for i in range(4):
+        a = i * math.pi / 2 + math.pi / 4
+        c, s = math.cos(a), math.sin(a)
+        pipe([(c * 0.62, s * 0.62, 1.05), (c * 0.62, s * 0.62, 1.70), (c * 0.30, s * 0.30, 2.18), (0, 0, 2.26)], 0.055, M["hull"])
+        for k in range(3):
+            cyl(0.085, 0.085, 0.05, (c * 0.63, s * 0.63, 1.3 + k * 0.18), M["yellow"])
+    ring(0.40, 0.02, (0, 0, 1.80), M["steel"])
+    cyl(0.18, 0.10, 0.14, (0, 0, 2.30), M["dark"])
+    for x, y in ((0.92, 0.28), (0.28, -0.92)):
+        cyl(0.19, 0.19, 0.5, (x, y, 0.70), M["yellow"])
+        ball(0.19, (x, y, 0.95), M["yellow"], scale=(1, 1, 0.5))
+        for z in (0.55, 0.85):
+            ring(0.195, 0.015, (x, y, z), M["black"])
+        pipe([(x, y, 1.02), (x * 0.8, y * 0.8, 1.22), (x * 0.45, y * 0.45, 1.15)], 0.04, M["copper"])
+
+
+def crystal(base, height, radius, lean, m):
+    d = (Vector((0, 0, 1)) + Vector(lean)).normalized()
+    base = Vector(base)
+    mid = base + d * height * 0.72
+    rod(base, mid, radius * 0.72, radius, m, 6)
+    rod(mid, base + d * height, radius, 0.0, m, 6)
+
+
+def ore_extractor(M):
+    platform(M, M["blue"])
+    greebles(M, M["blue"])
+    block((1.60, 1.60, 0.56), (0, 0, 0.73), M["hull"], 0.84)
+    windows(M, M["blue"], 0.75, 0.70)
+    cyl(0.70, 0.56, 0.20, (0, 0, 1.11), M["dark"], 8)
+    crystal((0, 0, 1.15), 1.05, 0.22, (0, 0, 0), M["ice"])
+    for dx, dy, h, r in ((0.30, -0.10, 0.70, 0.15), (-0.28, -0.20, 0.62, 0.14), (0.02, 0.34, 0.78, 0.16), (-0.22, 0.22, 0.5, 0.11), (0.2, -0.32, 0.44, 0.1)):
+        crystal((dx, dy, 1.15), h, r, (dx * 1.3, dy * 1.3, 0), M["ice"])
+    # braços da broca
+    for side in (-1, 1):
+        x = side * 0.98
+        block((0.22, 0.3, 0.9), (x, -side * 0.2, 0.9), M["yellow"], 0.75, inset=0.03)
+        rod((x, -side * 0.2, 1.35), (side * 0.36, -side * 0.08, 1.75), 0.075, 0.055, M["yellow"])
+        ball(0.1, (x, -side * 0.2, 1.36), M["dark"])
+        cyl(0.11, 0.02, 0.28, (side * 0.34, -side * 0.08, 1.64), M["steel"], 8)
+
+
+def biomass_producer(M):
+    platform(M, M["green"])
+    greebles(M, M["green"])
+    cyl(1.0, 0.92, 0.36, (0, 0, 0.62), M["hull"], 12)
+    for a, p in around(12, 0.97, 0.62, math.pi / 12):
+        block((0.08, 0.34, 0.28), p, M["dark"], rot=(0, 0, a), inset=0.025)
+        box((0.02, 0.16, 0.05), (p[0] * 1.05, p[1] * 1.05, 0.70), M["green"], 0.004, (0, 0, a))
+    cyl(0.84, 0.84, 0.06, (0, 0, 0.81), M["black"])
+    random.seed(8)
+    for i in range(46):
+        a, r = random.uniform(0, math.tau), random.uniform(0, 0.66)
+        base = Vector((math.cos(a) * r, math.sin(a) * r, 0.82))
+        tip = base + Vector((random.uniform(-0.12, 0.12), random.uniform(-0.12, 0.12), random.uniform(0.18, 0.62) * (1 - r * 0.5)))
+        pipe([base, (base + tip) / 2 + Vector((0, 0, 0.06)), tip], 0.016, M["leaf"])
+        ball(0.075, tip, M["leaf"], scale=(1, 0.7, 0.4))
+        if i % 4 == 0:
+            ball(0.04, tip + Vector((0, 0, 0.05)), M["green"])
+    ball(0.90, (0, 0, 0.84), M["glass"], scale=(1, 1, 0.98))
+    for i in range(3):
+        ring(0.905, 0.028, (0, 0, 0.84), M["steel"], (math.pi / 2, 0, i * math.pi / 3))
+    ring(0.91, 0.06, (0, 0, 0.84), M["dark"])
+    cyl(0.20, 0.14, 0.18, (0, 0, 1.76), M["dark"])
+    ball(0.07, (0, 0, 1.88), M["green"])
+    for x, y in ((0.98, 0.45), (-0.45, -0.98)):
+        cyl(0.17, 0.17, 0.6, (x, y, 0.75), M["white"])
+        ball(0.17, (x, y, 1.05), M["white"], scale=(1, 1, 0.5))
+        ring(0.175, 0.025, (x, y, 0.8), M["green"])
+        pipe([(x, y, 1.1), (x * 0.82, y * 0.82, 1.28), (x * 0.6, y * 0.6, 1.1)], 0.045, M["copper"])
+
+
+def research_center(M):
+    platform(M, M["violet"])
+    greebles(M, M["violet"])
+    block((1.62, 1.62, 0.62), (0, 0, 0.76), M["white"], 0.9)
+    windows(M, M["violet"], 0.775, 0.74)
+    block((1.2, 0.7, 0.2), (0.12, 0.34, 1.17), M["hull"])
+    # cúpula do observatório (altura do brilho: 1.3)
+    cyl(0.46, 0.46, 0.14, (-0.28, -0.26, 1.14), M["dark"])
+    ball(0.44, (-0.28, -0.26, 1.24), M["dome"], scale=(1, 1, 0.82))
+    for i in range(3):
+        ring(0.445, 0.014, (-0.28, -0.26, 1.24), M["dark"], (math.pi / 2, 0, i * math.pi / 3))
+    ring(0.447, 0.03, (-0.28, -0.26, 1.30), M["violet"])
+    # antena parabólica
+    rod((0.48, 0.36, 1.2), (0.48, 0.36, 1.85), 0.075, 0.05, M["dark"])
+    tilt = (math.radians(38), math.radians(30), 0)
+    cyl(0.07, 0.55, 0.2, (0.52, 0.32, 1.97), M["white"], 40, 0.01, tilt)
+    ring(0.55, 0.022, (0.58, 0.26, 2.05), M["dark"], tilt)
+    rod((0.55, 0.29, 2.0), (0.8, 0.06, 2.32), 0.016, 0.016, M["steel"])
+    ball(0.055, (0.8, 0.06, 2.32), M["violet"])
+
+
+def matter_converter(M):
+    platform(M, M["violet"])
+    greebles(M, M["violet"])
+    block((1.7, 1.7, 0.26), (0, 0, 0.58), M["dark"])
+    for x, y, light in ((-0.46, -0.46, M["green"]), (0.46, 0.46, M["blue"])):
+        cyl(0.40, 0.40, 0.82, (x, y, 1.12), M["hull"])
+        ball(0.40, (x, y, 1.53), M["hull"], scale=(1, 1, 0.45))
+        for z in (0.80, 1.45):
+            ring(0.41, 0.035, (x, y, z), M["dark"])
+        ring(0.41, 0.03, (x, y, 1.15), light)
+        for a, p in around(10, 0.405, 1.12):
+            rod((x + p[0], y + p[1], 0.75), (x + p[0], y + p[1], 1.5), 0.014, 0.014, M["steel"])
+        cyl(0.13, 0.13, 0.1, (x, y, 1.73), M["dark"])
+        pipe([(x, y, 1.76), (x * 0.8, y * 0.8, 2.0), (x * 0.25, y * 0.25, 1.82), (0, 0, 1.75)], 0.06, M["copper"])
+    ball(0.21, (0, 0, 1.75), M["violet"])
+    ring(0.29, 0.018, (0, 0, 1.75), M["steel"], (math.pi / 2, 0, math.pi / 4))
+    block((0.62, 0.62, 0.62), (0.46, -0.46, 0.98), M["hull"], 0.8, (0, 0, math.pi / 4))
+    ball(0.15, (0.46, -0.46, 1.32), M["violet"], scale=(1, 1, 0.6))
+    block((0.5, 0.5, 0.4), (-0.5, 0.5, 0.9), M["yellow"], 0.8)
+
+
+def space_elevator(M):
+    platform(M, M["cyan"])
+    cyl(1.0, 0.78, 0.34, (0, 0, 0.60), M["hull"], 8, 0.04, (0, 0, math.pi / 8))
+    ring(0.56, 0.05, (0, 0, 0.78), M["cyan"])
+    legs = [Vector((math.cos(a) * 0.68, math.sin(a) * 0.68, 0)) for a in (0.5, 0.5 + math.tau / 3, 0.5 + 2 * math.tau / 3)]
+    for leg in legs:
+        rod(leg + Vector((0, 0, 0.6)), leg * 0.28 + Vector((0, 0, 3.05)), 0.085, 0.045, M["white"])
+        block((0.3, 0.3, 0.5), leg * 1.32 + Vector((0, 0, 0.66)), M["dark"], 0.7, inset=0.035)
+        rod(leg * 1.32 + Vector((0, 0, 0.9)), leg * 0.8 + Vector((0, 0, 1.5)), 0.05, 0.04, M["yellow"])
+    for level in range(5):
+        t = level / 5.0
+        for i in range(3):
+            a = legs[i] * (1 - 0.72 * t) + Vector((0, 0, 0.6 + 2.45 * t))
+            b = legs[(i + 1) % 3] * (1 - 0.72 * (t + 0.2)) + Vector((0, 0, 0.6 + 2.45 * (t + 0.2)))
+            rod(a, b, 0.02, 0.02, M["steel"])
+    rod((0, 0, 0.7), (0, 0, 3.2), 0.05, 0.05, M["cyan"])
+    for z, r in ((1.45, 0.52), (2.25, 0.36)):
+        ring(r, 0.035, (0, 0, z), M["dark"])
+        ring(r, 0.012, (0, 0, z + 0.07), M["yellow"])
+    block((0.34, 0.34, 0.36), (0, 0, 1.75), M["yellow"], 0.82, inset=0.04)
+    box((0.2, 0.02, 0.12), (0, -0.17, 1.78), M["cyan"], 0.004)
+    ring(0.30, 0.055, (0, 0, 3.02), M["yellow"])
+    for a, p in around(6, 0.9, 0.82):
+        block((0.18, 0.2, 0.18), p, M["steel"], rot=(0, 0, a), inset=0.025)
+
+
+def recovery_station(M):
+    platform(M, M["mint"])
+    greebles(M, M["mint"])
+    block((1.60, 1.60, 0.46), (0, 0, 0.68), M["hull"], 0.86)
+    windows(M, M["mint"], 0.75, 0.66)
+    cyl(0.6, 0.45, 0.18, (0, 0, 1.0), M["dark"], 8)
+    rot = (math.pi / 2, 0, math.pi / 4)
+    ring(0.70, 0.085, (0, 0, 1.52), M["white"], rot)
+    ring(0.56, 0.025, (0, 0, 1.52), M["mint"], rot)
+    u = Vector((math.cos(math.pi / 4), math.sin(math.pi / 4), 0))
+    for i in range(10):
+        a = i * math.tau / 10
+        p = u * math.cos(a) * 0.70 + Vector((0, 0, 1.52 + math.sin(a) * 0.70))
+        block((0.17, 0.17, 0.17), p, M["dark"], inset=0.025)
+        ball(0.03, p + Vector((0.07, -0.07, 0.04)), M["mint"])
+    ball(0.19, (0, 0, 1.52), M["mint"])
+    for side in (-1, 1):
+        rod(u * side * 0.85 + Vector((0, 0, 0.8)), u * side * 0.62 + Vector((0, 0, 1.3)), 0.11, 0.07, M["yellow"])
+
+
+# --- Torres (parte que gira, apontada para +X; ponta a 1.55 do centro) ----------
+def turret(M, kind, direction):
+    pivot = bpy.data.objects.new("pivot", None)
+    bpy.context.scene.collection.objects.link(pivot)
+    pivot.rotation_euler = (0, 0, -direction * math.tau / 16)
+    p = pivot
+    lay = (0, math.pi / 2, 0)
+    cyl(0.50, 0.50, 0.12, (0, 0, 1.02), M["dark"], parent=p)
+    if kind == "machine_gun":
+        block((0.95, 0.60, 0.46), (-0.05, 0, 1.30), M["yellow"], 0.78, parent=p)
+        block((0.55, 0.36, 0.16), (-0.2, 0, 1.6), M["dark"], parent=p)
+        for side in (-1, 1):
+            block((0.66, 0.22, 0.38), (-0.05, side * 0.45, 1.22), M["hull"], 0.85, parent=p)
+            cyl(0.17, 0.17, 0.4, (-0.36, side * 0.45, 1.2), M["copper"], rot=lay, parent=p)
+            for dy, dz in ((0.0, 0.065), (0.055, -0.035), (-0.055, -0.035)):
+                cyl(0.038, 0.038, 1.05, (0.93, side * 0.22 + dy, 1.18 + dz), M["steel"], 10, 0.006, lay, p)
+            for x in (0.55, 0.98, 1.40):
+                cyl(0.14, 0.14, 0.08, (x, side * 0.22, 1.18), M["dark"], rot=lay, parent=p)
+            cyl(0.11, 0.11, 0.06, (1.52, side * 0.22, 1.18), M["black"], rot=lay, parent=p)
+        ball(0.09, (0.34, 0, 1.56), M["red"], parent=p)
+        pipe([(-0.55, 0.18, 1.2), (-0.8, 0.28, 1.34), (-0.45, 0.22, 1.62)], 0.04, M["copper"], p)
+    elif kind == "laser":
+        cyl(0.34, 0.24, 0.46, (0, 0, 1.3), M["hull"], 8, parent=p)
+        block((0.7, 0.5, 0.42), (-0.12, 0, 1.75), M["white"], 0.75, parent=p)
+        for side in (-1, 1):
+            block((0.36, 0.1, 0.58), (-0.02, side * 0.32, 1.68), M["dark"], 0.8, parent=p)
+            cyl(0.13, 0.13, 0.05, (0, side * 0.39, 1.75), M["cyan"], rot=(math.pi / 2, 0, 0), parent=p)
+            rod((0.2, side * 0.2, 1.92), (1.35, side * 0.07, 1.8), 0.035, 0.02, M["steel"], parent=p)
+        cyl(0.13, 0.10, 1.15, (0.75, 0, 1.75), M["black"], rot=lay, parent=p)
+        for i, x in enumerate((0.55, 0.85, 1.15)):
+            ring(0.19 - i * 0.02, 0.03, (x, 0, 1.75), M["cyan"], lay, p)
+        ball(0.11, (1.45, 0, 1.75), M["cyan"], parent=p)
+        for i in range(5):
+            box((0.035, 0.42, 0.3), (-0.5 - i * 0.065, 0, 1.75), M["black"], 0.006, parent=p)
+        ball(0.075, (-0.2, 0, 2.02), M["red"], parent=p)
+    elif kind == "flamethrower":
+        block((0.66, 0.52, 0.40), (-0.02, 0, 1.22), M["hull"], 0.82, parent=p)
+        for side in (-1, 1):
+            cyl(0.2, 0.2, 0.66, (-0.18, side * 0.44, 1.32), M["copper"], rot=lay, parent=p)
+            for x in (-0.51, 0.15):
+                ball(0.2, (x, side * 0.44, 1.32), M["copper"], scale=(0.5, 1, 1), parent=p)
+            for x in (-0.33, 0.0):
+                ring(0.205, 0.022, (x, side * 0.44, 1.32), M["black"], lay, p)
+            pipe([(0.18, side * 0.44, 1.32), (0.5, side * 0.3, 1.34), (0.66, side * 0.08, 1.2)], 0.045, M["dark"], p)
+        cyl(0.13, 0.13, 0.9, (0.74, 0, 1.18), M["dark"], rot=lay, parent=p)
+        for i in range(5):
+            cyl(0.18, 0.18, 0.045, (0.58 + i * 0.11, 0, 1.18), M["steel"], rot=lay, parent=p)
+        cyl(0.13, 0.26, 0.3, (1.38, 0, 1.18), M["yellow"], rot=lay, parent=p)
+        cyl(0.19, 0.19, 0.02, (1.54, 0, 1.18), M["warm"], rot=lay, parent=p, bevel=0)
+    else:  # lançador de mísseis
+        block((0.42, 0.42, 0.5), (-0.1, 0, 1.22), M["dark"], parent=p)
+        rack = bpy.data.objects.new("rack", None)
+        bpy.context.scene.collection.objects.link(rack)
+        rack.parent, rack.location, rack.rotation_euler = p, (-0.05, 0, 1.55), (0, math.radians(-24), 0)
+        for side in (-1, 1):
+            block((1.05, 0.46, 0.52), (0, side * 0.42, 0), M["yellow"], parent=rack)
+            box((0.16, 0.5, 0.56), (-0.3, side * 0.42, 0), M["dark"], 0.02, parent=rack)
+            for dy in (-0.11, 0.11):
+                for dz in (-0.12, 0.12):
+                    cyl(0.095, 0.095, 0.04, (0.53, side * 0.42 + dy, dz), M["black"], rot=lay, parent=rack)
+                    cyl(0.07, 0.07, 0.14, (0.58, side * 0.42 + dy, dz), M["white"], rot=lay, parent=rack)
+                    cyl(0.07, 0.0, 0.13, (0.71, side * 0.42 + dy, dz), M["red"], rot=lay, parent=rack)
+        ball(0.09, (-0.3, 0, 1.86), M["red"], parent=p)
+
+
+# --- Fontes de orbes -------------------------------------------------------------
+def rock(loc, size, m, seed):
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=4, radius=size)
+    for v in bm.verts:
+        d = v.co.normalized()
+        v.co *= 1.0 + 0.5 * noise.noise(d * 1.6 + Vector((seed * 5.0, 0, 0))) + 0.2 * noise.noise(d * 5.0)
+        v.co.z *= 0.65
+    return obj(bm, m, loc)
+
+
+def ore_node(M):
+    for i, (a, p) in enumerate(around(7, 0.62, 0.08)):
+        rock(p, 0.30 if i % 2 else 0.22, M["stone"], i)
+    rock((0, 0, 0.05), 0.5, M["stone"], 9)
+    crystal((0, 0, 0.1), 1.45, 0.25, (0.05, 0, 0), M["ice"])
+    for a, p in around(6, 0.34, 0.1, 0.5):
+        crystal(p, 0.55 + 0.35 * abs(math.sin(a * 2.3)), 0.13, (math.cos(a) * 0.6, math.sin(a) * 0.6, 0), M["ice"])
+    for a, p in around(9, 0.85, 0.08, 0.2):
+        crystal(p, 0.22, 0.05, (math.cos(a), math.sin(a), 0), M["ice"])
+
+
+def bio_node(M):
+    for i, (a, p) in enumerate(around(9, 0.82, 0.06)):
+        rock(p, 0.2, M["stone"], i)
+    ring(0.62, 0.11, (0, 0, 0.1), M["dark"])
+    ring(0.50, 0.03, (0, 0, 0.18), M["mint"])
+    for a, p in around(4, 0.72, 0.1, math.pi / 4):
+        pipe([p, (p[0] * 1.02, p[1] * 1.02, 0.55), (p[0] * 0.62, p[1] * 0.62, 0.82)], 0.065, M["steel"])
+        ball(0.075, (p[0] * 0.6, p[1] * 0.6, 0.83), M["mint"])
+    for a, p in around(11, 0.95, 0.04, 0.3):
+        for k in range(3):
+            tip = (p[0] * (1.12 + 0.06 * k), p[1] * (1.12 + 0.06 * k), 0.16 + 0.1 * k)
+            pipe([p, tip], 0.018, M["leaf"])
+            ball(0.07, tip, M["leaf"], scale=(1, 0.6, 0.35))
+
+
+# --- Criaturas ------------------------------------------------------------------
+# Coordenadas como no gerador antigo: (frente, altura, lado).
+def V(x, y, z=0.0):
+    return Vector((x, -z, y))
+
+
+def creature_data(kind):
+    text = open(os.path.join("data", "creatures", kind + ".tres"), encoding="utf8").read()
+    color = [float(v) for v in re.search(r"body_color = Color\(([^)]*)\)", text).group(1).split(",")[:3]]
+    return color, float(re.search(r"draw_radius = ([\d.]+)", text).group(1))
+
+
+def shade(color, factor):
+    return tuple(max(0.0, min(1.0, c * factor)) ** 2.2 for c in color)
+
+
+def chitin(name, color, rough=0.28, spots=0.55):
+    """Carapaça envernizada, com manchas e poros."""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    bsdf = nt.nodes["Principled BSDF"]
+    bsdf.inputs["Roughness"].default_value = rough
+    bsdf.inputs["Metallic"].default_value = 0.3
+    bsdf.inputs["Coat Weight"].default_value = 0.7
+    bsdf.inputs["Coat Roughness"].default_value = 0.08
+    coord = nt.nodes.new("ShaderNodeTexCoord")
+    tex = nt.nodes.new("ShaderNodeTexNoise")
+    tex.inputs["Scale"].default_value = 9
+    tex.inputs["Detail"].default_value = 5
+    nt.links.new(coord.outputs["Object"], tex.inputs["Vector"])
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.42
+    ramp.color_ramp.elements[0].color = (*[c * (1 - spots) for c in color], 1)
+    ramp.color_ramp.elements[1].position = 0.62
+    ramp.color_ramp.elements[1].color = (*color, 1)
+    nt.links.new(tex.outputs["Fac"], ramp.inputs["Fac"])
+    nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+    pores = nt.nodes.new("ShaderNodeTexVoronoi")
+    pores.inputs["Scale"].default_value = 38
+    nt.links.new(coord.outputs["Object"], pores.inputs["Vector"])
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.35
+    bump.inputs["Distance"].default_value = 0.03
+    nt.links.new(pores.outputs["Distance"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    return m
+
+
+def organic(parts, m, parent, voxel=0.014):
+    """Une elipsoides numa pele única e lisa. parts: (centro, raios) em (frente, altura, lado)."""
+    bm = bmesh.new()
+    for center, radius in parts:
+        made = bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1.0)["verts"]
+        c = V(*center)
+        for v in made:
+            v.co = c + Vector((v.co.x * radius[0], v.co.y * radius[2], v.co.z * radius[1]))
+    o = obj(bm, m, smooth=True, parent=parent)
+    mod = o.modifiers.new("r", "REMESH")
+    mod.mode, mod.voxel_size, mod.use_smooth_shade = "VOXEL", voxel, True
+    mod = o.modifiers.new("s", "SMOOTH")
+    mod.factor, mod.iterations = 0.6, 3
+    return o
+
+
+def limb(points, radii, m, parent):
+    """Membro liso que afina; cada ponto tem a própria espessura."""
+    curve = bpy.data.curves.new("l", "CURVE")
+    curve.dimensions, curve.bevel_depth, curve.use_fill_caps = "3D", 1.0, True
+    curve.bevel_resolution = 3
+    spline = curve.splines.new("POLY")
+    spline.points.add(len(points) - 1)
+    for p, co, r in zip(spline.points, points, radii):
+        p.co, p.radius = (*co, 1), r
+    curve.materials.append(m)
+    o = bpy.data.objects.new("l", curve)
+    o.parent = parent
+    bpy.context.scene.collection.objects.link(o)
+    return o
+
+
+def legs(pairs, length, spread, height, thick, phase, m, parent):
+    """Andar em trípode: metade apoia enquanto a outra avança."""
+    for i in range(pairs):
+        x = length + (-2 * length) * i / max(pairs - 1, 1)
+        for side in (-1.0, 1.0):
+            t = (phase + (i % 2) * 0.5 + (0.0 if side < 0 else 0.5)) % 1.0
+            stride, lift = length * 0.42, 0.0
+            if t < 0.6:
+                swing = stride - 2 * stride * t / 0.6
+            else:
+                u = (t - 0.6) / 0.4
+                swing = -stride + 2 * stride * u * u * (3 - 2 * u)
+                lift = math.sin(u * math.pi) * height * 0.6
+            splay = (i - (pairs - 1) * 0.5) * -length * 0.35
+            hip = V(x * 0.55, height, side * spread * 0.38)
+            foot = V(x + splay + swing, lift + thick * 0.4, side * spread * 1.08)
+            knee = hip.lerp(foot, 0.42) + V(0, height * 0.75 + lift * 0.3, side * spread * 0.12)
+            ankle = knee.lerp(foot, 0.72) + V(0, -height * 0.05, side * spread * 0.1)
+            limb([hip, hip.lerp(knee, 0.5), knee], [thick * 0.8, thick * 1.25, thick * 0.7], m, parent)
+            limb([knee, knee.lerp(ankle, 0.4), ankle], [thick * 0.75, thick * 0.9, thick * 0.4], m, parent)
+            limb([ankle, foot, foot + V(thick * 1.8, -thick * 0.3, side * thick * 0.8)], [thick * 0.45, thick * 0.35, 0.003], m, parent)
+            for joint, r in ((knee, 0.85), (ankle, 0.55)):
+                ball(thick * r, joint, m, parent=parent)
+            for k in (0.3, 0.55, 0.8):  # espinhos
+                base = knee.lerp(ankle, k)
+                limb([base, base + V(-thick * 0.7, thick * 1.3, side * thick * 0.5)], [thick * 0.22, 0.002], m, parent)
+
+
+def face(at, r, shell, black, eye, parent):
+    """Cabeça: crânio, olhos compostos e peças da boca (parte que não se mexe)."""
+    organic([(at, (r, r * 0.8, r * 0.9)), ((at[0] + r * 0.6, at[1] - r * 0.25, 0), (r * 0.55, r * 0.42, r * 0.55))], shell, parent, 0.01)
+    for side in (-1, 1):
+        e = V(at[0] + r * 0.55, at[1] + r * 0.28, side * r * 0.68)
+        ball(r * 0.36, e, eye, parent=parent)
+        ball(r * 0.08, e + V(r * 0.26, r * 0.22, side * r * 0.1), black, parent=parent)
+        limb([V(at[0] + r, at[1] - r * 0.45, side * r * 0.2), V(at[0] + r * 1.45, at[1] - r * 0.7, side * r * 0.1)], [r * 0.14, 0.004], black, parent)
+
+
+def jaws(at, r, size, phase, m, parent):
+    opening = 0.55 + 0.45 * math.sin(phase * math.tau + 1.0)
+    for side in (-1, 1):
+        a = V(at[0] + r * 0.8, at[1] - r * 0.35, side * r * 0.38)
+        b = a + V(size * 0.6, -size * 0.04, side * size * 0.45 * opening)
+        c = b + V(size * 0.45, 0, -side * size * 0.15)
+        d = c + V(size * 0.12, 0, -side * size * 0.42)
+        limb([a, b, c, d], [size * 0.17, size * 0.15, size * 0.09, 0.003], m, parent)
+        for k in (0.3, 0.7):
+            base = b.lerp(c, k)
+            limb([base, base + V(size * 0.03, 0, -side * size * 0.2)], [size * 0.06, 0.002], m, parent)
+
+
+def antennae(at, r, size, phase, m, parent):
+    for side in (-1, 1):
+        sway = math.sin(phase * math.tau + side) * size * 0.12
+        root = V(at[0] + r * 0.5, at[1] + r * 0.6, side * r * 0.3)
+        mid = root + V(size * 0.35, size * 0.55, side * size * 0.25)
+        tip = mid + V(size * 0.55, size * 0.05 + sway, side * size * 0.3)
+        limb([root, mid, tip], [0.015, 0.011, 0.003], m, parent)
+
+
+def wing(root, length, width, side, flap, m, vein, parent):
+    base = V(*root)
+    along = V(-math.cos(flap) * 0.8, math.sin(flap), side * math.cos(flap) * 0.6).normalized()
+    across = along.cross(Vector((0, 0, 1))).normalized() * width
+    bm = bmesh.new()
+    outline = [bm.verts.new(base + along * (length * 2.0 * i / 12) + across * math.sin(math.pi * i / 12) ** 0.6 * k)
+               for k, rng_ in ((1, range(13)), (-0.55, range(11, 0, -1))) for i in rng_]
+    bm.faces.new(outline)
+    obj(bm, m, parent=parent)
+    for k in (-0.3, 0.15, 0.6):
+        limb([base, base + along * length * 1.1 + across * k, base + along * length * 1.85 + across * k * 0.3], [0.008, 0.005, 0.002], vein, parent)
+
+
+def make_creature(kind):
+    """Devolve a função que monta uma pose (fase 0..1). O corpo fixo é montado uma vez só."""
+    color, radius = creature_data(kind)
+    skin = chitin("skin", shade(color, 0.95))
+    deep = chitin("deep", shade(color, 0.38), 0.32, 0.4)
+    light = chitin("light", shade(color, 1.3), 0.2, 0.35)
+    black = chitin("black", (0.006, 0.004, 0.006), 0.15, 0.0)
+    horn = chitin("horn", (0.72, 0.58, 0.32), 0.3, 0.45)
+    membrane = mat_glass("wing", (0.55, 0.80, 1.0), 0.06)
+
+    def glow(name, c, strength=1.4):
+        return mat(name, c, glow=strength)
+
+    scene = bpy.context.scene
+    body = bpy.data.objects.new("body", None)
+    scene.collection.objects.link(body)
+    b = body
+
+    if kind == "infiltrator":
+        eye = glow("eye", (1.0, 0.55, 0.01))
+        organic([((-0.06 - i * 0.07, 0.2 + i * 0.004, 0), (0.07 - i * 0.008, 0.06 - i * 0.006, 0.075 - i * 0.009)) for i in range(6)], skin, b, 0.01)
+        organic([((0.09, 0.23, 0), (0.12, 0.07, 0.07)), ((0.17, 0.25, 0), (0.06, 0.05, 0.04)), ((0.23, 0.29, 0), (0.05, 0.04, 0.035))], light, b, 0.01)
+        head = (0.28, 0.31, 0)
+        face(head, 0.072, skin, black, eye, b)
+        spec = (3, 0.24, 0.30, 0.14, 0.022)
+        head_r, jaw, ant = 0.072, 0.07, 0.24
+    elif kind == "raider":
+        eye = glow("eye", (1.0, 0.40, 0.004))
+        for side in (-1, 1):
+            organic([((-0.13, 0.26, side * 0.095), (0.24, 0.14, 0.125)), ((-0.24, 0.24, side * 0.08), (0.15, 0.12, 0.10))], skin, b)
+            for k in range(4):
+                ball(0.022, V(-0.28 + k * 0.1, 0.385 - abs(k - 1.5) * 0.02, side * 0.14), horn, parent=b)
+        organic([((-0.1, 0.2, 0), (0.26, 0.11, 0.2)), ((0.13, 0.25, 0), (0.12, 0.11, 0.17))], deep, b)
+        head = (0.29, 0.22, 0)
+        face(head, 0.095, light, black, eye, b)
+        spec = (3, 0.26, 0.35, 0.13, 0.03)
+        head_r, jaw, ant = 0.095, 0.21, 0.14
+    elif kind == "brute":
+        eye = glow("eye", (1.0, 0.14, 0.004))
+        for side in (-1, 1):
+            organic([((-0.16, 0.45, side * 0.11), (0.3, 0.2, 0.16)), ((-0.3, 0.4, side * 0.09), (0.2, 0.18, 0.13))], skin, b, 0.018)
+        organic([((-0.12, 0.34, 0), (0.33, 0.14, 0.22)), ((0.19, 0.43, 0), (0.18, 0.2, 0.23))], deep, b, 0.018)
+        head = (0.39, 0.35, 0)
+        face(head, 0.125, deep, black, eye, b)
+        limb([V(0.46, 0.4), V(0.62, 0.5), V(0.7, 0.66), V(0.66, 0.84)], [0.08, 0.06, 0.035, 0.004], horn, b)
+        limb([V(0.62, 0.5), V(0.76, 0.56)], [0.035, 0.003], horn, b)
+        limb([V(0.24, 0.58), V(0.34, 0.72), V(0.46, 0.75)], [0.07, 0.04, 0.003], horn, b)
+        for side in (-1, 1):
+            for k in range(3):
+                limb([V(-k * 0.13, 0.62 - k * 0.035, side * 0.16), V(-0.07 - k * 0.14, 0.74 - k * 0.05, side * 0.23)], [0.035, 0.003], horn, b)
+        spec = (3, 0.3, 0.42, 0.21, 0.058)
+        head_r, jaw, ant = 0.125, 0.18, 0.0
+    elif kind == "armored":
+        eye = glow("eye", (1.0, 0.03, 0.006))
+        spot = glow("spot", (0.01, 0.45, 1.0))
+        organic([((-0.04, 0.18, 0), (0.34, 0.1, 0.22))], deep, b)
+        for i in range(6):
+            k = 1.0 - abs(i - 2.3) * 0.085
+            x = 0.24 - i * 0.11
+            organic([((x, 0.22, 0), (0.09, 0.21 * k, 0.3 * k))], skin, b, 0.012)
+            limb([V(x - 0.04, 0.22 + 0.21 * k * math.cos(a / 10), 0.3 * k * math.sin(a / 10)) for a in range(-16, 17, 2)], [0.013] * 17, horn, b)
+            ball(0.024, V(x, 0.22 + 0.215 * k, 0), spot, parent=b)
+            for side in (-1, 1):
+                limb([V(x, 0.14, side * 0.27 * k), V(x - 0.05, 0.1, side * 0.37 * k)], [0.03, 0.002], deep, b)
+        head = (0.39, 0.19, 0)
+        face(head, 0.1, light, black, eye, b)
+        spec = (4, 0.29, 0.34, 0.1, 0.032)
+        head_r, jaw, ant = 0.1, 0.08, 0.2
+    elif kind == "predator":
+        eye = glow("eye", (1.0, 0.004, 0.22))
+        for i in range(6):
+            a = i / 6.0
+            w = 1.0 - abs(a - 0.3) * 0.7
+            organic([((-0.2 - 0.34 * a, 0.34 + math.sin(a * math.pi * 0.8) * 0.16, 0), (0.06 * w + 0.012, 0.09 * w, 0.1 * w))], skin if i % 2 == 0 else black, b, 0.009)
+        limb([V(-0.53, 0.40), V(-0.62, 0.36), V(-0.70, 0.26)], [0.035, 0.018, 0.001], horn, b)
+        limb([V(-0.2, 0.34), V(-0.08, 0.31), V(0.02, 0.32)], [0.03, 0.022, 0.036], black, b)
+        organic([((0.11, 0.33, 0), (0.14, 0.11, 0.11)), ((0.2, 0.36, 0), (0.07, 0.06, 0.06))], deep, b, 0.01)
+        for side in (-1, 1):
+            for k in range(4):
+                limb([V(0.17 - k * 0.07, 0.42, side * 0.06), V(0.12 - k * 0.09, 0.54, side * 0.1)], [0.016, 0.001], light, b)
+        head = (0.31, 0.36, 0)
+        face(head, 0.105, skin, black, eye, b)
+        spec = (3, 0.29, 0.32, 0.2, 0.026)
+        head_r, jaw, ant = 0.105, 0.14, 0.22
+    else:  # adaptive: inseto cristalino
+        eye = glow("eye", (0.006, 0.8, 1.0))
+        gem = mat_glass("gem", shade(color, 1.4), 0.5)
+        organic([((-0.08, 0.26, 0), (0.22, 0.13, 0.19)), ((-0.24, 0.25, 0), (0.12, 0.09, 0.12)), ((-0.33, 0.24, 0), (0.07, 0.06, 0.08))], skin, b)
+        for i in range(9):
+            a = math.tau * i / 9.0 + 0.3
+            at = V(math.cos(a) * 0.14 - 0.08, 0.34, math.sin(a) * 0.13)
+            lean = V(math.cos(a), 0, math.sin(a)) * 0.9
+            n = len(scene.collection.objects)
+            crystal(at, 0.15 + (i % 3) * 0.07, 0.042, lean, gem)
+            for o in list(scene.collection.objects)[n:]:
+                o.parent = b
+        ball(0.075, V(-0.08, 0.43), glow("core", (1.0, 0.75, 0.15), 2.0), parent=b)
+        head = (0.19, 0.27, 0)
+        face(head, 0.095, light, black, eye, b)
+        spec = (3, 0.24, 0.34, 0.13, 0.028)
+        head_r, jaw, ant = 0.095, 0.1, 0.2
+
+    root = bpy.data.objects.new("root", None)
+    scene.collection.objects.link(root)
+    body.parent = root
+    root.scale = (0.75 + radius / 22.0,) * 3
+    moving = []
+
+    def pose(direction, phase):
+        for o in moving:
+            data = o.data
+            bpy.data.objects.remove(o)
+            (bpy.data.meshes if isinstance(data, bpy.types.Mesh) else bpy.data.curves).remove(data)
+        moving.clear()
+        before = set(scene.collection.objects)
+        legs(*spec, phase, deep, root)
+        jaws(head, head_r, jaw, phase, black, body)
+        if ant:
+            antennae(head, head_r, ant, phase, black, body)
+        if kind in ("infiltrator", "predator"):
+            big = kind == "predator"
+            flap = (0.35 if big else 0.25) + (0.45 if big else 0.35) * math.sin(phase * math.tau * 2.0)
+            for side in (-1, 1):
+                wing((0.1, 0.43, side * 0.05) if big else (0.05, 0.3, side * 0.04), 0.26 if big else 0.19, 0.1 if big else 0.075, side, flap, membrane, deep, body)
+        moving.extend(set(scene.collection.objects) - before)
+        body.location.z = math.sin(phase * math.tau * 2.0) * 0.012
+        root.rotation_euler.z = -direction * math.tau / 8
+
+    return pose
+
+
+def creatures(wanted):
+    for kind in ("infiltrator", "raider", "brute", "armored", "predator", "adaptive"):
+        if not wanted(kind):
+            continue
+        scene = reset()
+        scene.cycles.samples = 24
+        scene.render.use_persistent_data = True
+        camera(scene, 200, 190, 138)
+        random.seed(3)
+        pose = make_creature(kind)
+        for d in range(8):
+            for f in range(10):
+                if PREVIEW and (d, f) != (0, 2):
+                    continue
+                pose(d, f / 10.0)
+                shot("creature_%s_%d_%d" % (kind, d, f))
+
+
+PREVIEW = "preview" in sys.argv
+
+
+# --- Terreno ---------------------------------------------------------------------
+# Coordenadas de grade (gx, gy) -> Blender (gx, -gy, altura). Mesmas 6 imagens do jogo.
+WORLD = (4608.0, 2592.0)
+WORLD_PPU = PPU * 0.5
+TILES = (3, 2)
+TILE_PX = (2058, 1736)
+
+
+class Route:
+    def __init__(self):
+        text = open(os.path.join("data", "map", "planet_01_map.tres"), encoding="utf8").read()
+        line = re.search(r"^waypoints = .*$", text, re.M).group(0)
+        points = [(int(x), int(y)) for x, y in re.findall(r"Vector2i\((-?\d+), (-?\d+)\)", line)]
+        ext = int(re.search(r"route_extension_cells = (\d+)", text).group(1))
+        self.grid = 32
+
+        def step(a, b):
+            return ((b[0] > a[0]) - (b[0] < a[0]), (b[1] > a[1]) - (b[1] < a[1]))
+
+        d_in, d_out = step(points[0], points[1]), step(points[-2], points[-1])
+        points = ([(points[0][0] - d_in[0] * 40, points[0][1] - d_in[1] * 40)] + points +
+                  [(points[-1][0] + d_out[0] * 40, points[-1][1] + d_out[1] * 40)])
+        # corredor de 4 blocos: c-1 .. c+2, centro em c + 0,5
+        self.points = [(x + 0.5, y + 0.5) for x, y in points]
+
+    def distance(self, x, y):
+        """Blocos até a borda do caminho; negativo dentro dele."""
+        best = 1e9
+        for (ax, ay), (bx, by) in zip(self.points, self.points[1:]):
+            dx = x - min(max(x, min(ax, bx)), max(ax, bx))
+            dy = y - min(max(y, min(ay, by)), max(ay, by))
+            best = min(best, max(abs(dx), abs(dy)))
+        return best - 2.0
+
+    def outside(self, x, y):
+        """Blocos fora da área jogável (negativo dentro)."""
+        return max(-0.5 - x, x - (self.grid - 0.5), -0.5 - y, y - (self.grid - 0.5))
+
+
+def smooth01(a, b, v):
+    t = min(max((v - a) / (b - a), 0.0), 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def ground_height(route, x, y):
+    n = noise.noise
+    d = route.distance(x, y)
+    far = smooth01(2.0, 10.0, route.outside(x, y)) * smooth01(1.0, 5.0, d)
+    h = far * (1.3 + 2.0 * max(0.0, n((x * 0.07, y * 0.07, 2.0))) + 0.5 * n((x * 0.25, y * 0.25, 5.0)))
+    h += 0.02 * n((x * 0.9, y * 0.9, 0.0))
+    h += 0.10 * math.exp(-((d - 0.35) ** 2) * 9.0)  # beirada do caminho
+    h -= 0.06 * smooth01(0.3, -0.5, d)
+    return h
+
+
+def terrain_material():
+    m = bpy.data.materials.new("terrain")
+    m.use_nodes = True
+    nt = m.node_tree
+    link = nt.links.new
+    bsdf = nt.nodes["Principled BSDF"]
+    bsdf.inputs["Roughness"].default_value = 0.95
+    bsdf.inputs["Specular IOR Level"].default_value = 0.15
+    coord = nt.nodes.new("ShaderNodeTexCoord")
+
+    def mapped(scale, angle):
+        node = nt.nodes.new("ShaderNodeMapping")
+        node.inputs["Scale"].default_value = (scale,) * 3
+        node.inputs["Rotation"].default_value = (0, 0, angle)
+        link(coord.outputs["Object"], node.inputs["Vector"])
+        return node.outputs["Vector"]
+
+    def image(name, file, vector, data=False):
+        node = nt.nodes.new("ShaderNodeTexImage")
+        node.image = bpy.data.images.load(os.path.join(TEX, name, file), check_existing=True)
+        if data:
+            node.image.colorspace_settings.name = "Non-Color"
+        link(vector, node.inputs["Vector"])
+        return node.outputs["Color"]
+
+    def noise_mask(scale, low, high, detail=6):
+        tex = nt.nodes.new("ShaderNodeTexNoise")
+        tex.inputs["Scale"].default_value = scale
+        tex.inputs["Detail"].default_value = detail
+        link(coord.outputs["Object"], tex.inputs["Vector"])
+        ramp = nt.nodes.new("ShaderNodeMapRange")
+        ramp.inputs["From Min"].default_value = low
+        ramp.inputs["From Max"].default_value = high
+        link(tex.outputs["Fac"], ramp.inputs["Value"])
+        return ramp.outputs["Result"]
+
+    def mix(a, b, factor, mode="MIX"):
+        node = nt.nodes.new("ShaderNodeMixRGB")
+        node.blend_type = mode
+        for socket, value in (("Color1", a), ("Color2", b), ("Fac", factor)):
+            if isinstance(value, (int, float)):
+                node.inputs[socket].default_value = value
+            elif isinstance(value, tuple):
+                node.inputs[socket].default_value = (*value, 1)
+            else:
+                link(value, node.inputs[socket])
+        return node.outputs["Color"]
+
+    def photo(name, tint, scale=0.23):
+        # duas amostras giradas, alternadas por ruído, escondem a repetição
+        both = mix(image(name, "color.jpg", mapped(scale, 0.0)), image(name, "color.jpg", mapped(scale * 0.71, 0.66)), noise_mask(0.13, 0.42, 0.58))
+        return mix(both, tint, 1.0, "MULTIPLY")
+
+    def math_node(op, a, b):
+        node = nt.nodes.new("ShaderNodeMath")
+        node.operation = op
+        for i, value in enumerate((a, b)):
+            if isinstance(value, (int, float)):
+                node.inputs[i].default_value = value
+            else:
+                link(value, node.inputs[i])
+        return node.outputs["Value"]
+
+    color = mix(photo("Ground037", (0.40, 0.40, 0.33)), photo("Grass004", (0.30, 0.42, 0.30)), noise_mask(0.11, 0.44, 0.60))
+    color = mix(color, photo("Moss002", (0.22, 0.34, 0.30)), noise_mask(0.075, 0.50, 0.62))
+    color = mix(color, photo("Gravel023", (0.16, 0.15, 0.13), 0.3), noise_mask(0.09, 0.66, 0.74))
+    attr = nt.nodes.new("ShaderNodeAttribute")
+    attr.attribute_name = "path"  # distância à borda do caminho, em blocos
+    wobbled = math_node("ADD", attr.outputs["Fac"], math_node("MULTIPLY", math_node("SUBTRACT", noise_mask(0.9, 0.0, 1.0), 0.5), 1.1))
+    road = nt.nodes.new("ShaderNodeMapRange")
+    road.inputs["From Min"].default_value = -0.15
+    road.inputs["From Max"].default_value = 0.35
+    road.inputs["To Min"].default_value = 1.0
+    road.inputs["To Max"].default_value = 0.0
+    link(wobbled, road.inputs["Value"])
+    earth = photo("Ground103", (0.95, 0.66, 0.42), 0.26)
+    earth = mix(earth, photo("Gravel023", (0.45, 0.33, 0.22), 0.45), noise_mask(0.35, 0.55, 0.68))
+    earth = mix(earth, (0.55, 0.45, 0.38), noise_mask(0.55, 0.48, 0.66), "MULTIPLY")
+    color = mix(color, earth, road.outputs["Result"])
+    color = mix(color, (0.62, 0.66, 0.72), noise_mask(0.035, 0.45, 0.62), "MULTIPLY")
+    link(color, bsdf.inputs["Base Color"])
+    bump = nt.nodes.new("ShaderNodeNormalMap")
+    bump.inputs["Strength"].default_value = 1.5
+    link(image("Ground037", "normalgl.jpg", mapped(0.23, 0.0), True), bump.inputs["Color"])
+    link(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    return m
+
+
+def mesh_of(build):
+    """Gera uma malha-modelo (para repetir por instância) a partir de um bmesh."""
+    bm = bmesh.new()
+    mats = build(bm)
+    mesh = bpy.data.meshes.new("proto")
+    bm.to_mesh(mesh)
+    bm.free()
+    for m in mats:
+        mesh.materials.append(m)
+    return mesh
+
+
+def instance(mesh, loc, scale, rz, tilt=0.0):
+    o = bpy.data.objects.new("i", mesh)
+    bpy.context.scene.collection.objects.link(o)
+    o.location, o.scale = loc, (scale,) * 3
+    o.rotation_euler = (random.uniform(-tilt, tilt), random.uniform(-tilt, tilt), rz)
+    return o
+
+
+def leaf(bm, at, direction, length, width, index):
+    d = direction.normalized()
+    side = d.orthogonal().normalized() * width
+    tip = at + d * length
+    mid = at + d * length * 0.5
+    face = bm.faces.new([bm.verts.new(p) for p in (at, mid + side, tip, mid - side)])
+    face.material_index = index
+
+
+def rand_dir():
+    return Vector((random.gauss(0, 1), random.gauss(0, 1), random.gauss(0, 1))).normalized()
+
+
+def prototypes():
+    greens = [mat("g%d" % i, c, 0.0, 0.5) for i, c in enumerate(((0.035, 0.12, 0.02), (0.08, 0.17, 0.025), (0.02, 0.10, 0.07), (0.16, 0.06, 0.18)))]
+    bark = mat("bark", (0.35, 0.27, 0.2), 0.0, 0.9, "Bark012", 1.5)
+    stone = mat("boulder", (0.34, 0.33, 0.31), 0.0, 0.92, "Rock058", 0.9)
+    mossy = mat("mossy", (0.26, 0.40, 0.24), 0.0, 0.95, "Moss002", 1.6)
+
+    def tuft(tone):
+        def build(bm):
+            for _ in range(34):
+                a, lean = random.uniform(0, math.tau), random.uniform(0.3, 1.0)
+                h, w = random.uniform(0.18, 0.42), 0.017
+                d = Vector((math.cos(a), math.sin(a), 0))
+                side = Vector((-d.y, d.x, 0)) * w
+                base = d * random.uniform(0, 0.09)
+                mid = base + d * h * lean * 0.35 + Vector((0, 0, h * 0.7))
+                tip = base + d * h * lean + Vector((0, 0, h * (1.0 - lean * 0.35)))
+                v = [bm.verts.new(p) for p in (base - side, base + side, mid + side * 0.7, mid - side * 0.7, tip)]
+                bm.faces.new(v[:4])
+                bm.faces.new((v[3], v[2], v[4]))
+            return [greens[tone]]
+        return build
+
+    def bush(tone):
+        def build(bm):
+            for _ in range(260):
+                d = rand_dir()
+                d.z = abs(d.z)
+                leaf(bm, d * random.uniform(0.15, 0.55), d + rand_dir() * 0.7, 0.17, 0.055, 0)
+            return [greens[tone]]
+        return build
+
+    def tree(tone):
+        def build(bm):
+            made = bmesh.ops.create_cone(bm, cap_ends=True, segments=10, radius1=0.17, radius2=0.07, depth=2.0)["verts"]
+            bmesh.ops.translate(bm, verts=made, vec=(0, 0, 1.0))
+            for _ in range(11):
+                c = Vector((random.uniform(-0.8, 0.8), random.uniform(-0.8, 0.8), random.uniform(1.6, 2.8)))
+                for _ in range(230):
+                    d = rand_dir()
+                    leaf(bm, c + d * random.uniform(0.2, 0.55), d + rand_dir(), 0.2, 0.07, 1)
+            return [bark, greens[tone]]
+        return build
+
+    def boulder(seed, m):
+        def build(bm):
+            bmesh.ops.create_icosphere(bm, subdivisions=4, radius=1.0)
+            for v in bm.verts:
+                d = v.co.normalized()
+                v.co *= 1.0 + 0.55 * noise.noise(d * 1.4 + Vector((seed * 6.0, 0, 0))) + 0.22 * noise.noise(d * 4.5)
+                v.co.z *= 0.72
+            return [m]
+        return build
+
+    return dict(
+        tuft=[mesh_of(tuft(i)) for i in range(3)],
+        bush=[mesh_of(bush(i)) for i in (0, 1, 2, 3)],
+        tree=[mesh_of(tree(i)) for i in (0, 1, 2)] + [mesh_of(tree(0))],
+        rock=[mesh_of(boulder(i, stone)) for i in range(4)] + [mesh_of(boulder(7, mossy))],
+    )
+
+
+def build_terrain(route):
+    step, lo, hi = 0.28, -56.0, 88.0
+    n = int((hi - lo) / step)
+    bm = bmesh.new()
+    rows = []
+    for j in range(n + 1):
+        gy = lo + j * step
+        rows.append([bm.verts.new((lo + i * step, -gy, ground_height(route, lo + i * step, gy))) for i in range(n + 1)])
+    for j in range(n):
+        for i in range(n):
+            bm.faces.new((rows[j][i], rows[j + 1][i], rows[j + 1][i + 1], rows[j][i + 1]))
+    mesh = bpy.data.meshes.new("ground")
+    bm.to_mesh(mesh)
+    bm.free()
+    attr = mesh.attributes.new("path", "FLOAT", "POINT")
+    attr.data.foreach_set("value", [route.distance(v.co.x, -v.co.y) for v in mesh.vertices])
+    mesh.materials.append(terrain_material())
+    ground = bpy.data.objects.new("ground", mesh)
+    bpy.context.scene.collection.objects.link(ground)
+    for p in mesh.polygons:
+        p.use_smooth = True
+
+    random.seed(20261226)
+    lib = prototypes()
+
+    def put(kind, gx, gy, scale, sink=0.0, tilt=0.0):
+        instance(random.choice(lib[kind]), (gx, -gy, ground_height(route, gx, gy) - sink), scale, random.uniform(0, math.tau), tilt)
+
+    def point(low=-48.0, high=80.0):
+        return random.uniform(low, high), random.uniform(low, high)
+
+    # capim em moitas: ralo e baixo onde se constrói, farto fora
+    for _ in range(9000):
+        gx, gy = point()
+        inside = route.outside(gx, gy) < 0
+        if inside and (noise.noise((gx * 0.16, gy * 0.16, 9.0)) < 0.12 or random.random() < 0.45):
+            continue
+        for _ in range(random.randint(2, 7)):
+            x, y = gx + random.gauss(0, 0.45), gy + random.gauss(0, 0.45)
+            if route.distance(x, y) > 0.35:
+                put("tuft", x, y, random.uniform(0.35, 0.75) if inside else random.uniform(0.7, 1.5))
+    # pedrinhas, também sobre o caminho
+    for _ in range(9000):
+        gx, gy = point(-20.0, 52.0)
+        put("rock", gx, gy, random.uniform(0.025, 0.09), 0.0, 0.5)
+    for _ in range(1500):
+        gx, gy = point()
+        d = route.distance(gx, gy)
+        if 0.1 < d < 0.8:  # pedras na beirada do caminho
+            put("rock", gx, gy, random.uniform(0.12, 0.3), 0.03, 0.4)
+    # arbustos, árvores e rochedos só fora da área jogável
+    for _ in range(5200):
+        gx, gy = point()
+        o = route.outside(gx, gy)
+        if o > 0.8 and route.distance(gx, gy) > 1.2:
+            put("bush", gx, gy, random.uniform(0.5, 1.2))
+    for _ in range(2600):
+        gx, gy = point()
+        o = route.outside(gx, gy)
+        if o > 3.0 and route.distance(gx, gy) > 2.5 and noise.noise((gx * 0.09, gy * 0.09, 4.0)) > -0.15:
+            put("tree", gx, gy, random.uniform(0.6, 1.15), 0.1)
+    # muralha de rochas acompanhando a borda da área
+    for side in range(4):
+        t = -3.0
+        while t < 35.0:
+            edge = random.uniform(1.6, 3.2)
+            gx, gy = ((t, -edge), (31 + edge, t), (t, 31 + edge), (-edge, t))[side]
+            t += random.uniform(0.7, 1.3)
+            if route.distance(gx, gy) > 1.6:
+                put("rock", gx, gy, random.uniform(0.7, 1.7), 0.35, 0.25)
+    for _ in range(700):
+        gx, gy = point()
+        if route.outside(gx, gy) > 3.0 and route.distance(gx, gy) > 2.5:
+            put("rock", gx, gy, random.uniform(0.4, 1.3), 0.2, 0.3)
+
+
+def terrain(wanted):
+    import numpy as np
+    out = os.path.join(OUT, "..", "terrain")
+    scene = reset()
+    scene.cycles.samples = 40
+    scene.render.use_persistent_data = True
+    scene.render.film_transparent = False
+    scene.view_settings.exposure = 0.2
+    build_terrain(Route())
+    tile = (WORLD[0] / TILES[0], WORLD[1] / TILES[1])
+    scale = TILE_PX[0] / tile[0]
+    pad = 24
+    w, h = TILE_PX[0] + pad * 2, TILE_PX[1] + pad * 2
+    camera(scene, w, h, h * 0.5)
+    cam = scene.camera
+    cam.data.ortho_scale = (w / scale) / WORLD_PPU
+    cam.data.clip_end = 1000
+    origin = (0.0 - WORLD[0] / 2, 496.0 - WORLD[1] / 2)  # centro da grade na tela: (0, 496)
+    for y in range(TILES[1]):
+        for x in range(TILES[0]):
+            name = "terrain_%d_%d" % (x, y)
+            if not wanted(name):
+                continue
+            mx, my = origin[0] + tile[0] * (x + 0.5), origin[1] + tile[1] * (y + 0.5)
+            gx, gy = (mx / 32 + my / 16) * 0.5, (my / 16 - mx / 32) * 0.5
+            cam.location = Vector((gx, -gy, 0)) + BACK * 200
+            path = os.path.join(out, name + ".png")
+            scene.render.filepath = path
+            bpy.ops.render.render(write_still=True)
+            img = bpy.data.images.load(path)
+            px = np.empty(w * h * 4, np.float32)
+            img.pixels.foreach_get(px)
+            cut = px.reshape(h, w, 4)[pad:h - pad, pad:w - pad]
+            final = bpy.data.images.new(name, TILE_PX[0], TILE_PX[1], alpha=False)
+            final.pixels.foreach_set(cut.ravel())
+            final.filepath_raw, final.file_format = path, "PNG"
+            final.save()
+            bpy.data.images.remove(img)
+            bpy.data.images.remove(final)
+
+
+# --- Lote --------------------------------------------------------------------
+def save_faded():
+    """Desfaz a sombra antes da borda da imagem, para não sair cortada em linha reta."""
+    import numpy as np
+    path = bpy.context.scene.render.filepath
+    img = bpy.data.images.load(path)
+    w, h = img.size
+    px = np.empty(w * h * 4, np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(h, w, 4)
+    x, y = np.arange(w), np.arange(h)
+    edge = np.minimum(np.minimum(x, w - 1 - x)[None, :], np.minimum(y, h - 1 - y)[:, None])
+    px[..., 3] *= np.clip((edge - 1) / 26.0, 0.0, 1.0)
+    img.pixels.foreach_set(px.ravel())
+    img.filepath_raw, img.file_format = path, "PNG"
+    img.save()
+    bpy.data.images.remove(img)
+
+
+def shot(name):
+    bpy.context.scene.render.filepath = os.path.join(OUT, name + ".png")
+    bpy.ops.render.render(write_still=True)
+
+
+def sprite(name, build, size=(340, 420), anchor_y=320, shadow=1.85, scale=1.0):
+    scene = reset()
+    scene.cycles.samples = 64
+    camera(scene, size[0], size[1], anchor_y)
+    build(materials())
+    if scale != 1.0:
+        root = bpy.data.objects.new("root", None)
+        scene.collection.objects.link(root)
+        for o in list(scene.collection.objects):
+            if o.parent is None and o.type in ("MESH", "CURVE", "EMPTY") and o != root:
+                o.parent = root
+        root.scale = (scale,) * 3
+    if shadow:
+        catcher(shadow)
+    shot(name)
+    if shadow:
+        save_faded()
+
+
+TOWERS = ("machine_gun", "laser", "flamethrower", "missile_launcher")
+
+
+def run(args):
+    os.makedirs(OUT, exist_ok=True)
+    only = [a[5:] for a in args if a.startswith("only:")]
+    wanted = lambda name: not only or any(o in name for o in only)
+    if "buildings" in args:
+        jobs = {t: (lambda M, t=t: tower_base(M, t)) for t in TOWERS}
+        jobs.update({f.__name__: f for f in (ore_extractor, biomass_producer, generator, research_center, matter_converter, space_elevator, recovery_station)})
+        for name, build in jobs.items():
+            if wanted(name):
+                sprite("building_" + name, build)
+    if "turrets" in args:
+        for kind in TOWERS:
+            for d in range(16):
+                if wanted("%s_%d" % (kind, d)):
+                    sprite("turret_%s_%d" % (kind, d), lambda M: turret(M, kind, d), shadow=0)
+    if "props" in args:
+        sprite("prop_ore_node", ore_node, (230, 260), 200, 1.15)
+        sprite("prop_bio_node", bio_node, (230, 260), 200, 1.15)
+    if "creatures" in args:
+        creatures(wanted)
+    if "terrain" in args:
+        terrain(wanted)
+    print("arte pronta")
+
+
+run(sys.argv[sys.argv.index("--") + 2:])
