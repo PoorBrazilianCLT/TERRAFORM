@@ -45,7 +45,7 @@ Não rode `tools/art/render_sprites.gd` nem `render_terrain.gd`: são os gerador
 O terreno, o metal das construções e as molduras dos menus usam texturas do [ambientCG](https://ambientcg.com), licença CC0 1.0 (uso livre, sem exigir crédito). Os originais não vão para o repositório: para gerar a arte de novo, rode antes `python tools/art/download_textures.py`.
 
 ### Sons e música
-Originais, gerados por `tools/audio/make_audio.py` (`python tools/audio/make_audio.py`). Os botões "Música" e "Sons" ficam no painel de ondas.
+Composições originais (`tools/audio/songs`) com o SoundFont MuseScore General (MIT) e efeitos do catálogo plinkfx. Para gerar de novo (precisa de FluidSynth, FFmpeg, Node, mido e do plugin tgma-audio): `python tools/audio/make_audio.py <pasta scripts do plugin>`. Os botões "Música" e "Sons" ficam no painel de ondas.
 
 ### Gerar o app Android (teste)
 Precisa dos modelos de exportação do Godot 4.8, do JDK 17 e do Android SDK (platform-tools, build-tools 36.1.0, platforms android-36). Informe os caminhos em **Editor > Configurações do Editor > Exportação > Android** e use **Projeto > Exportar > Android**. A configuração está em `export_presets.cfg`; o identificador `com.terraform.jogo` é provisório. O app gerado assim é só para teste, não para loja.
