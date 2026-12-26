@@ -377,7 +377,7 @@ func advance(delta: float) -> void:
 		if service is MatterConverter:
 			service.advance(delta, stock, economy.config, operational, inst.level)
 		elif service is SpaceElevator:
-			service.advance(delta, economy.config, operational)
+			service.advance(delta, economy.config, operational, inst.level)
 
 
 ## Progresso da fase atual, de 0.0 a 1.0. Não altera nenhum estado.

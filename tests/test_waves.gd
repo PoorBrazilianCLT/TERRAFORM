@@ -216,6 +216,17 @@ func _test_theft_and_quick_send() -> void:
 	building.advance(20.0)
 	await process_frame
 	_check(not hud.send_button("ore").disabled, "com elevador o envio rápido liga")
+	_check(not hud.convert_panel().visible, "sem conversor o painel dele não aparece")
+	for cell: Vector2i in [Vector2i(0, 2), Vector2i(2, 1)]:
+		_check(building.place_module(cell, "matter_converter") == "", "constrói o conversor")
+	building.advance(20.0)
+	await process_frame
+	_check(hud.convert_panel().visible, "com conversor o painel aparece")
+	hud.convert_button("ore").pressed.emit()
+	hud.convert_button("biomass").pressed.emit()
+	var queues: Array = building.installations.filter(func(i): return i.type_id == "matter_converter").map(
+		func(i): return building.service_for(i.id).queue.size())
+	_check(queues == [1, 1], "os toques se dividem entre os conversores (recebido %s)" % [queues])
 	var before: int = building.stock["ore"]
 	hud.send_button("ore").pressed.emit()
 	_check(game.audio.last_played == "send", "o envio toca o som")

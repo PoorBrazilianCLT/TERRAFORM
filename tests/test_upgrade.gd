@@ -148,4 +148,4 @@ func _test_queue_resumes_after_upgrade() -> void:
 	_check(m.ship_stock["ore"] == 10, "fila continua após a evolução")
 	m.elevator_send_by_id(elevator.id, "ore")
 	m.advance(5.0)
-	_check(m.ship_stock["ore"] == 25, "elevador N2 envia lotes de 15")
+	_check(m.ship_stock["ore"] == 20, "elevador N2 envia 10 em 5 s")

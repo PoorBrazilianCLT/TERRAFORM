@@ -61,6 +61,7 @@ func _ready() -> void:
 		call_deferred("_bind_feedback")
 		if _hud != null:
 			_hud.quick_send.connect(quick_send)
+			_hud.quick_convert.connect(quick_convert)
 		if _menu != null:
 			_menu.action_chosen.connect(_on_action_chosen)
 			_menu.closed.connect(_on_menu_closed)
@@ -418,6 +419,21 @@ func quick_send(resource: String) -> void:
 			_report(err, "Lote de %s na fila." % ConstructionConfig.RESOURCE_LABELS[resource])
 			return
 	_report("not_elevator")
+
+
+## Conversão rápida: o lote vai para o conversor ativo com a menor fila.
+func quick_convert(resource: String) -> void:
+	var best: Installation = null
+	for inst in manager.installations:
+		var service = manager.service_for(inst.id)
+		if service is MatterConverter and inst.state == Installation.State.ACTIVE:
+			if best == null or service.queue.size() < manager.service_for(best.id).queue.size():
+				best = inst
+	if best == null:
+		_report("not_active")
+		return
+	var err := manager.converter_enqueue_by_id(best.id, resource)
+	_report(err, "Lote de %s no conversor." % ConstructionConfig.RESOURCE_LABELS[resource])
 
 
 func _on_menu_closed() -> void:

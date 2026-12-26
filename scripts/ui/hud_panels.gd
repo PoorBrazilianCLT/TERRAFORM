@@ -8,6 +8,7 @@ signal pause_pressed
 signal speed_pressed
 signal end_phase_pressed
 signal quick_send(resource: String)
+signal quick_convert(resource: String)
 signal music_pressed
 signal effects_pressed
 
@@ -33,6 +34,11 @@ var _end_button: Button
 var _goals: Label
 var _loss_info: Label
 var _send_buttons := {}
+var _convert_buttons := {}
+var _ship_panel: PanelContainer
+var _convert_panel: PanelContainer
+var _convert_info: Label
+var _convert_bar: ProgressBar
 var _send_hint: Label
 var _music_button: Button
 var _effects_button: Button
@@ -53,6 +59,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_fit_to_viewport)
 	feedback = get_node_or_null(feedback_path) as ConstructionFeedback
 	_build_ship_panel()
+	_build_convert_panel()
 	_build_stock_panel()
 	_build_bottom_left_panel()
 	_build_wave_panel()
@@ -75,6 +82,7 @@ func refresh(manager: ConstructionManager, phase_limit: int) -> void:
 	for resource: String in _send_buttons:
 		_send_buttons[resource].disabled = not has_elevator
 	_send_hint.visible = has_elevator
+	_refresh_convert(manager)
 	if elevator_status != null:
 		elevator_status.refresh(manager)
 	if installation_list != null and installation_list.visible:
@@ -199,6 +207,7 @@ func _build_ship_panel() -> void:
 	add_child(logo)
 	var panel := _make_panel(PRESET_TOP_LEFT, false)
 	panel.offset_top = 48.0
+	_ship_panel = panel
 	var box := _column(panel)
 	box.add_child(_title("NAVE-MÃE – ENVIO DE ORBES"))
 	for resource in ConstructionManager.RESOURCES:
@@ -210,7 +219,7 @@ func _build_ship_panel() -> void:
 		value.add_theme_font_size_override("font_size", 16)
 		_ship_values[resource] = value
 		box.add_child(_boxed(row, _resource_color(resource)))
-		_make_send_button(row, resource)
+		_send_buttons[resource] = _make_row_button(row, resource, quick_send, "Enviar um lote para a nave")
 	_goals = _info("")
 	box.add_child(_goals)
 	_send_hint = _info("Toque no ícone para enviar um lote.")
@@ -218,12 +227,12 @@ func _build_ship_panel() -> void:
 	box.add_child(_send_hint)
 
 
-## O ícone da linha vira botão de envio quando existe um elevador.
-func _make_send_button(row: HBoxContainer, resource: String) -> void:
+## Transforma o ícone da linha em botão que emite o sinal com o recurso.
+func _make_row_button(row: HBoxContainer, resource: String, clicked: Signal, hint: String) -> Button:
 	var button := Button.new()
 	button.focus_mode = Control.FOCUS_NONE
 	button.custom_minimum_size = Vector2(46, 34)
-	button.tooltip_text = "Enviar um lote para a nave"
+	button.tooltip_text = hint
 	button.disabled = true
 	for state in ["normal", "hover", "pressed", "disabled"]:
 		var style := StyleBoxFlat.new()
@@ -232,18 +241,88 @@ func _make_send_button(row: HBoxContainer, resource: String) -> void:
 		style.border_color = _resource_color(resource)
 		style.bg_color = Color(_resource_color(resource), {"normal": 0.18, "hover": 0.30, "pressed": 0.55, "disabled": 0.0}[state])
 		button.add_theme_stylebox_override(state, style)
-	button.pressed.connect(func(): quick_send.emit(resource))
+	button.pressed.connect(func(): clicked.emit(resource))
 	var icon := row.get_child(0) as Control
 	row.remove_child(icon)
 	button.add_child(icon)
 	icon.position = Vector2(11, 5)
 	row.add_child(button)
 	row.move_child(button, 0)
-	_send_buttons[resource] = button
+	return button
 
 
 func send_button(resource: String) -> Button:
 	return _send_buttons.get(resource)
+
+
+func convert_button(resource: String) -> Button:
+	return _convert_buttons.get(resource)
+
+
+func convert_panel() -> PanelContainer:
+	return _convert_panel
+
+
+## Painel rápido do conversor, logo abaixo do painel da nave.
+func _build_convert_panel() -> void:
+	_convert_panel = _make_panel(PRESET_TOP_LEFT, false)
+	_convert_panel.visible = false
+	var box := _column(_convert_panel)
+	box.add_theme_constant_override("separation", 4)
+	_convert_info = _title("")
+	box.add_child(_convert_info)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	box.add_child(row)
+	for resource in ["biomass", "ore"]:
+		var cell := _resource_row(resource, false)
+		var value: Label = cell.get_child(1)
+		value.text = "→ energia"
+		_convert_buttons[resource] = _make_row_button(cell, resource, quick_convert, "Enfileirar um lote no conversor")
+		var holder := _boxed(cell, _resource_color(resource))
+		holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(holder)
+	_convert_bar = ProgressBar.new()
+	_convert_bar.show_percentage = false
+	_convert_bar.custom_minimum_size = Vector2(0, 8)
+	_convert_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(_convert_bar)
+	_ship_panel.resized.connect(_place_convert_panel)
+	_place_convert_panel()
+
+
+func _place_convert_panel() -> void:
+	_convert_panel.position = Vector2(_ship_panel.position.x, _ship_panel.position.y + _ship_panel.size.y + 6)
+	_convert_panel.size.x = _ship_panel.size.x
+
+
+func _refresh_convert(manager: ConstructionManager) -> void:
+	var queued := 0
+	var limit := 0
+	var progress := 0.0
+	var found := false
+	var active := false
+	for inst in manager.installations:
+		var service = manager.service_for(inst.id)
+		if not (service is MatterConverter):
+			continue
+		found = true
+		active = active or inst.state == Installation.State.ACTIVE
+		queued += service.queued_units(manager.economy.config)
+		limit += manager.economy.config.converter_queue_limit
+		if not service.queue.is_empty() and service.queue[0].started:
+			progress = maxf(progress, 1.0 - service.queue[0].timer / manager.economy.config.converter_batch_seconds)
+	_convert_panel.visible = found
+	# O painel do conversor ocupa altura: menos avisos embaixo para não cobri-lo.
+	if feedback != null:
+		feedback.max_notifications = 2 if found else 4
+	if not found:
+		return
+	for resource: String in _convert_buttons:
+		_convert_buttons[resource].disabled = not active
+	_convert_info.text = "CONVERSOR  ·  na fila %d de %d" % [queued, limit]
+	_convert_bar.value = progress * 100.0
+	_place_convert_panel()
 
 
 func _build_stock_panel() -> void:

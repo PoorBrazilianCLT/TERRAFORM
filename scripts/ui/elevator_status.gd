@@ -24,12 +24,13 @@ static func describe(manager: ConstructionManager) -> Dictionary:
 		for item: Dictionary in queue:
 			units[item.resource] = units.get(item.resource, 0) + item.units
 			items.append(item.resource)
+		var seconds := config.elevator_seconds_for(inst.level)
 		var progress := 0.0
 		if not queue.is_empty() and queue[0].started:
-			progress = clampf(1.0 - queue[0].timer / config.elevator_batch_seconds, 0.0, 1.0)
-		return {"count": queue.size(), "slots": config.elevator_queue_batches, "items": items, "units": units,
+			progress = clampf(1.0 - queue[0].timer / seconds, 0.0, 1.0)
+		return {"count": queue.size(), "slots": config.elevator_slots_for(inst.level), "items": items, "units": units,
 			"progress": progress, "stopped": not manager.is_operational(inst),
-			"seconds": ceili(maxf(queue.size() - progress, 0.0) * config.elevator_batch_seconds)}
+			"seconds": ceili(maxf(queue.size() - progress, 0.0) * seconds)}
 	return {}
 
 
@@ -54,7 +55,8 @@ func refresh(manager: ConstructionManager) -> void:
 	# Um quadrado por vaga, na ordem da fila, com a cor do recurso.
 	while _slots.get_child_count() < data.slots:
 		var slot := ColorRect.new()
-		slot.custom_minimum_size = Vector2(26, 14)
+		slot.custom_minimum_size = Vector2(8, 14)
+		slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_slots.add_child(slot)
 	for i in _slots.get_child_count():
@@ -62,6 +64,7 @@ func refresh(manager: ConstructionManager) -> void:
 		if i < data.items.size():
 			color = {"biomass": ConstructionArt.COLOR_BIOMASS, "energy": ConstructionArt.COLOR_ENERGY, "ore": ConstructionArt.COLOR_ORE}[data.items[i]]
 		(_slots.get_child(i) as ColorRect).color = color
+		(_slots.get_child(i) as ColorRect).visible = i < data.slots
 
 
 func _ensure_ui() -> void:
@@ -72,7 +75,7 @@ func _ensure_ui() -> void:
 	title = _label()
 	_slots = HBoxContainer.new()
 	_slots.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_slots.add_theme_constant_override("separation", 5)
+	_slots.add_theme_constant_override("separation", 3)
 	bar = ProgressBar.new()
 	bar.custom_minimum_size = Vector2(WIDTH, 10)
 	bar.show_percentage = false

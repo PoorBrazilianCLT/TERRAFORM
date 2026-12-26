@@ -31,8 +31,8 @@ converter_batch_units = 10
 converter_batch_seconds = 5.0
 converter_queue_limit = 50
 converter_output_by_level = PackedInt32Array(5, 7, 9, 10)
-; Elevador (GDD seção 7). elevator_batch_seconds é PROVISIONAL (o GDD não define).
-elevator_batch_by_level = PackedInt32Array(10, 15, 30, 50)
-elevator_batch_seconds = 5.0
-elevator_queue_batches = 10
+; Elevador (GDD seção 7): vagas e tempo por lote em cada nível.
+elevator_batch_units = 10
+elevator_queue_by_level = PackedInt32Array(10, 10, 15, 20)
+elevator_seconds_by_level = PackedFloat32Array(10, 5, 5, 2.5)
 elevator_phase_limit = 1000

@@ -32,11 +32,10 @@ const LEVEL_COUNT := 4
 ## Energia gerada por lote, por nível N1..N4 (GDD: 5, 7, 9, 10).
 @export var converter_output_by_level: PackedInt32Array = PackedInt32Array([5, 7, 9, 10])
 
-## Elevador espacial (GDD seção 7). Lote por nível N1..N4; fila de 5 lotes; limite de 1.000 por recurso e fase.
-@export var elevator_batch_by_level: PackedInt32Array = PackedInt32Array([10, 15, 30, 50])
-## PROVISIONAL: o GDD não define o tempo de envio de um lote.
-@export var elevator_batch_seconds: float = 5.0
-@export var elevator_queue_batches: int = 10
+## Lote sempre de 10 orbes; vagas e tempo por lote mudam com o nível (decisão do usuário).
+@export var elevator_batch_units: int = 10
+@export var elevator_queue_by_level: PackedInt32Array = PackedInt32Array([10, 10, 15, 20])
+@export var elevator_seconds_by_level: PackedFloat32Array = PackedFloat32Array([10.0, 5.0, 5.0, 2.5])
 @export var elevator_phase_limit: int = 1000
 
 
@@ -61,12 +60,15 @@ func validate() -> PackedStringArray:
 		errors.append("Parâmetros do conversor inválidos.")
 	if converter_output_by_level.size() != LEVEL_COUNT:
 		errors.append("converter_output_by_level deve ter %d valores." % LEVEL_COUNT)
-	if elevator_batch_by_level.size() != LEVEL_COUNT:
-		errors.append("elevator_batch_by_level deve ter %d valores." % LEVEL_COUNT)
-	for v in elevator_batch_by_level:
+	if elevator_queue_by_level.size() != LEVEL_COUNT or elevator_seconds_by_level.size() != LEVEL_COUNT:
+		errors.append("Vagas e tempos do elevador devem ter %d valores." % LEVEL_COUNT)
+	for v in elevator_queue_by_level:
 		if v <= 0:
-			errors.append("Lote do elevador deve ser positivo.")
-	if elevator_batch_seconds <= 0.0 or elevator_queue_batches <= 0 or elevator_phase_limit <= 0:
+			errors.append("Fila do elevador deve ser positiva.")
+	for v in elevator_seconds_by_level:
+		if v <= 0.0:
+			errors.append("Tempo do elevador deve ser positivo.")
+	if elevator_batch_units <= 0 or elevator_phase_limit <= 0:
 		errors.append("Parâmetros do elevador inválidos.")
 	if energy_reserve_cycles < 1:
 		errors.append("energy_reserve_cycles deve ser pelo menos 1.")
@@ -85,14 +87,19 @@ func validate() -> PackedStringArray:
 	return errors
 
 
-## Unidades por lote do elevador no nível dado.
-func elevator_batch_for(level: int) -> int:
-	return elevator_batch_by_level[clampi(level, 1, LEVEL_COUNT) - 1]
+## Vagas (lotes) na fila do elevador no nível dado.
+func elevator_slots_for(level: int) -> int:
+	return elevator_queue_by_level[clampi(level, 1, LEVEL_COUNT) - 1]
 
 
-## Capacidade total da fila do elevador no nível dado.
+## Segundos por lote no nível dado.
+func elevator_seconds_for(level: int) -> float:
+	return elevator_seconds_by_level[clampi(level, 1, LEVEL_COUNT) - 1]
+
+
+## Capacidade total da fila do elevador, em orbes.
 func elevator_capacity_for(level: int) -> int:
-	return elevator_batch_for(level) * elevator_queue_batches
+	return elevator_batch_units * elevator_slots_for(level)
 
 
 func building_for(type_id: String) -> BuildingData:

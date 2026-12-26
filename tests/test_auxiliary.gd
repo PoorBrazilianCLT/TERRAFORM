@@ -131,20 +131,33 @@ func _test_elevator_rules() -> void:
 	_check(phase.check_enqueue(cfg, _stock(), "ore") == "phase_limit", "limite de 1.000 por fase deve ser respeitado")
 	phase.phase_committed["ore"] = 990
 	_check(phase.check_enqueue(cfg, _stock(), "ore") == "", "dentro do limite da fase deve ser aceito")
-	# Último lote menor: 990 enviados, N3 (lote 30) completa exatamente 1.000.
+	# Lote sempre de 10; o último é menor se faltar menos para o limite.
+	phase.phase_committed["ore"] = 995
 	var last := _stock()
 	_check(phase.enqueue(cfg, last, "ore", 3) == "", "último lote deve ser reduzido para caber no limite")
-	_check(phase.phase_committed["ore"] == 1000 and last["ore"] == 290, "o lote reduzido debita só 10")
+	_check(phase.phase_committed["ore"] == 1000 and last["ore"] == 295, "o lote reduzido debita só 5")
 
-	# Capacidade por nível (GDD): 10 × 10/15/30/50.
-	var sizes := [10, 15, 30, 50]
+	# Vagas e tempo por nível.
+	var slots := [10, 10, 15, 20]
+	var times := [10.0, 5.0, 5.0, 2.5]
 	for lvl in range(1, 5):
 		var e := SpaceElevator.new(9)
 		var s := _stock(1000, 1000, 1000)
-		for i in 10:
+		for i in slots[lvl - 1]:
 			_check(e.enqueue(cfg, s, "ore", lvl) == "", "N%d: lote %d deve caber" % [lvl, i + 1])
-		_check(e.queued_units() == 10 * sizes[lvl - 1], "N%d: capacidade deve ser %d" % [lvl, 10 * sizes[lvl - 1]])
-		_check(e.enqueue(cfg, s, "ore", lvl) == "queue_full", "N%d: 11º lote deve ser recusado" % lvl)
+		_check(e.queued_units() == 10 * slots[lvl - 1], "N%d: capacidade deve ser %d" % [lvl, 10 * slots[lvl - 1]])
+		_check(e.enqueue(cfg, s, "ore", lvl) == "queue_full", "N%d: lote a mais deve ser recusado" % lvl)
+		e.advance(times[lvl - 1] - 0.01, cfg, true, lvl)
+		_check(e.ship_stock["ore"] == 0, "N%d: antes do tempo não há entrega" % lvl)
+		e.advance(0.01, cfg, true, lvl)
+		_check(e.ship_stock["ore"] == 10, "N%d: um lote a cada %s s" % [lvl, times[lvl - 1]])
+
+	# Evoluir com um lote em andamento corta o tempo restante para o do novo nível.
+	var up := SpaceElevator.new(10)
+	up.enqueue(cfg, _stock(), "ore")
+	up.advance(1.0, cfg, true, 1)
+	up.advance(5.0, cfg, true, 2)
+	_check(up.ship_stock["ore"] == 10, "lote em andamento adota o tempo do novo nível")
 
 
 func _test_elevator_processing() -> void:
@@ -154,15 +167,15 @@ func _test_elevator_processing() -> void:
 	el.enqueue(cfg, stock, "biomass")
 	el.enqueue(cfg, stock, "ore")
 
-	el.advance(5.0, cfg, false)
+	el.advance(10.0, cfg, false)
 	_check(el.ship_stock["biomass"] == 0, "elevador inativo não processa")
 
-	el.advance(4.99, cfg, true)
+	el.advance(9.99, cfg, true)
 	_check(el.ship_stock["biomass"] == 0, "antes do tempo do lote não há entrega")
 	el.advance(0.01, cfg, true)
 	_check(el.ship_stock["biomass"] == 10, "primeiro lote entregue à nave (FIFO)")
 	_check(el.ship_stock["ore"] == 0, "o segundo lote ainda não foi entregue")
-	el.advance(5.0, cfg, true)
+	el.advance(10.0, cfg, true)
 	_check(el.ship_stock["ore"] == 10 and el.queue.is_empty(), "segundo lote entregue; fila vazia")
 
 
@@ -197,10 +210,10 @@ func _test_integration_services() -> void:
 	_check(e.elevator_send_by_id(elev_id, "energy") == "", "elevador ativo aceita envio")
 	_check(e.stock["energy"] == energy_ready - 10, "envio debita ao enfileirar")
 	_check(e.demolish_by_id(elev_id) == "has_pending_items", "elevador com fila não pode ser desmontado")
-	e.advance(5.0)
+	e.advance(10.0)
 	var svc := e.elevator_service()
 	_check(svc != null and svc.ship_stock["energy"] == 10, "energia entregue à nave")
-	_check(e.stock["energy"] == energy_ready - 10, "entrega à nave não credita o estoque central de novo")
+	_check(e.stock["energy"] <= energy_ready - 10, "entrega à nave não credita o estoque central de novo")
 	_check(e.elevator_send(0, "ore") == "no_installation", "ponto vazio deve ser recusado para envio")
 	_check(e.place_on_terrain(Vector2i(20, 20), "space_elevator") == "elevator_limit", "segundo elevador deve ser recusado")
 

@@ -151,9 +151,9 @@ Conversão manual de biomassa ou minério em energia:
 Lotes de 10; cada lote leva 5s; fila máxima 50 unidades por conversor. Filas independentes; múltiplos conversores operam em paralelo. Biomassa e minério podem entrar na mesma fila em lotes separados, processados sequencialmente. A entrada é debitada ao enfileirar; não há cancelamento nem reembolso.
 
 ### Elevador espacial
-Um único elevador envia **biomassa, energia e minério**, a critério do jogador; não há um elevador por recurso. Envio manual por fila, em lotes; a fila comporta 10 lotes. Consumo de energia por ciclo de 10s, não por lote. Limite de envio por recurso/fase: 1.000 orbes. Não pode enviar e retirar durante a mesma fase.
+Um único elevador envia **biomassa, energia e minério**, a critério do jogador; não há um elevador por recurso. Envio manual por fila, em lotes de 10 orbes; vagas e tempo por lote dependem do nível (tabela abaixo). Consumo de energia por ciclo de 10s, não por lote. Limite de envio por recurso/fase: 1.000 orbes. Não pode enviar e retirar durante a mesma fase.
 
-Há uma fila única para os três recursos, na ordem dos pedidos; o débito ocorre ao enfileirar. Tempo por lote: 5s (**PROVISÓRIO**). O total enviado e o limite de 1.000 pertencem à fase, não ao prédio: desmontar o elevador não os apaga nem devolve os orbes enviados.
+Há uma fila única para os três recursos, na ordem dos pedidos; o débito ocorre ao enfileirar. Vagas na fila / tempo por lote: N1 10 / 10 s; N2 10 / 5 s; N3 15 / 5 s; N4 20 / 2,5 s. O total enviado e o limite de 1.000 pertencem à fase, não ao prédio: desmontar o elevador não os apaga nem devolve os orbes enviados.
 
 Os orbes enviados só ficam disponíveis na nave-mãe se a fase for vencida (seção 11); caso contrário, são descartados. O saldo que a nave já tinha é preservado. Saldo da nave pode apoiar fases seguintes, com limite inicial adicional de 300 por categoria (ajustável).
 
@@ -216,7 +216,7 @@ Alcance medido em blocos, a partir do centro da torre. Base no N1 (aprovada em 2
 
 Regras aprovadas em 23/12/2026 (valores a balancear):
 - **Limite de roubo (24/12/2026):** a fase é perdida quando 10 orbes roubados saem do mapa com as criaturas. Orbes recuperados não contam.
-- **Envio rápido:** com o elevador construído, tocar no ícone do recurso no painel da nave enfileira um lote.
+- **Envio rápido:** com o elevador construído, tocar no ícone do recurso no painel da nave enfileira um lote. Com um conversor construído, um painel logo abaixo enfileira biomassa ou minério no conversor ativo com a menor fila.
 - **Preparação:** 120 s antes da primeira onda. O intervalo de 90 s conta do início de uma onda ao início da seguinte.
 - **Entrada:** uma criatura a cada 2 s, alternando entre as categorias da onda.
 - **Composição:** ondas 1–2 Infiltradora; 3–4 entra a Saqueadora; 5–6 Predadora e Adaptável; 7–8 Blindada; 9–10 Brutamontes.
