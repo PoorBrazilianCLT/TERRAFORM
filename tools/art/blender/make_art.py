@@ -873,7 +873,7 @@ def make_creature(kind):
     root = bpy.data.objects.new("root", None)
     scene.collection.objects.link(root)
     body.parent = root
-    root.scale = (0.75 + radius / 22.0,) * 3
+    root.scale = ((0.75 + radius / 22.0) * (0.9 if kind == "brute" else 1.0),) * 3
     moving = []
 
     def pose(direction, phase):

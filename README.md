@@ -34,15 +34,14 @@ A cena principal mostra o mapa com a rota do primeiro planeta, a construção po
 - **Dois dedos (celular):** afastar aproxima, juntar afasta.
 
 ### Artes
-As imagens em `art/sprites` são originais, geradas a partir de modelos 3D simples por `tools/art/render_sprites.gd`. Para mudar um desenho, edite o script e rode (com janela):
+As construções, torres, criaturas, fontes de orbes (`art/sprites`) e o terreno (`art/terrain`) são originais, renderizados no [Blender](https://www.blender.org) 5.3 por `tools/art/blender/make_art.py`. Para mudar um desenho, edite o script e rode, na pasta do projeto, só o grupo desejado (`buildings`, `turrets`, `props`, `creatures`, `terrain`). Gere o terreno de novo se o mapa ou a rota mudarem.
 
-```powershell
-godot --path . --rendering-method forward_plus -s res://tools/art/render_sprites.gd
+```
+blender -b --factory-startup --python tools/art/blender/make_art.py -- art/sprites terrain
 ```
 
-O terreno (`art/terrain`) é gerado do mesmo jeito por `tools/art/render_terrain.gd`; rode de novo se o mapa ou a rota mudarem.
+Não rode `tools/art/render_sprites.gd` nem `render_terrain.gd`: são os geradores antigos e sobrescrevem a arte nova.
 
-### Texturas fotográficas
 O terreno, o metal das construções e as molduras dos menus usam texturas do [ambientCG](https://ambientcg.com), licença CC0 1.0 (uso livre, sem exigir crédito). Os originais não vão para o repositório: para gerar a arte de novo, rode antes `python tools/art/download_textures.py`.
 
 ### Sons e música
