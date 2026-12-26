@@ -34,8 +34,8 @@ const LEVEL_COUNT := 4
 
 ## Lote sempre de 10 orbes; vagas e tempo por lote mudam com o nível (decisão do usuário).
 @export var elevator_batch_units: int = 10
-@export var elevator_queue_by_level: PackedInt32Array = PackedInt32Array([10, 10, 15, 20])
-@export var elevator_seconds_by_level: PackedFloat32Array = PackedFloat32Array([10.0, 5.0, 5.0, 2.5])
+@export var elevator_queue_by_level: PackedInt32Array = PackedInt32Array([10, 14, 18, 22])
+@export var elevator_seconds_by_level: PackedFloat32Array = PackedFloat32Array([6.0, 4.0, 2.0, 1.0])
 @export var elevator_phase_limit: int = 1000
 
 

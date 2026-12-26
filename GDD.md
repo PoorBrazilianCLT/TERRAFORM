@@ -153,7 +153,7 @@ Lotes de 10; cada lote leva 5s; fila máxima 50 unidades por conversor. Filas in
 ### Elevador espacial
 Um único elevador envia **biomassa, energia e minério**, a critério do jogador; não há um elevador por recurso. Envio manual por fila, em lotes de 10 orbes; vagas e tempo por lote dependem do nível (tabela abaixo). Consumo de energia por ciclo de 10s, não por lote. Limite de envio por recurso/fase: 1.000 orbes. Não pode enviar e retirar durante a mesma fase.
 
-Há uma fila única para os três recursos, na ordem dos pedidos; o débito ocorre ao enfileirar. Vagas na fila / tempo por lote: N1 10 / 10 s; N2 10 / 5 s; N3 15 / 5 s; N4 20 / 2,5 s. O total enviado e o limite de 1.000 pertencem à fase, não ao prédio: desmontar o elevador não os apaga nem devolve os orbes enviados.
+Há uma fila única para os três recursos, na ordem dos pedidos; o débito ocorre ao enfileirar. Vagas na fila / tempo por lote: N1 10 / 6 s; N2 14 / 4 s; N3 18 / 2 s; N4 22 / 1 s. O total enviado e o limite de 1.000 pertencem à fase, não ao prédio: desmontar o elevador não os apaga nem devolve os orbes enviados.
 
 Os orbes enviados só ficam disponíveis na nave-mãe se a fase for vencida (seção 11); caso contrário, são descartados. O saldo que a nave já tinha é preservado. Saldo da nave pode apoiar fases seguintes, com limite inicial adicional de 300 por categoria (ajustável).
 

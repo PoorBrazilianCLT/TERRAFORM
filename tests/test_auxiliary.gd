@@ -138,8 +138,8 @@ func _test_elevator_rules() -> void:
 	_check(phase.phase_committed["ore"] == 1000 and last["ore"] == 295, "o lote reduzido debita só 5")
 
 	# Vagas e tempo por nível.
-	var slots := [10, 10, 15, 20]
-	var times := [10.0, 5.0, 5.0, 2.5]
+	var slots := [10, 14, 18, 22]
+	var times := [6.0, 4.0, 2.0, 1.0]
 	for lvl in range(1, 5):
 		var e := SpaceElevator.new(9)
 		var s := _stock(1000, 1000, 1000)
@@ -170,7 +170,7 @@ func _test_elevator_processing() -> void:
 	el.advance(10.0, cfg, false)
 	_check(el.ship_stock["biomass"] == 0, "elevador inativo não processa")
 
-	el.advance(9.99, cfg, true)
+	el.advance(5.99, cfg, true)
 	_check(el.ship_stock["biomass"] == 0, "antes do tempo do lote não há entrega")
 	el.advance(0.01, cfg, true)
 	_check(el.ship_stock["biomass"] == 10, "primeiro lote entregue à nave (FIFO)")
