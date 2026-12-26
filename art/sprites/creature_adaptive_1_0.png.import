@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bvt682ura7224"
-path="res://.godot/imported/creature_adaptive_1_0.png-d4a58a02d20d0b4e7f0ecfa1e5f480b5.ctex"
+path.s3tc="res://.godot/imported/creature_adaptive_1_0.png-d4a58a02d20d0b4e7f0ecfa1e5f480b5.s3tc.ctex"
+path.etc2="res://.godot/imported/creature_adaptive_1_0.png-d4a58a02d20d0b4e7f0ecfa1e5f480b5.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/sprites/creature_adaptive_1_0.png"
-dest_files=["res://.godot/imported/creature_adaptive_1_0.png-d4a58a02d20d0b4e7f0ecfa1e5f480b5.ctex"]
+dest_files=["res://.godot/imported/creature_adaptive_1_0.png-d4a58a02d20d0b4e7f0ecfa1e5f480b5.s3tc.ctex", "res://.godot/imported/creature_adaptive_1_0.png-d4a58a02d20d0b4e7f0ecfa1e5f480b5.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

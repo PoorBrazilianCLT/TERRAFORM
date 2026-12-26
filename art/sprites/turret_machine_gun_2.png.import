@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://yku5wg3j2uip"
-path="res://.godot/imported/turret_machine_gun_2.png-e881ea3035b7121dec780b39b1440305.ctex"
+path.s3tc="res://.godot/imported/turret_machine_gun_2.png-e881ea3035b7121dec780b39b1440305.s3tc.ctex"
+path.etc2="res://.godot/imported/turret_machine_gun_2.png-e881ea3035b7121dec780b39b1440305.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/sprites/turret_machine_gun_2.png"
-dest_files=["res://.godot/imported/turret_machine_gun_2.png-e881ea3035b7121dec780b39b1440305.ctex"]
+dest_files=["res://.godot/imported/turret_machine_gun_2.png-e881ea3035b7121dec780b39b1440305.s3tc.ctex", "res://.godot/imported/turret_machine_gun_2.png-e881ea3035b7121dec780b39b1440305.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

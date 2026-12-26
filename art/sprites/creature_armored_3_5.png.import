@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://csb6in0m3ab2k"
-path="res://.godot/imported/creature_armored_3_5.png-2dff4adae11e184f45f9324dcae97a5c.ctex"
+path.s3tc="res://.godot/imported/creature_armored_3_5.png-2dff4adae11e184f45f9324dcae97a5c.s3tc.ctex"
+path.etc2="res://.godot/imported/creature_armored_3_5.png-2dff4adae11e184f45f9324dcae97a5c.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/sprites/creature_armored_3_5.png"
-dest_files=["res://.godot/imported/creature_armored_3_5.png-2dff4adae11e184f45f9324dcae97a5c.ctex"]
+dest_files=["res://.godot/imported/creature_armored_3_5.png-2dff4adae11e184f45f9324dcae97a5c.s3tc.ctex", "res://.godot/imported/creature_armored_3_5.png-2dff4adae11e184f45f9324dcae97a5c.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

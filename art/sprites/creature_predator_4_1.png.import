@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c8vw1nu11a0kd"
-path="res://.godot/imported/creature_predator_4_1.png-4cb9a597c612d1ed082a2fc18ed7dbc3.ctex"
+path.s3tc="res://.godot/imported/creature_predator_4_1.png-4cb9a597c612d1ed082a2fc18ed7dbc3.s3tc.ctex"
+path.etc2="res://.godot/imported/creature_predator_4_1.png-4cb9a597c612d1ed082a2fc18ed7dbc3.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/sprites/creature_predator_4_1.png"
-dest_files=["res://.godot/imported/creature_predator_4_1.png-4cb9a597c612d1ed082a2fc18ed7dbc3.ctex"]
+dest_files=["res://.godot/imported/creature_predator_4_1.png-4cb9a597c612d1ed082a2fc18ed7dbc3.s3tc.ctex", "res://.godot/imported/creature_predator_4_1.png-4cb9a597c612d1ed082a2fc18ed7dbc3.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://go7jdrjahb18"
-path="res://.godot/imported/creature_infiltrator_1_9.png-9b07bd61b0c81a184ecb3144ac01533b.ctex"
+path.s3tc="res://.godot/imported/creature_infiltrator_1_9.png-9b07bd61b0c81a184ecb3144ac01533b.s3tc.ctex"
+path.etc2="res://.godot/imported/creature_infiltrator_1_9.png-9b07bd61b0c81a184ecb3144ac01533b.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/sprites/creature_infiltrator_1_9.png"
-dest_files=["res://.godot/imported/creature_infiltrator_1_9.png-9b07bd61b0c81a184ecb3144ac01533b.ctex"]
+dest_files=["res://.godot/imported/creature_infiltrator_1_9.png-9b07bd61b0c81a184ecb3144ac01533b.s3tc.ctex", "res://.godot/imported/creature_infiltrator_1_9.png-9b07bd61b0c81a184ecb3144ac01533b.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

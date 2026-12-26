@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dv1r32c1uv854"
-path="res://.godot/imported/creature_brute_7_0.png-353f725c8fb8dcd4f72ee611ba9e80e9.ctex"
+path.s3tc="res://.godot/imported/creature_brute_7_0.png-353f725c8fb8dcd4f72ee611ba9e80e9.s3tc.ctex"
+path.etc2="res://.godot/imported/creature_brute_7_0.png-353f725c8fb8dcd4f72ee611ba9e80e9.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/sprites/creature_brute_7_0.png"
-dest_files=["res://.godot/imported/creature_brute_7_0.png-353f725c8fb8dcd4f72ee611ba9e80e9.ctex"]
+dest_files=["res://.godot/imported/creature_brute_7_0.png-353f725c8fb8dcd4f72ee611ba9e80e9.s3tc.ctex", "res://.godot/imported/creature_brute_7_0.png-353f725c8fb8dcd4f72ee611ba9e80e9.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

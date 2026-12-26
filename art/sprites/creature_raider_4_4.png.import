@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://csfubcqb0v2m2"
-path="res://.godot/imported/creature_raider_4_4.png-761c55969df2ed44091d93b1f7a3bdfb.ctex"
+path.s3tc="res://.godot/imported/creature_raider_4_4.png-761c55969df2ed44091d93b1f7a3bdfb.s3tc.ctex"
+path.etc2="res://.godot/imported/creature_raider_4_4.png-761c55969df2ed44091d93b1f7a3bdfb.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/sprites/creature_raider_4_4.png"
-dest_files=["res://.godot/imported/creature_raider_4_4.png-761c55969df2ed44091d93b1f7a3bdfb.ctex"]
+dest_files=["res://.godot/imported/creature_raider_4_4.png-761c55969df2ed44091d93b1f7a3bdfb.s3tc.ctex", "res://.godot/imported/creature_raider_4_4.png-761c55969df2ed44091d93b1f7a3bdfb.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

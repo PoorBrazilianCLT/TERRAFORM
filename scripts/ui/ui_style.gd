@@ -8,6 +8,7 @@ const TEXT := Color(0.90, 0.97, 1.0)
 
 static var _theme: Theme
 static var _boxes := {}
+static var _icons := {}
 
 
 ## Moldura no estilo da referência: fundo azul-escuro, filete neon com brilho e cantos chanfrados.
@@ -32,7 +33,10 @@ static func frame(top: Color, bottom: Color, edge: Color, margin := 10.0) -> Sty
 
 ## Ícone de art/ui/icons.
 static func icon(name: String) -> Texture2D:
-	return load("res://art/ui/icons/%s.svg" % name) as Texture2D
+	# Guardado aqui: sem referência, a textura seria liberada antes do quadro ser desenhado.
+	if not _icons.has(name):
+		_icons[name] = load("res://art/ui/icons/%s.svg" % name)
+	return _icons[name]
 
 
 static func panel() -> StyleBoxFlat:
