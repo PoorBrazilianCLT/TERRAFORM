@@ -421,14 +421,17 @@ func quick_send(resource: String) -> void:
 	_report("not_elevator")
 
 
-## Conversão rápida: o lote vai para o conversor ativo com a menor fila.
+## Conversão rápida: o lote vai para o conversor ativo com mais vagas livres.
 func quick_convert(resource: String) -> void:
 	var best: Installation = null
+	var best_free := 0
 	for inst in manager.installations:
 		var service = manager.service_for(inst.id)
 		if service is MatterConverter and inst.state == Installation.State.ACTIVE:
-			if best == null or service.queue.size() < manager.service_for(best.id).queue.size():
+			var free: int = manager.economy.config.converter_slots_for(inst.level) - service.queue.size()
+			if best == null or free > best_free:
 				best = inst
+				best_free = free
 	if best == null:
 		_report("not_active")
 		return

@@ -47,7 +47,7 @@ static func describe(manager: ConstructionManager) -> PackedStringArray:
 		var current: Dictionary = queue[0]
 		var progress := 0
 		if current.started:
-			progress = int(clampf(1.0 - current.timer / manager.economy.config.converter_batch_seconds, 0.0, 1.0) * 100.0)
+			progress = int(clampf(1.0 - current.timer / manager.economy.config.converter_seconds_for(inst.level), 0.0, 1.0) * 100.0)
 		var head := "Conversor %d: %s → energia, %s%%" % [
 			inst.id,
 			RESOURCE_NAMES[current.resource],

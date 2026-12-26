@@ -458,7 +458,7 @@ func converter_enqueue_by_id(inst_id: int, resource: String) -> String:
 		return "not_converter"
 	if inst.state != Installation.State.ACTIVE:
 		return "not_active"
-	return service.enqueue(economy.config, stock, resource)
+	return service.enqueue(economy.config, stock, resource, inst.level)
 
 
 func converter_enqueue(point_index: int, resource: String) -> String:

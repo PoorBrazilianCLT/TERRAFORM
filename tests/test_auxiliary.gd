@@ -59,11 +59,11 @@ func _test_converter_queue_rules() -> void:
 	_check(conv.enqueue(cfg, stock, "energy") == "invalid_resource", "energia não pode ser entrada do conversor")
 	_check(conv.enqueue(cfg, stock, "biomass") == "", "biomassa deve ser aceita")
 	_check(stock["biomass"] == 290, "enfileirar debita 10 biomassa imediatamente")
-	for i in 4:
-		_check(conv.enqueue(cfg, stock, "ore") == "", "lote %d deve caber na fila de 50" % (i + 2))
-	_check(conv.enqueue(cfg, stock, "ore") == "queue_full", "sexto lote deve ser recusado (fila máxima 50)")
-	_check(conv.queued_units(cfg) == 50, "fila deve ter 50 unidades")
-	_check(stock["ore"] == 260, "cada lote aceito debita 10 minério ao entrar na fila (4 lotes = 40)")
+	for i in 9:
+		_check(conv.enqueue(cfg, stock, "ore") == "", "lote %d deve caber na fila de 10" % (i + 2))
+	_check(conv.enqueue(cfg, stock, "ore") == "queue_full", "11º lote deve ser recusado no N1")
+	_check(conv.queued_units(cfg) == 100, "fila deve ter 100 unidades")
+	_check(stock["ore"] == 210, "cada lote aceito debita 10 minério ao entrar na fila (9 lotes = 90)")
 
 
 func _test_converter_processing() -> void:
@@ -77,10 +77,10 @@ func _test_converter_processing() -> void:
 	_check(conv.queue.size() == 1 and not conv.queue[0].started, "inativo não inicia lote")
 	_check(stock["biomass"] == 40, "inativo não altera o débito já feito")
 
-	conv.advance(4.99, stock, cfg, true)
-	_check(stock["energy"] == 300, "antes de 5 s não há energia")
+	conv.advance(5.99, stock, cfg, true)
+	_check(stock["energy"] == 300, "antes de 6 s não há energia")
 	conv.advance(0.01, stock, cfg, true)
-	_check(stock["energy"] == 305, "ao concluir, gera 5 energia (N1)")
+	_check(stock["energy"] == 310, "ao concluir, 10 viram 10 de energia")
 	_check(conv.queue.is_empty(), "lote concluído sai da fila")
 
 	# Sem recursos suficientes, o lote nem entra na fila (já era impossível enfileirar).
@@ -89,24 +89,29 @@ func _test_converter_processing() -> void:
 	_check(c2.enqueue(cfg, poor, "biomass") == "insufficient_resources", "sem 10 unidades o lote é recusado")
 	_check(poor["biomass"] == 5 and c2.queue.is_empty(), "lote recusado não debita nem entra na fila")
 
-	# Dois lotes seguidos: processados em sequência (5 s cada).
+	# Dois lotes seguidos: processados em sequência (6 s cada).
 	var c3 := MatterConverter.new(3)
 	var s3 := _stock()
 	c3.enqueue(cfg, s3, "ore")
 	c3.enqueue(cfg, s3, "ore")
-	c3.advance(10.0, s3, cfg, true)
-	_check(c3.queue.is_empty() and s3["energy"] == 310, "dois lotes em 10 s devem concluir ambos (energia 310)")
+	c3.advance(12.0, s3, cfg, true)
+	_check(c3.queue.is_empty() and s3["energy"] == 320, "dois lotes em 12 s devem concluir ambos (energia 320)")
 
 
 func _test_converter_levels() -> void:
 	var cfg := _econ()
-	var expected := [5, 7, 9, 10]
+	var slots := [10, 14, 18, 22]
+	var times := [6.0, 4.0, 2.0, 1.0]
 	for lvl in range(1, 5):
 		var conv := MatterConverter.new(1)
-		var stock := _stock()
-		conv.enqueue(cfg, stock, "biomass")
-		conv.advance(5.0, stock, cfg, true, lvl)
-		_check(stock["energy"] == 300 + expected[lvl - 1], "conversor N%d deve gerar %d energia" % [lvl, expected[lvl - 1]])
+		var stock := _stock(1000, 300, 1000)
+		for i in slots[lvl - 1]:
+			_check(conv.enqueue(cfg, stock, "biomass", lvl) == "", "conversor N%d: lote %d deve caber" % [lvl, i + 1])
+		_check(conv.enqueue(cfg, stock, "biomass", lvl) == "queue_full", "conversor N%d: lote a mais deve ser recusado" % lvl)
+		conv.advance(times[lvl - 1] - 0.01, stock, cfg, true, lvl)
+		_check(stock["energy"] == 300, "conversor N%d: antes do tempo não há energia" % lvl)
+		conv.advance(0.01, stock, cfg, true, lvl)
+		_check(stock["energy"] == 310, "conversor N%d: 10 de energia a cada %s s" % [lvl, times[lvl - 1]])
 
 
 # --- Elevador: regras --------------------------------------------------------
@@ -194,10 +199,10 @@ func _test_integration_services() -> void:
 	_check(m.demolish_by_id(conv_id) == "has_pending_items", "conversor com fila não pode ser desmontado")
 	_check(m.converter_enqueue_by_id(999, "biomass") == "no_installation", "id inexistente deve ser recusado")
 
-	# Entre t=10 e t=15 não há ciclo econômico (ciclos em t=10 e t=20): a variação é só a do lote.
+	# Entre t=10 e t=16 não há ciclo econômico (ciclos em t=10 e t=20): a variação é só a do lote.
 	var energy_before: int = m.stock["energy"]
-	m.advance(5.0)
-	_check(m.stock["energy"] == energy_before + 5, "lote concluído gera 5 energia no estoque central")
+	m.advance(6.0)
+	_check(m.stock["energy"] == energy_before + 10, "lote concluído gera 10 energia no estoque central")
 	_check(m.demolish_by_id(conv_id) == "", "conversor vazio pode ser desmontado")
 	_check(m.converter_enqueue(1, "biomass") == "no_installation", "ponto vazio deve ser recusado")
 
@@ -240,9 +245,9 @@ func _test_integration_services() -> void:
 	c.stock["energy"] = 1
 	_check(c.set_power(cid, true) == "", "com energia para o ciclo, liga")
 	_check(c.set_power(cid, true) == "invalid_power_state", "ligar o que já está ligado é recusado")
-	c.advance(3.0)
-	_check(c.stock["energy"] == 6 and not c.has_pending_items(c.installation_by_id(cid)),
-		"o lote continua dos 2 s já processados e gera 5 de energia")
+	c.advance(4.0)
+	_check(c.stock["energy"] == 11 and not c.has_pending_items(c.installation_by_id(cid)),
+		"o lote continua dos 2 s já processados e gera 10 de energia")
 
 	var g := _manager()
 	_check(g.place(3, "generator") == "", "gerador deve continuar aceito no ponto de biomassa")

@@ -27,10 +27,9 @@ const LEVEL_COUNT := 4
 
 ## Conversor de matéria (GDD seção 7). Lotes de 10; cada lote leva 5 s; fila máxima 50 unidades.
 @export var converter_batch_units: int = 10
-@export var converter_batch_seconds: float = 5.0
-@export var converter_queue_limit: int = 50
-## Energia gerada por lote, por nível N1..N4 (GDD: 5, 7, 9, 10).
-@export var converter_output_by_level: PackedInt32Array = PackedInt32Array([5, 7, 9, 10])
+## Sempre 10 para 10; vagas e tempo por lote mudam com o nível (decisão do usuário).
+@export var converter_queue_by_level: PackedInt32Array = PackedInt32Array([10, 14, 18, 22])
+@export var converter_seconds_by_level: PackedFloat32Array = PackedFloat32Array([6.0, 4.0, 2.0, 1.0])
 
 ## Lote sempre de 10 orbes; vagas e tempo por lote mudam com o nível (decisão do usuário).
 @export var elevator_batch_units: int = 10
@@ -56,10 +55,16 @@ func validate() -> PackedStringArray:
 			errors.append("Consumo não pode ser negativo.")
 	if initial_biomass < 0 or initial_energy < 0 or initial_ore < 0:
 		errors.append("Estoque inicial não pode ser negativo.")
-	if converter_batch_units <= 0 or converter_batch_seconds <= 0.0 or converter_queue_limit < converter_batch_units:
-		errors.append("Parâmetros do conversor inválidos.")
-	if converter_output_by_level.size() != LEVEL_COUNT:
-		errors.append("converter_output_by_level deve ter %d valores." % LEVEL_COUNT)
+	if converter_queue_by_level.size() != LEVEL_COUNT or converter_seconds_by_level.size() != LEVEL_COUNT:
+		errors.append("Vagas e tempos do conversor devem ter %d valores." % LEVEL_COUNT)
+	for v in converter_queue_by_level:
+		if v <= 0:
+			errors.append("Fila do conversor deve ser positiva.")
+	for v in converter_seconds_by_level:
+		if v <= 0.0:
+			errors.append("Tempo do conversor deve ser positivo.")
+	if converter_batch_units <= 0:
+		errors.append("Lote do conversor deve ser positivo.")
 	if elevator_queue_by_level.size() != LEVEL_COUNT or elevator_seconds_by_level.size() != LEVEL_COUNT:
 		errors.append("Vagas e tempos do elevador devem ter %d valores." % LEVEL_COUNT)
 	for v in elevator_queue_by_level:
@@ -85,6 +90,16 @@ func validate() -> PackedStringArray:
 		if b.shutdown_rank < 0 or b.shutdown_rank > 3:
 			errors.append("shutdown_rank fora de 0..3 em %s." % b.type_id)
 	return errors
+
+
+## Vagas (lotes) na fila do conversor no nível dado.
+func converter_slots_for(level: int) -> int:
+	return converter_queue_by_level[clampi(level, 1, LEVEL_COUNT) - 1]
+
+
+## Segundos por lote do conversor no nível dado.
+func converter_seconds_for(level: int) -> float:
+	return converter_seconds_by_level[clampi(level, 1, LEVEL_COUNT) - 1]
 
 
 ## Vagas (lotes) na fila do elevador no nível dado.

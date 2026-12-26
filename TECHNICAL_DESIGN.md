@@ -51,7 +51,7 @@ Preferir Godot `Resource` (`.tres`) tipado e editável no Inspector; JSON pode s
 Externalizar estoque inicial, custos, produção/consumo, geradores, conversão, fila/limites do elevador, tempos, HP/velocidade/carga, dano/intervalos/alcances, ondas, metas e bônus de recuperação. Dados indefinidos devem ser marcados `PROVISIONAL`. Não espalhar números de balanceamento no código nem duplicá-los em arquivos diferentes.
 
 ## 6. Simulação temporal
-Tempos de referência: economia 10s; construção/evolução/desmontagem 10s; conversor 5s/lote; dano contínuo 0,5s; lançamento de míssil 1,5s; criatura 1 bloco/s; intervalo de onda 120s. Pausa congela toda simulação. Velocidade acelerada deve acelerar todos os relógios de jogo consistentemente. Usar relógio de jogo centralizado ou timers que respeitem pausa/escala. Definir e testar se o primeiro ciclo ocorre no início ou após 10s; decisão ainda não registrada.
+Tempos de referência: economia 10s; construção/evolução/desmontagem 10s; conversor 6/4/2/1s por lote (N1–N4); dano contínuo 0,5s; lançamento de míssil 1,5s; criatura 1 bloco/s; intervalo de onda 120s. Pausa congela toda simulação. Velocidade acelerada deve acelerar todos os relógios de jogo consistentemente. Usar relógio de jogo centralizado ou timers que respeitem pausa/escala. Definir e testar se o primeiro ciclo ocorre no início ou após 10s; decisão ainda não registrada.
 
 ## 7. Economia determinística
 Não depender da ordem de atualização de nós. Em cada ciclo:

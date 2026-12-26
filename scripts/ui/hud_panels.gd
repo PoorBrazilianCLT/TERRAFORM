@@ -308,10 +308,10 @@ func _refresh_convert(manager: ConstructionManager) -> void:
 			continue
 		found = true
 		active = active or inst.state == Installation.State.ACTIVE
-		queued += service.queued_units(manager.economy.config)
-		limit += manager.economy.config.converter_queue_limit
+		queued += service.queue.size()
+		limit += manager.economy.config.converter_slots_for(inst.level)
 		if not service.queue.is_empty() and service.queue[0].started:
-			progress = maxf(progress, 1.0 - service.queue[0].timer / manager.economy.config.converter_batch_seconds)
+			progress = maxf(progress, 1.0 - service.queue[0].timer / manager.economy.config.converter_seconds_for(inst.level))
 	_convert_panel.visible = found
 	# O painel do conversor ocupa altura: menos avisos embaixo para não cobri-lo.
 	if feedback != null:

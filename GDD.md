@@ -141,14 +141,14 @@ As **torres N4 (premium)** são construídas diretamente, sem Centro de Pesquisa
 
 ### Conversor de matéria
 Conversão manual de biomassa ou minério em energia:
-| Nível | Entrada por lote | Saída |
-|---|---:|---:|
-| N1 | 10 | 5 |
-| N2 | 10 | 7 |
-| N3 | 10 | 9 |
-| N4 | 10 | 10 |
+| Nível | Entrada por lote | Saída | Vagas na fila | Tempo por lote |
+|---|---:|---:|---:|---:|
+| N1 | 10 | 10 | 10 | 6 s |
+| N2 | 10 | 10 | 14 | 4 s |
+| N3 | 10 | 10 | 18 | 2 s |
+| N4 | 10 | 10 | 22 | 1 s |
 
-Lotes de 10; cada lote leva 5s; fila máxima 50 unidades por conversor. Filas independentes; múltiplos conversores operam em paralelo. Biomassa e minério podem entrar na mesma fila em lotes separados, processados sequencialmente. A entrada é debitada ao enfileirar; não há cancelamento nem reembolso.
+Sem perda na conversão. Filas independentes; múltiplos conversores operam em paralelo. Biomassa e minério podem entrar na mesma fila em lotes separados, processados sequencialmente. A entrada é debitada ao enfileirar; não há cancelamento nem reembolso.
 
 ### Elevador espacial
 Um único elevador envia **biomassa, energia e minério**, a critério do jogador; não há um elevador por recurso. Envio manual por fila, em lotes de 10 orbes; vagas e tempo por lote dependem do nível (tabela abaixo). Consumo de energia por ciclo de 10s, não por lote. Limite de envio por recurso/fase: 1.000 orbes. Não pode enviar e retirar durante a mesma fase.
@@ -216,7 +216,7 @@ Alcance medido em blocos, a partir do centro da torre. Base no N1 (aprovada em 2
 
 Regras aprovadas em 23/12/2026 (valores a balancear):
 - **Limite de roubo (24/12/2026):** a fase é perdida quando 10 orbes roubados saem do mapa com as criaturas. Orbes recuperados não contam.
-- **Envio rápido:** com o elevador construído, tocar no ícone do recurso no painel da nave enfileira um lote. Com um conversor construído, um painel logo abaixo enfileira biomassa ou minério no conversor ativo com a menor fila.
+- **Envio rápido:** com o elevador construído, tocar no ícone do recurso no painel da nave enfileira um lote. Com um conversor construído, um painel logo abaixo enfileira biomassa ou minério no conversor ativo com mais vagas livres.
 - **Preparação:** 120 s antes da primeira onda. O intervalo de 90 s conta do início de uma onda ao início da seguinte.
 - **Entrada:** uma criatura a cada 2 s, alternando entre as categorias da onda.
 - **Composição:** ondas 1–2 Infiltradora; 3–4 entra a Saqueadora; 5–6 Predadora e Adaptável; 7–8 Blindada; 9–10 Brutamontes.
