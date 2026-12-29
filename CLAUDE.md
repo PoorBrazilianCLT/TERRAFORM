@@ -43,19 +43,15 @@ Trabalhe em etapas pequenas. Cada etapa deve terminar com algo executável/test�
 - Nunca incluir senhas, tokens ou chaves no repositório.
 - Commits pequenos e descritivos quando o usuário solicitar ou o fluxo estiver configurado.
 
-## Primeira tarefa autorizada: bootstrap apenas
-Executar somente a preparação do esqueleto Godot 4.8, sem implementar mecânicas:
-1. Verificar a versão do executável Godot.
-2. Confirmar a pasta do projeto com o usuário se ainda não estiver definida.
-3. Inspecionar pasta de destino; se houver arquivos, não apagar/substituir sem autorização.
-4. Criar/abrir projeto Godot.
-5. Configurar landscape e resolução-base, documentando a escolha.
-6. Criar cena principal mínima que abre sem erros.
-7. Criar somente pastas necessárias para a primeira etapa.
-8. Configurar `.gitignore` Godot e verificar Git.
-9. Criar README com instruções de abertura e execução.
+## Estado do projeto (28/12/2026)
+O bootstrap e as etapas 1 a 13 foram executados; há APK de depuração gerado, ainda não validado em dispositivo.
 
-Não implementar mapa, construções, economia, criaturas, torres ou UI funcional nesta tarefa.
+Diretrizes combinadas com o usuário:
+- Conversar em português do Brasil, em linguagem simples (usuário iniciante).
+- Uma branch por etapa; commits pequenos; `main` só recebe o que o usuário aprovar.
+- Regras de interface e visual aprovadas estão no GDD (seções 2 e 9-A).
+- Antes de entregar: rodar os testes de `tests/`, conferir as telas no jogo e gerar o APK.
+- Ferramentas e downloads novos só com autorização.
 
 ## Relatório obrigatório ao concluir
 ### Entrega

@@ -1,5 +1,5 @@
 # TERRAFORM — Game Design Document
-**Versão:** 0.2 (MVP) | **Motor:** Godot 4.8 | **Linguagem:** GDScript | **Plataforma:** Android, landscape, touch
+**Versão:** 0.3 (MVP, atualizado em 28/12/2026) | **Motor:** Godot 4.8 | **Linguagem:** GDScript | **Plataforma:** Android, landscape, touch
 
 > Este documento registra regras aprovadas e pendências. Não inventar regras para preencher lacunas. Valores explicitamente provisórios devem permanecer configuráveis.
 
@@ -10,6 +10,13 @@ Referências de inspiração: Monument Valley, Age of Empires II, SimCity 3000, 
 
 ## 2. Direção visual
 Ficção científica estilizada, detalhada, sem realismo extremo ou aparência infantil. Tecnologia humana industrial integrada a ambientes alienígenas vivos: estruturas metálicas, módulos e luzes funcionais; vegetação exótica, cristais, fungos e rochas. Paleta: terracota, verdes orgânicos, aço azulado, azul energético e dourado. Câmera isométrica fixa/ortográfica, sem rotação, com zoom e arraste. Ambiente e edifícios preferencialmente em sprites pré-renderizados; efeitos podem ser em tempo real. Criaturas originais inspiradas em artrópodes. Modelos-base compartilhados com variação de paleta/textura por planeta.
+
+### Referência visual aprovada (26 a 28/12/2026)
+- Edificações sobre bases quadradas com contorno neon ciano, janelas acesas, domos, cristais e esferas de vidro; selo hexagonal com ícone e nível sob cada uma.
+- Painéis escuros com borda neon; o terreno pode variar em relação à imagem de referência.
+- Torres e criaturas com movimento fluido: a torre acompanha o alvo girando suavemente.
+- Caminho de terra marcada pelo tráfego das criaturas, sem setas nem letras sobre ele. Fora da área, três setas suaves indicam a entrada e a saída.
+- Vegetação apenas decorativa em todo o mapa, inclusive na área de construção; não bloqueia nada.
 
 ## 3. MVP e plataforma
 - Godot 4.8, GDScript (não .NET/C#).
@@ -153,16 +160,16 @@ Sem perda na conversão. Filas independentes; múltiplos conversores operam em p
 ### Elevador espacial
 Um único elevador envia **biomassa, energia e minério**, a critério do jogador; não há um elevador por recurso. Envio manual por fila, em lotes de 10 orbes; vagas e tempo por lote dependem do nível (tabela abaixo). Consumo de energia por ciclo de 10s, não por lote. Limite de envio por recurso/fase: 1.000 orbes. Não pode enviar e retirar durante a mesma fase.
 
-Há uma fila única para os três recursos, na ordem dos pedidos; o débito ocorre ao enfileirar. Vagas na fila / tempo por lote: N1 10 / 6 s; N2 14 / 4 s; N3 18 / 2 s; N4 22 / 1 s. O total enviado e o limite de 1.000 pertencem à fase, não ao prédio: desmontar o elevador não os apaga nem devolve os orbes enviados.
+Há uma fila única para os três recursos, na ordem dos pedidos; o débito ocorre ao enfileirar. O total enviado e o limite de 1.000 pertencem à fase, não ao prédio: desmontar o elevador não os apaga nem devolve os orbes enviados.
 
 Os orbes enviados só ficam disponíveis na nave-mãe se a fase for vencida (seção 11); caso contrário, são descartados. O saldo que a nave já tinha é preservado. Saldo da nave pode apoiar fases seguintes, com limite inicial adicional de 300 por categoria (ajustável).
 
-| Nível | Fila | Capacidade |
-|---|---:|---:|
-| N1 | 10 × 10 | 100 |
-| N2 | 10 × 15 | 150 |
-| N3 | 10 × 30 | 300 |
-| N4 | 10 × 50 | 500 |
+| Nível | Vagas na fila | Capacidade | Tempo por lote |
+|---|---:|---:|---:|
+| N1 | 10 | 100 | 6 s |
+| N2 | 14 | 140 | 4 s |
+| N3 | 18 | 180 | 2 s |
+| N4 | 22 | 220 | 1 s |
 
 ### Estação de Recuperação
 Acelera retorno de orbes roubados. Bônus cumulativo calculado sobre velocidade original, não composto. Máximo duas por fase.
@@ -210,6 +217,13 @@ DPS: metralhadora 20/60/100/160; laser 40/120/200/320; lança-chamas 20/60/100/1
 Mísseis: um alvo por disparo, teleguiados, lançamento a cada 1,5s em todos os níveis. Dano no impacto: N1=50, N2=90, N3=140, N4=200. Se alvo morrer antes do impacto, míssil procura outro alvo dentro do alcance operacional da torre; após retarget, continua mesmo se o alvo sair do alcance. Sem alvo alternativo, o míssil some sem causar dano.
 
 Alcance medido em blocos, a partir do centro da torre. Base no N1 (aprovada em 23/12/2026, a balancear): lança-chamas 5; laser 5; metralhadora 6; mísseis 8. Progressão sobre a base, igual para todas: N2 +10%; N3 +20%; N4 +30%. Mostrar círculo de alcance quando selecionada/posicionada. Dano contínuo independente de FPS. Criaturas têm barra de vida; ao chegar a zero, caem/desaparecem e os orbes retornam.
+
+## 9-A. Interface
+- **Envio de orbes (alto, à esquerda):** uma linha por recurso, com botão de envio, barra em três blocos (as metas 100/200/300) do tom mais claro ao mais escuro, e o total enviado.
+- **Conversor (abaixo do envio, só com conversor construído):** botões biomassa → energia e minério → energia; fila em quadrados, em duas fileiras.
+- **Elevador:** fila em quadrados, em duas fileiras.
+- **Estoque (alto, à direita):** só ícone e quantidade; o aviso de energia baixa continua.
+- **Instalações/Conversões (base, à esquerda)** e **ondas (base, à direita).**
 
 ## 10. Ondas e fases
 10 ondas por fase; quantidades: 2, 4, 6, 8, 10, 12, 14, 16, 18, 20. Intervalo padrão 90 s, configurável. Composição pode variar; protótipo pode usar somente Infiltradoras. Painel mostra ondas e quantidade. Pausa, velocidade normal e acelerada. Duração-alvo 10–30 minutos. Rota única no MVP; bifurcações futuras.

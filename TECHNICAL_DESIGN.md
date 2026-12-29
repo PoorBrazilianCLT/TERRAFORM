@@ -51,7 +51,7 @@ Preferir Godot `Resource` (`.tres`) tipado e editável no Inspector; JSON pode s
 Externalizar estoque inicial, custos, produção/consumo, geradores, conversão, fila/limites do elevador, tempos, HP/velocidade/carga, dano/intervalos/alcances, ondas, metas e bônus de recuperação. Dados indefinidos devem ser marcados `PROVISIONAL`. Não espalhar números de balanceamento no código nem duplicá-los em arquivos diferentes.
 
 ## 6. Simulação temporal
-Tempos de referência: economia 10s; construção/evolução/desmontagem 10s; conversor 6/4/2/1s por lote (N1–N4); dano contínuo 0,5s; lançamento de míssil 1,5s; criatura 1 bloco/s; intervalo de onda 120s. Pausa congela toda simulação. Velocidade acelerada deve acelerar todos os relógios de jogo consistentemente. Usar relógio de jogo centralizado ou timers que respeitem pausa/escala. Definir e testar se o primeiro ciclo ocorre no início ou após 10s; decisão ainda não registrada.
+Tempos de referência: economia 10s; construção/evolução/desmontagem 10s; conversor 6/4/2/1s por lote (N1–N4); dano contínuo 0,5s; lançamento de míssil 1,5s; criatura 1 bloco/s; intervalo de onda 90s (preparação 120s). Pausa congela toda simulação. Velocidade acelerada deve acelerar todos os relógios de jogo consistentemente. Usar relógio de jogo centralizado ou timers que respeitem pausa/escala. Definir e testar se o primeiro ciclo ocorre no início ou após 10s; decisão ainda não registrada.
 
 ## 7. Economia determinística
 Não depender da ordem de atualização de nós. Em cada ciclo:
@@ -73,7 +73,10 @@ Estados mínimos: planejada/implantando, ativa, inativa, desmontando. Construç�
 Movimento baseado em progresso ao longo da rota, não navegação livre/física complexa. `RoutePath` converte a distância percorrida (em blocos) em posição, a partir de `PathLayout.get_route_waypoints()`; `CreatureManager` cuida de entrada, movimento, dano, morte e saída, sem nós; `CreatureLayer` só desenha. Toda perda de vida passa por `CreatureManager.damage()`. Dano contínuo por delta/intervalo acumulado, independente de FPS. Torres selecionam alvo mais próximo individualmente. Lança-chamas atinge todos na área. Míssil aplica dano no impacto e segue retarget conforme GDD. `CombatManager` avança no sinal `CreatureManager.stepped`, em passos de até 0,05 s, para não depender do FPS. Cada torre mantém o alvo até ele morrer ou sair do alcance e só então escolhe o mais próximo. Sem alvo, não acumula disparos. Estoque central é autoritativo; orbes no cenário são representação visual. Roubo e recuperação obedecem estritamente ao GDD. `OrbRecoveryManager` avança no sinal `CreatureManager.stepped`: o roubo debita o estoque na hora e só a entrega credita de volta. Roubo, recolhimento e entrega são detectados por cruzamento de posições na rota (posição anterior e atual), para não depender do FPS.
 
 ## 10. Interface Android
-Landscape, botões/alvos de toque confortáveis, painéis contextuais, zoom e arraste, sem rotação. Sem depender de hover. Exibir alcance da torre selecionada. Validar safe areas, proporções e legibilidade em diferentes resoluções. Interface emite comandos para sistemas.
+Landscape, botões/alvos de toque confortáveis, painéis contextuais, zoom e arraste, sem rotação. Sem depender de hover. Exibir alcance da torre selecionada. Validar safe areas, proporções e legibilidade em diferentes resoluções. Interface emite comandos para sistemas. `OrbBar` desenha as barras de envio; `SlotGrid` mostra as filas do elevador e do conversor.
+
+## 10-A. Arte
+`tools/art/blender/make_art.py` gera os sprites (`art/sprites`) e o terreno (`art/terrain`, 6 partes). Criaturas: 9 direções × 20 quadros; torres: 32 direções. As texturas CC0 ficam em `tools/art/textures` (fora do Git; baixar com `tools/art/download_textures.py`). Gere o terreno de novo se o mapa ou a rota mudarem.
 
 ## 11. Salvamento
 Separar estado persistente da nave-mãe e estado temporário da missão. O saldo da nave é preservado em caso de falha; só os envios da fase são descartados. Creditar os envios à nave apenas quando o Bronze for atingido. Não persistir estados intermediários desnecessários nem consolidar recursos de missão antes da vitória.

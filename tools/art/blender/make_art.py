@@ -3,6 +3,8 @@ o código usa para efeitos e tiros. Rodar (categorias: buildings turrets props c
   blender -b --factory-startup --python tools/art/blender/make_art.py -- art/sprites buildings ..."""
 import math, os, random, re, sys
 import bpy, bmesh
+import mathutils
+from mathutils.kdtree import KDTree
 from mathutils import Vector, noise
 
 OUT = os.path.abspath(sys.argv[sys.argv.index("--") + 1])
@@ -965,6 +967,16 @@ class Route:
                   [(points[-1][0] + d_out[0] * 40, points[-1][1] + d_out[1] * 40)])
         # corredor de 4 blocos: c-1 .. c+2, centro em c + 0,5
         self.points = [(x + 0.5, y + 0.5) for x, y in points]
+        # linha por onde as criaturas andam (waypoints sem o +0,5), com as quinas arredondadas como no jogo
+        samples = []
+        for (ax, ay), (bx, by) in zip(points, points[1:]):
+            steps = int(max(abs(bx - ax), abs(by - ay)) / 0.1)
+            samples += [(ax + (bx - ax) * i / steps, ay + (by - ay) * i / steps) for i in range(steps)]
+        self.walk = KDTree(len(samples))
+        for i in range(len(samples)):
+            near = samples[max(i - 6, 0):i + 7]
+            self.walk.insert((sum(p[0] for p in near) / len(near), sum(p[1] for p in near) / len(near), 0), i)
+        self.walk.balance()
 
     def distance(self, x, y):
         """Blocos até a borda do caminho; negativo dentro dele."""
@@ -1074,6 +1086,28 @@ def terrain_material():
     earth = photo("Ground103", (0.95, 0.66, 0.42), 0.26)
     earth = mix(earth, photo("Gravel023", (0.45, 0.33, 0.22), 0.45), noise_mask(0.35, 0.55, 0.68))
     earth = mix(earth, (0.55, 0.45, 0.38), noise_mask(0.55, 0.48, 0.66), "MULTIPLY")
+
+    def band(value, inner, outer):
+        """1 até `inner`, 0 a partir de `outer`."""
+        node = nt.nodes.new("ShaderNodeMapRange")
+        node.interpolation_type = "SMOOTHSTEP"
+        node.inputs["From Min"].default_value = inner
+        node.inputs["From Max"].default_value = outer
+        node.inputs["To Min"].default_value = 1.0
+        node.inputs["To Max"].default_value = 0.0
+        link(value, node.inputs["Value"])
+        return node.outputs["Result"]
+
+    # terra pisada: faixa compactada, sulcos tortuosos e pegadas onde as criaturas passam
+    walk = nt.nodes.new("ShaderNodeAttribute")
+    walk.attribute_name = "walk"
+    lateral = math_node("ADD", walk.outputs["Fac"], math_node("MULTIPLY", math_node("SUBTRACT", noise_mask(0.45, 0.3, 0.7, 2), 0.5), 0.55))
+    earth = mix(earth, (0.68, 0.62, 0.56), band(lateral, 0.7, 1.35), "MULTIPLY")
+    for offset, depth in ((0.3, 0.25), (0.85, 0.15)):
+        rut = band(math_node("ABSOLUTE", math_node("SUBTRACT", lateral, offset), 0.0), 0.04, 0.17)
+        earth = mix(earth, (0.36, 0.29, 0.24), math_node("MULTIPLY", rut, math_node("ADD", noise_mask(1.6, 0.35, 0.6), depth)), "MULTIPLY")
+    prints = math_node("MULTIPLY", noise_mask(3.2, 0.52, 0.60, 1), band(lateral, 1.1, 1.6))
+    earth = mix(earth, (0.33, 0.27, 0.23), prints, "MULTIPLY")
     color = mix(color, earth, road.outputs["Result"])
     color = mix(color, (0.62, 0.66, 0.72), noise_mask(0.035, 0.45, 0.62), "MULTIPLY")
     link(color, bsdf.inputs["Base Color"])
@@ -1170,7 +1204,27 @@ def prototypes():
             return [m]
         return build
 
+    petals = [mat("petal%d" % i, c, 0.0, 0.5) for i, c in enumerate(((0.55, 0.45, 0.06), (0.62, 0.62, 0.55), (0.35, 0.10, 0.45)))]
+
+    def flower(tone):
+        def build(bm):
+            for _ in range(5):
+                c = Vector((random.uniform(-0.12, 0.12), random.uniform(-0.12, 0.12), random.uniform(0.1, 0.22)))
+                for k in range(5):
+                    a = k * math.tau / 5
+                    leaf(bm, c, Vector((math.cos(a), math.sin(a), 0.25)), 0.055, 0.022, 1)
+                leaf(bm, Vector((c.x, c.y, 0)), Vector((0, 0, 1)), c.z, 0.008, 0)
+            return [greens[1], petals[tone]]
+        return build
+
+    def log(bm):
+        made = bmesh.ops.create_cone(bm, cap_ends=True, segments=10, radius1=0.15, radius2=0.12, depth=1.5)["verts"]
+        bmesh.ops.rotate(bm, verts=made, cent=(0, 0, 0), matrix=mathutils.Matrix.Rotation(math.pi / 2, 3, "Y"))
+        return [bark]
+
     return dict(
+        flower=[mesh_of(flower(i)) for i in range(3)],
+        log=[mesh_of(log)],
         tuft=[mesh_of(tuft(i)) for i in range(3)],
         bush=[mesh_of(bush(i)) for i in (0, 1, 2, 3)],
         tree=[mesh_of(tree(i)) for i in (0, 1, 2)] + [mesh_of(tree(0))],
@@ -1194,6 +1248,8 @@ def build_terrain(route):
     bm.free()
     attr = mesh.attributes.new("path", "FLOAT", "POINT")
     attr.data.foreach_set("value", [route.distance(v.co.x, -v.co.y) for v in mesh.vertices])
+    attr = mesh.attributes.new("walk", "FLOAT", "POINT")
+    attr.data.foreach_set("value", [route.walk.find((v.co.x, -v.co.y, 0))[2] for v in mesh.vertices])
     mesh.materials.append(terrain_material())
     ground = bpy.data.objects.new("ground", mesh)
     bpy.context.scene.collection.objects.link(ground)
@@ -1228,6 +1284,28 @@ def build_terrain(route):
         d = route.distance(gx, gy)
         if 0.1 < d < 0.8:  # pedras na beirada do caminho
             put("rock", gx, gy, random.uniform(0.12, 0.3), 0.03, 0.4)
+    # vegetação baixa dentro da área: só enfeite, os prédios ficam por cima
+    def inside(gap=0.8):
+        while True:
+            gx, gy = random.uniform(0.0, 31.0), random.uniform(0.0, 31.0)
+            if route.distance(gx, gy) > gap:
+                return gx, gy
+
+    for _ in range(170):  # touceiras de folhas
+        gx, gy = inside()
+        for _ in range(random.randint(1, 3)):
+            put("bush", gx + random.gauss(0, 0.4), gy + random.gauss(0, 0.4), random.uniform(0.2, 0.42), 0.03)
+    for _ in range(90):  # canteiros de flores
+        gx, gy = inside()
+        tone = random.choice(lib["flower"])
+        for _ in range(random.randint(4, 10)):
+            x, y = gx + random.gauss(0, 0.35), gy + random.gauss(0, 0.35)
+            instance(tone, (x, -y, ground_height(route, x, y)), random.uniform(0.7, 1.2), random.uniform(0, math.tau))
+    for _ in range(45):  # pedras com musgo
+        put("rock", *inside(), random.uniform(0.18, 0.36), 0.03, 0.3)
+    for _ in range(12):  # troncos caídos
+        gx, gy = inside(1.5)
+        instance(lib["log"][0], (gx, -gy, ground_height(route, gx, gy) + 0.1), random.uniform(0.7, 1.1), random.uniform(0, math.tau))
     # arbustos, árvores e rochedos só fora da área jogável
     for _ in range(5200):
         gx, gy = point()
