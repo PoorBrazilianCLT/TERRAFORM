@@ -4,7 +4,8 @@ extends ColorRect
 
 signal restart_pressed
 
-const MEDAL_COLORS: Array[Color] = [Color(0.95, 0.62, 0.35), Color(0.82, 0.88, 0.96), Color(1.0, 0.82, 0.25)]
+const RIBBONS: Array[Color] = [Color(0.55, 0.30, 0.14), Color(0.13, 0.30, 0.70), Color(0.72, 0.12, 0.12)]
+const MEDAL_COLORS: Array[Color] = [Color(0.86, 0.50, 0.28), Color(0.82, 0.88, 0.96), Color(1.0, 0.82, 0.25)]
 
 var title: Label
 var details: Label
@@ -33,15 +34,22 @@ func show_result(medal: int, sent: Dictionary, balance: Dictionary, goals: Packe
 	panel.add_theme_stylebox_override("panel", frame)
 	center.add_child(panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
+	box.add_theme_constant_override("separation", 8)
 	panel.add_child(box)
+	var brand := _label("Terraform", 18)
+	UiStyle.tab_title(brand)
+	brand.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(brand)
 	title = _label("Fase concluída: %s!" % WaveConfig.MEDALS[medal - 1] if medal > 0 else "Fase não concluída", 34)
 	title.add_theme_font_override("font", UiStyle.bold())
 	title.uppercase = true
 	title.add_theme_color_override("font_color", MEDAL_COLORS[medal - 1] if medal > 0 else Color(1.0, 0.5, 0.45))
 	box.add_child(title)
+	if medal > 0:
+		title.custom_minimum_size = Vector2(600, 0)
+		title.draw.connect(_draw_title_laurels)
 	_art = Control.new()
-	_art.custom_minimum_size = Vector2(560, 190)
+	_art.custom_minimum_size = Vector2(560, 196)
 	_art.draw.connect(_draw_art)
 	box.add_child(_art)
 	if reason != "":
@@ -134,35 +142,79 @@ func _process(delta: float) -> void:
 	_art.queue_redraw()
 
 
-## Três medalhas; as conquistadas aparecem uma a uma, com raios de luz.
+## Três medalhas com fita, estrela e louros; as conquistadas aparecem uma a uma.
 func _draw_art() -> void:
-	var mid := _art.size * 0.5
+	var mid := Vector2(_art.size.x * 0.5, 82.0)
 	if _medal > 0:
+		var lit := mid + Vector2((_medal - 2) * 185.0, 0)
 		for i in 14:
 			var a := TAU * i / 14.0 + _time * 0.25
-			_art.draw_colored_polygon(PackedVector2Array([mid, mid + Vector2.from_angle(a - 0.07) * 150.0, mid + Vector2.from_angle(a + 0.07) * 150.0]),
+			_art.draw_colored_polygon(PackedVector2Array([lit, lit + Vector2.from_angle(a - 0.07) * 110.0, lit + Vector2.from_angle(a + 0.07) * 110.0]),
 				Color(MEDAL_COLORS[_medal - 1], 0.10))
-		SpriteBook.glow(_art, mid, Vector2(170, 100), Color(MEDAL_COLORS[_medal - 1], 0.45))
+		SpriteBook.glow(_art, lit, Vector2(130, 100), Color(MEDAL_COLORS[_medal - 1], 0.4))
 	for i in 3:
 		var earned := i < _medal
 		var appear := clampf((_time - 0.35 * i) / 0.35, 0.0, 1.0)
-		var pop := 1.0 + sin(appear * PI) * 0.35
-		var tex := SpriteBook.texture("medal_%d" % (i + 1))
-		if tex == null or appear <= 0.0:
-			continue
-		var side := (170.0 if i == _medal - 1 else 130.0) * pop
-		var at := mid + Vector2((i - 1) * 170.0, 0)
-		var tint := Color.WHITE if earned else Color(0.18, 0.21, 0.26, 0.85)
-		var ribbon: Color = [Color(0.55, 0.30, 0.15), Color(0.20, 0.35, 0.75), Color(0.75, 0.15, 0.15)][i]
-		for side_x: float in [-1.0, 1.0]:
-			var top_at := at + Vector2(side_x * side * 0.24, -side * 0.55)
-			_art.draw_line(top_at, at + Vector2(side_x * side * 0.05, -side * 0.18), ribbon * tint, side * 0.13, true)
-		_art.draw_texture_rect(tex, Rect2(at - Vector2.ONE * side * 0.5, Vector2.ONE * side), false, tint)
+		var pop := 1.0 + sin(appear * PI) * 0.3
+		var at := mid + Vector2((i - 1) * 185.0, 0)
+		if appear > 0.0 or not earned:
+			_draw_medal(at, (52.0 if i == _medal - 1 else 43.0) * (pop if earned else 1.0), i, 1.0 if earned else 0.35)
+		var tint := MEDAL_COLORS[i].lightened(0.25) if earned else Color(0.45, 0.50, 0.56)
+		var caption: String = ("✔ " if earned else "") + WaveConfig.MEDALS[i].to_upper()
+		_art.draw_string(UiStyle.bold(), Vector2(at.x - 80, 168), caption, HORIZONTAL_ALIGNMENT_CENTER, 160, 20, tint)
+		if i == _medal - 1:
+			_art.draw_string(UiStyle.bold(), Vector2(at.x - 80, 188), "ALCANÇADO!", HORIZONTAL_ALIGNMENT_CENTER, 160, 14, tint)
 	if _medal > 0:
 		for i in 26:
 			var t := fposmod(_time * 0.35 + i * 0.137, 1.0)
 			var x := fposmod(i * 97.0, _art.size.x)
 			SpriteBook.glow(_art, Vector2(x, t * _art.size.y), Vector2(5, 5), Color(MEDAL_COLORS[i % 3], 1.0 - t))
+
+
+func _draw_medal(at: Vector2, r: float, index: int, alpha: float) -> void:
+	var metal := Color(MEDAL_COLORS[index], alpha)
+	var dark := Color(MEDAL_COLORS[index].darkened(0.45), alpha)
+	var light := Color(MEDAL_COLORS[index].lightened(0.55), alpha)
+	var ribbon := Color(RIBBONS[index], alpha)
+	for side: float in [-1.0, 1.0]:
+		var band := PackedVector2Array([at + Vector2(side * r * 0.85, -r * 1.55), at + Vector2(side * r * 0.25, -r * 1.55),
+			at + Vector2(-side * r * 0.12, -r * 0.7), at + Vector2(side * r * 0.45, -r * 0.7)])
+		_art.draw_colored_polygon(band, ribbon)
+		_art.draw_line((band[0] + band[1]) * 0.5, (band[2] + band[3]) * 0.5, Color(ribbon.lightened(0.3), alpha), r * 0.14, true)
+	_art.draw_circle(at, r, dark, true, -1.0, true)
+	_art.draw_circle(at, r * 0.93, metal, true, -1.0, true)
+	_art.draw_circle(at, r * 0.74, dark, true, -1.0, true)
+	_art.draw_circle(at, r * 0.69, Color(MEDAL_COLORS[index].lightened(0.15), alpha), true, -1.0, true)
+	_draw_laurel(_art, at, r * 0.54, dark, r * 0.13)
+	var star := PackedVector2Array()
+	for k in 10:
+		star.append(at + Vector2.from_angle(TAU * k / 10.0 - PI / 2.0) * r * (0.42 if k % 2 == 0 else 0.18))
+	for k in 10:
+		# Metade de cada ponta clara e metade escura, para dar relevo.
+		_art.draw_colored_polygon(PackedVector2Array([at, star[k], star[(k + 1) % 10]]), light if k % 2 == 0 else dark)
+	_art.draw_arc(at, r * 0.84, PI * 1.05, PI * 1.6, 16, light, r * 0.07, true)
+	if index == _medal - 1 and index == 2:
+		_draw_laurel(_art, at, r * 1.18, metal, r * 0.2)
+
+
+## Dois ramos de folhas, abertos no alto.
+func _draw_laurel(canvas: CanvasItem, at: Vector2, radius: float, tint: Color, leaf: float) -> void:
+	for side: float in [-1.0, 1.0]:
+		for k in 7:
+			var a := PI / 2.0 - side * (0.3 + k * 0.33)
+			var p := at + Vector2.from_angle(a) * radius
+			var along := Vector2.from_angle(a - side * PI / 2.0)
+			var out := Vector2.from_angle(a)
+			for lean: float in [-0.5, 0.6]:
+				var d := (along + out * lean).normalized()
+				canvas.draw_colored_polygon(PackedVector2Array([p, p + d * leaf * 0.8 + d.orthogonal() * leaf * 0.32,
+					p + d * leaf * 1.7, p + d * leaf * 0.8 - d.orthogonal() * leaf * 0.32]), tint)
+
+
+func _draw_title_laurels() -> void:
+	var half := UiStyle.bold().get_string_size(title.text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x * 0.5
+	for side: float in [-1.0, 1.0]:
+		_draw_laurel(title, Vector2(title.size.x * 0.5 + side * (half + 36.0), title.size.y * 0.5), 17.0, MEDAL_COLORS[2], 7.0)
 
 
 func _label(text: String, font_size: int) -> Label:
