@@ -21,11 +21,14 @@ const COLOR_WARNING := Color(1.00, 0.35, 0.30)
 @export var feedback_path: NodePath = ^"Feedback"
 
 var feedback: ConstructionFeedback
-var conversions: ConversionList
 var installation_list: InstallationList
 var elevator_status: ElevatorStatus
 var _creature_count: Label
 var _wave_info: Label
+var _activity_panel: PanelContainer
+var _elevator_panel: PanelContainer
+var _column_left: VBoxContainer
+var _convert_queue: Label
 var _next_info: Label
 var _wave_bar: ProgressBar
 var _pause_button: Button
@@ -44,8 +47,6 @@ var _ship_values := {}
 var _ship_bars := {}
 var _convert_slots: SlotGrid
 var _stock_values := {}
-var _tab_buttons: Array[Button] = []
-var _tab_index := 0
 ## Aviso de energia baixa já mostrado (evita repetir a cada quadro).
 var _energy_low := false
 var _panels: Array[PanelContainer] = []
@@ -63,7 +64,6 @@ func _ready() -> void:
 	_build_stock_panel()
 	_build_bottom_left_panel()
 	_build_wave_panel()
-	set_tab(0)
 
 
 # --- Atualização -------------------------------------------------------------------
@@ -80,15 +80,15 @@ func refresh(manager: ConstructionManager, phase_limit: int) -> void:
 		_stock_values[resource].text = str(manager.stock[resource])
 	_refresh_energy(manager)
 	var has_elevator := manager.elevator_service() != null
+	_elevator_panel.visible = has_elevator
 	for resource: String in _send_buttons:
 		_send_buttons[resource].disabled = not has_elevator
 	_refresh_convert(manager)
 	if elevator_status != null:
 		elevator_status.refresh(manager)
-	if installation_list != null and installation_list.visible:
+	if installation_list != null:
 		installation_list.refresh(manager)
-	if conversions != null and conversions.visible:
-		conversions.refresh(manager)
+		_refresh_activity(manager)
 
 
 ## Energia: estoque, saldo por ciclo e aviso antes de faltar.
@@ -175,21 +175,12 @@ func reserved_rects() -> Array[Rect2]:
 	return rects
 
 
-func set_tab(index: int) -> void:
-	_tab_index = index
-	for i in _tab_buttons.size():
-		_tab_buttons[i].button_pressed = i == index
-	if feedback != null:
-		# O andamento agora aparece na lista de instalações; aqui ficam só os avisos.
-		feedback.set_operations_visible(false)
-	if installation_list != null:
-		installation_list.visible = index == 0
-	if conversions != null:
-		conversions.visible = index == 1
-
-
-func current_tab() -> int:
-	return _tab_index
+## Obras e avisos só ocupam a tela quando há algo a mostrar.
+func _refresh_activity(manager: ConstructionManager) -> void:
+	var busy := manager.installations.any(func(i: Installation) -> bool:
+		return i.state != Installation.State.ACTIVE and i.state != Installation.State.INACTIVE)
+	installation_list.visible = busy
+	_activity_panel.visible = busy or (feedback != null and feedback.toast_count() > 0)
 
 
 # --- Painéis --------------------------------------------------------------------------
@@ -217,13 +208,19 @@ func _build_ship_panel() -> void:
 		var value: Label = row.get_child(row.get_child_count() - 1)
 		value.custom_minimum_size = Vector2(46, 0)
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		value.add_theme_color_override("font_color", Color.WHITE)
-		value.add_theme_font_size_override("font_size", 19)
+		value.add_theme_font_override("font", UiStyle.bold())
+		value.add_theme_font_size_override("font_size", 24)
 		_ship_values[resource] = value
 		var bar := OrbBar.new()
 		bar.color = _resource_color(resource)
-		row.add_child(bar)
-		row.move_child(bar, value.get_index())
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation", 0)
+		var caption := _info(ConstructionConfig.RESOURCE_LABELS[resource].capitalize())
+		column.add_child(caption)
+		bar.custom_minimum_size = Vector2(150, 14)
+		column.add_child(bar)
+		row.add_child(column)
+		row.move_child(column, value.get_index())
 		_ship_bars[resource] = bar
 		box.add_child(_boxed(row, _resource_color(resource)))
 		_send_buttons[resource] = _make_row_button(row, resource, quick_send, "Enviar um lote para a nave")
@@ -271,8 +268,15 @@ func _build_convert_panel() -> void:
 	_convert_panel.visible = false
 	var box := _column(_convert_panel)
 	box.add_theme_constant_override("separation", 4)
-	_convert_info = _title("")
-	box.add_child(_convert_info)
+	var header := HBoxContainer.new()
+	box.add_child(header)
+	_convert_info = _title("Conversor")
+	header.add_child(_convert_info)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(spacer)
+	_convert_queue = _info("")
+	header.add_child(_boxed(_convert_queue, PANEL_EDGE))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	box.add_child(row)
@@ -337,7 +341,7 @@ func _refresh_convert(manager: ConstructionManager) -> void:
 		return
 	for resource: String in _convert_buttons:
 		_convert_buttons[resource].disabled = not active
-	_convert_info.text = "CONVERSOR  ·  na fila %d de %d" % [items.size(), limit]
+	_convert_queue.text = " FILA: %d / %d " % [items.size(), limit]
 	_convert_slots.show_queue(items, limit)
 	_convert_bar.value = progress * 100.0
 	_place_convert_panel()
@@ -354,43 +358,46 @@ func _build_stock_panel() -> void:
 		value.add_theme_color_override("font_color", Color.WHITE)
 		value.add_theme_font_size_override("font_size", 19)
 		_stock_values[resource] = value
-		if box.get_child_count() > 0:
-			box.add_child(VSeparator.new())
-		box.add_child(row)
+		value.add_theme_font_override("font", UiStyle.bold())
+		value.custom_minimum_size = Vector2(52, 30)
+		value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		box.add_child(_boxed(row, _resource_color(resource).lightened(0.3)))
 
 
 func _build_bottom_left_panel() -> void:
-	var panel := _make_panel(PRESET_BOTTOM_LEFT, true)
-	var box := _column(panel)
-	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 6)
-	box.add_child(tabs)
-	for i in ["Instalações", "Conversões"]:
-		var b := Button.new()
-		b.text = i
-		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(150, 44)
-		b.icon = UiStyle.icon("tower" if i == "Instalações" else "converter")
-		b.add_theme_constant_override("icon_max_width", 22)
-		var active := UiStyle.frame(Color(0.42, 0.29, 0.05), Color(0.20, 0.13, 0.02), UiStyle.GOLD)
-		b.add_theme_stylebox_override("pressed", active)
-		b.add_theme_stylebox_override("hover_pressed", active)
-		var idx := _tab_buttons.size()
-		b.pressed.connect(func(): set_tab(idx))
-		tabs.add_child(b)
-		_tab_buttons.append(b)
+	_column_left = VBoxContainer.new()
+	_column_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_column_left.add_theme_constant_override("separation", 6)
+	add_child(_column_left)
+	_column_left.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, int(MARGIN))
+	_column_left.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	# À direita, sob o estoque: na esquerda, obras + elevador cheios cobririam o conversor.
+	_activity_panel = _panel_in(self)
+	_activity_panel.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, int(MARGIN))
+	_activity_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_activity_panel.offset_top = 78.0
+	var box := _column(_activity_panel)
+	installation_list = InstallationList.new()
+	box.add_child(installation_list)
 	if feedback != null:
 		feedback.get_parent().remove_child(feedback)
 		box.add_child(feedback)
-	installation_list = InstallationList.new()
-	box.add_child(installation_list)
-	box.move_child(installation_list, 1)
-	# Fila do elevador: fica à vista nas duas abas.
+		# O andamento aparece na lista de instalações; aqui ficam só os avisos.
+		feedback.set_operations_visible(false)
+	_activity_panel.visible = false
+	_elevator_panel = _panel_in(_column_left)
 	elevator_status = ElevatorStatus.new()
-	box.add_child(elevator_status)
-	conversions = ConversionList.new()
-	conversions.visible = false
-	box.add_child(conversions)
+	_elevator_panel.add_child(elevator_status)
+	_elevator_panel.visible = false
+
+
+func _panel_in(parent: Control) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", UiStyle.panel())
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	parent.add_child(panel)
+	_panels.append(panel)
+	return panel
 
 
 func _build_wave_panel() -> void:
@@ -401,16 +408,26 @@ func _build_wave_panel() -> void:
 	box.add_child(header)
 	header.add_child(_icon("skull", 30))
 	_wave_info = _info("")
-	_wave_info.add_theme_font_size_override("font_size", 18)
+	_wave_info.add_theme_font_override("font", UiStyle.bold())
+	_wave_info.add_theme_font_size_override("font_size", 16)
+	_wave_info.add_theme_color_override("font_color", Color(1.0, 0.62, 0.35))
+	_wave_info.uppercase = true
+	_wave_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_wave_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(_wave_info)
+	var audio_row := HBoxContainer.new()
+	audio_row.alignment = BoxContainer.ALIGNMENT_END
+	audio_row.add_theme_constant_override("separation", 6)
 	_music_button = _command_button("Música", music_pressed)
 	_effects_button = _command_button("Sons", effects_pressed)
 	for button: Button in [_music_button, _effects_button]:
 		button.toggle_mode = true
 		button.custom_minimum_size = Vector2(70, 36)
 		button.add_theme_font_size_override("font_size", 13)
-		header.add_child(button)
+		button.icon = UiStyle.icon("music" if button == _music_button else "sound")
+		button.add_theme_constant_override("icon_max_width", 15)
+		audio_row.add_child(button)
+	box.add_child(audio_row)
 	_wave_bar = ProgressBar.new()
 	_wave_bar.show_percentage = false
 	_wave_bar.custom_minimum_size = Vector2(0, 10)
@@ -436,6 +453,9 @@ func _build_wave_panel() -> void:
 	_end_button = _command_button("Encerrar", end_phase_pressed)
 	_end_button.visible = false
 	row.add_child(_end_button)
+	UiStyle.paint_button(_pause_button, PANEL_EDGE)
+	UiStyle.paint_button(_speed_button, UiStyle.GOLD)
+	UiStyle.paint_button(_end_button, COLOR_WARNING)
 
 
 func _command_button(text: String, pressed_signal: Signal) -> Button:
@@ -522,8 +542,7 @@ func _resource_color(resource: String) -> Color:
 
 func _title(text: String) -> Label:
 	var label := _info(text)
-	label.add_theme_font_size_override("font_size", 14)
-	label.add_theme_color_override("font_color", PANEL_EDGE)
+	UiStyle.tab_title(label)
 	return label
 
 

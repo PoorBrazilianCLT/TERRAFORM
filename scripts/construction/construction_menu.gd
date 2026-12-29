@@ -292,7 +292,7 @@ func _ensure_ui() -> void:
 	if _title != null:
 		return
 	theme = UiStyle.theme()
-	add_theme_stylebox_override("panel", UiStyle.frame(Color(0.11, 0.21, 0.28, 0.98), Color(0.02, 0.05, 0.09, 0.98), UiStyle.EDGE, 2.0))
+	add_theme_stylebox_override("panel", UiStyle.panel())
 	var margin := MarginContainer.new()
 	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
 		margin.add_theme_constant_override(side, PADDING)
@@ -302,6 +302,7 @@ func _ensure_ui() -> void:
 	margin.add_child(column)
 	_title = Label.new()
 	_title.add_theme_font_size_override("font_size", 16)
+	UiStyle.tab_title(_title)
 	column.add_child(_title)
 	_grid = GridContainer.new()
 	_grid.add_theme_constant_override("h_separation", GAP)

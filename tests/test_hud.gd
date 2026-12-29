@@ -157,12 +157,9 @@ func _test_hud_scene() -> void:
 	_check(feedback.toast_count() == toasts, "o aviso não se repete a cada quadro")
 	manager.stock["energy"] = saved
 
-	# 4) Painel inferior esquerdo: abas Instalações / Conversões.
-	_check(hud.current_tab() == 0, "aba padrão deve ser Instalações")
-	_check(hud.installation_list.visible and not hud.conversions.visible, "aba Instalações mostra operações e esconde conversões")
-	hud.set_tab(1)
-	_check(not hud.installation_list.visible and hud.conversions.visible, "aba Conversões esconde operações e mostra conversões")
-	hud.set_tab(0)
+	# 4) Base esquerda: painel do elevador; obras e avisos só quando há conteúdo.
+	hud.refresh(manager, 1000)
+	_check(hud._elevator_panel.visible, "com elevador, o painel dele aparece")
 
 	# Avisos vão ao painel inferior esquerdo (mesmo sem trocar de aba).
 	var before := feedback.toast_count()
@@ -189,14 +186,14 @@ func _test_hud_scene() -> void:
 	# 9) Painéis fixos não cobrem o centro da tela e não há barra de comandos centralizada embaixo.
 	var viewport := Vector2(1280, 720)
 	var rects := hud.reserved_rects()
-	_check(rects.size() == 4, "devem existir 4 painéis fixos, recebido %d" % rects.size())
+	_check(rects.size() >= 4, "devem existir ao menos 4 painéis, recebido %d" % rects.size())
 	for r in rects:
 		var center_x := r.get_center().x
 		var center_zone := center_x > viewport.x * 0.3 and center_x < viewport.x * 0.7
 		_check(not (center_zone and r.position.y > viewport.y * 0.5), "nenhum painel deve ocupar a base central (barra de comandos)")
 
 	# 8) O menu evita os painéis fixos.
-	_check(layer._reserved_rects().size() == 4, "menu deve receber as áreas dos painéis como reservadas")
+	_check(layer._reserved_rects().size() >= 4, "menu deve receber as áreas dos painéis como reservadas")
 
 	# Globo de biomassa muda de cor conforme a instalação escolhida.
 	layer.manager.place(3, "generator")

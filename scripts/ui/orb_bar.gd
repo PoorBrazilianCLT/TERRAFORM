@@ -31,6 +31,7 @@ func _draw() -> void:
 	var shades: Array[Color] = [color.lightened(0.35), color, color.darkened(0.3)]
 	var width := size.x / goals.size()
 	var parts := fills(sent, goals)
+	draw_rect(Rect2(0, 3, size.x, size.y - 6), Color(color.darkened(0.75), 0.9))
 	for i in parts.size():
 		if parts[i] > 0.0:
 			draw_rect(Rect2(i * width, 3, width * parts[i], size.y - 6), shades[mini(i, 2)])

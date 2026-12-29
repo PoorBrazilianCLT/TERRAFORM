@@ -3,12 +3,13 @@
 class_name ElevatorStatus
 extends VBoxContainer
 
-const WIDTH := 340.0
+const WIDTH := 270.0
 
 var title: Label
 var detail: Label
 var bar: ProgressBar
 var _slots: SlotGrid
+var _units := {}
 
 
 ## Dados da fila, ou vazio se não houver elevador. Função pura para teste.
@@ -40,16 +41,16 @@ func refresh(manager: ConstructionManager) -> void:
 	visible = not data.is_empty()
 	if data.is_empty():
 		return
-	title.text = "Elevador: %d de %d lotes na fila" % [data.count, data.slots]
-	var parts := PackedStringArray()
-	for resource: String in data.units:
-		parts.append("%s %d" % [ConstructionConfig.RESOURCE_LABELS[resource].capitalize(), data.units[resource]])
+	title.text = "%d de %d lotes na fila" % [data.count, data.slots]
+	for resource: String in _units:
+		_units[resource].box.visible = data.units.has(resource)
+		_units[resource].value.text = str(data.units.get(resource, 0))
 	if data.count == 0:
-		detail.text = "Fila vazia. Toque nos ícones da nave-mãe para enviar."
+		detail.text = "Fila vazia"
 	elif data.stopped:
-		detail.text = "Parado: ligue o elevador. Aguardando: %s" % ", ".join(parts)
+		detail.text = "Parado: ligue o elevador"
 	else:
-		detail.text = "%s · faltam %d s" % [", ".join(parts), data.seconds]
+		detail.text = "• faltam %d s" % data.seconds
 	bar.value = data.progress * 100.0
 	bar.visible = data.count > 0
 	_slots.show_queue(data.items, data.slots)
@@ -59,15 +60,44 @@ func _ensure_ui() -> void:
 	if title != null:
 		return
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_theme_constant_override("separation", 4)
+	add_theme_constant_override("separation", 5)
+	var header := _label()
+	header.text = "Elevador espacial"
+	header.custom_minimum_size = Vector2.ZERO
+	header.autowrap_mode = TextServer.AUTOWRAP_OFF
+	UiStyle.tab_title(header)
 	title = _label()
+	title.uppercase = true
+	title.add_theme_color_override("font_color", UiStyle.EDGE)
 	_slots = SlotGrid.new()
 	bar = ProgressBar.new()
-	bar.custom_minimum_size = Vector2(WIDTH, 10)
+	bar.custom_minimum_size = Vector2(WIDTH, 8)
 	bar.show_percentage = false
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var line := HBoxContainer.new()
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_theme_constant_override("separation", 10)
+	for resource in ConstructionManager.RESOURCES:
+		var box := HBoxContainer.new()
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var icon := TextureRect.new()
+		icon.texture = UiStyle.icon(resource)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.custom_minimum_size = Vector2(16, 16)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var value := _label()
+		value.custom_minimum_size = Vector2.ZERO
+		value.autowrap_mode = TextServer.AUTOWRAP_OFF
+		box.add_child(icon)
+		box.add_child(value)
+		line.add_child(box)
+		_units[resource] = {"box": box, "value": value}
 	detail = _label()
-	for node in [title, _slots, bar, detail]:
+	detail.custom_minimum_size = Vector2.ZERO
+	detail.autowrap_mode = TextServer.AUTOWRAP_OFF
+	line.add_child(detail)
+	for node in [header, title, _slots, bar, line]:
 		add_child(node)
 
 
