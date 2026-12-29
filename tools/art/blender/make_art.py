@@ -722,6 +722,200 @@ def catalog_tower(M, kind, level):
             ball(0.05, (0, 0.2, top + 0.08), M["red"])
 
 
+# --- Extratores por nível (catálogo de referência) ---------------------------------
+def base_plate(M, side):
+    """Placa cinza com faixa de alerta, comum aos catálogos."""
+    h = side / 2
+    box((side, side, 0.16), (0, 0, 0.08), M["dark"], 0.04)
+    box((side - 0.14, side - 0.14, 0.08), (0, 0, 0.19), M["stone"], 0.025)
+    for turn in range(4):
+        a = turn * math.pi / 2
+        c, sn = math.cos(a), math.sin(a)
+        box((0.3, 0.3, 0.05), (h * 0.86 * (sn + c), h * 0.86 * (sn - c), 0.245), M["hull"], 0.01, (0, 0, a))
+        for i in range(-2, 3):
+            box((0.09, 0.03, 0.1), (i * 0.17 * c + (h + 0.005) * sn, i * 0.17 * sn - (h + 0.005) * c, 0.09), M["yellow"], 0.004, (0, 0, a))
+
+
+def excavator(M, x, y, k, tool):
+    """Escavadeira de esteiras com braço voltado para -X."""
+    lay = (math.pi / 2, 0, 0)
+    for dy in (-0.3, 0.3):
+        box((1.05 * k, 0.22 * k, 0.24 * k), (x, y + dy * k, 0.35), M["black"], 0.09)
+        for i in range(4):
+            cyl(0.08 * k, 0.08 * k, 0.24 * k, (x + (-0.36 + 0.24 * i) * k, y + dy * k, 0.35), M["steel"], rot=lay)
+    z = 0.35 + 0.12 * k
+    block((0.85 * k, 0.62 * k, 0.34 * k), (x + 0.05 * k, y, z + 0.17 * k), M["yellow"], 0.9)
+    block((0.36 * k, 0.3 * k, 0.34 * k), (x - 0.12 * k, y - 0.17 * k, z + 0.5 * k), M["yellow"], 0.82)
+    box((0.26 * k, 0.02, 0.2 * k), (x - 0.12 * k, y - 0.33 * k, z + 0.53 * k), M["black"], 0.004)
+    cyl(0.05 * k, 0.05 * k, 0.34 * k, (x + 0.34 * k, y + 0.18 * k, z + 0.5 * k), M["dark"])
+    a = (x - 0.2 * k, y + 0.14 * k, z + 0.3 * k)
+    b = (x - 0.62 * k, y + 0.14 * k, z + 0.92 * k)
+    c = (x - 1.02 * k, y + 0.14 * k, z + 0.34 * k)
+    rod(a, b, 0.1 * k, 0.08 * k, M["yellow"], 6)
+    rod(b, c, 0.08 * k, 0.06 * k, M["yellow"], 6)
+    rod((x - 0.1 * k, y + 0.14 * k, z + 0.45 * k), (x - 0.5 * k, y + 0.14 * k, z + 0.72 * k), 0.035, 0.035, M["steel"])
+    for q in (a, b, c):
+        cyl(0.09 * k, 0.09 * k, 0.22 * k, q, M["dark"], rot=lay)
+    if tool == "drill":
+        cyl(0.13 * k, 0.13 * k, 0.16 * k, (c[0], c[1], c[2] - 0.08 * k), M["dark"])
+        rod((c[0], c[1], c[2] - 0.12 * k), (c[0], c[1], 0.24), 0.11 * k, 0.0, M["steel"], 12)
+        for i in range(3):
+            ring((0.11 - i * 0.028) * k, 0.02, (c[0], c[1], c[2] - (0.18 + 0.12 * i) * k), M["dark"])
+    else:
+        for d in (-0.1, 0.1):
+            rod(c, (c[0] + d * k, c[1], c[2] - 0.32 * k), 0.05 * k, 0.01, M["steel"], 6)
+
+
+def catalog_ore(M, level):
+    side = (1.6, 2.1, 2.4, 2.6)[level - 1]
+    base_plate(M, side)
+    lay = (math.pi / 2, 0, 0)
+    if level == 1:
+        block((0.7, 0.62, 0.34), (0.2, 0.1, 0.42), M["yellow"], 0.85)
+        block((0.36, 0.4, 0.3), (0.34, 0.12, 0.72), M["dark"], 0.8)
+        a, b, c = (0.15, 0.0, 0.7), (-0.2, -0.05, 1.12), (-0.56, -0.1, 0.62)
+        rod(a, b, 0.11, 0.09, M["yellow"], 6)
+        rod(b, c, 0.09, 0.07, M["yellow"], 6)
+        for q in (a, b):
+            cyl(0.11, 0.11, 0.26, q, M["dark"], rot=lay)
+        rod(c, (-0.62, -0.1, 0.24), 0.11, 0.0, M["steel"], 10)
+    elif level == 2:
+        excavator(M, 0.32, 0.05, 1.0, "claw")
+    elif level == 3:
+        excavator(M, 0.55, 0.45, 0.92, "drill")
+        excavator(M, 0.5, -0.45, 0.92, "drill")
+        box((1.0, 0.26, 0.08), (-0.35, -0.88, 0.42), M["dark"], 0.02, (0, math.radians(-12), 0))
+        for i in range(6):
+            box((0.04, 0.28, 0.03), (-0.75 + i * 0.16, -0.88, 0.39 + i * 0.033), M["yellow"], 0.004, (0, math.radians(-12), 0))
+    else:
+        excavator(M, 0.45, 0.2, 1.3, "none")
+        hub = (-0.82, -0.32, 0.78)
+        cyl(0.5, 0.5, 0.16, hub, M["dark"], 24, rot=lay)
+        cyl(0.16, 0.16, 0.24, hub, M["yellow"], rot=lay)
+        for i in range(12):
+            a = i * math.tau / 12
+            p = (hub[0] + 0.5 * math.cos(a), hub[1], hub[2] + 0.5 * math.sin(a))
+            q = (hub[0] + 0.68 * math.cos(a + 0.2), hub[1], hub[2] + 0.68 * math.sin(a + 0.2))
+            rod(p, q, 0.09, 0.01, M["steel"], 6)
+        rod((0.1, -0.1, 1.0), hub, 0.12, 0.09, M["yellow"], 6)
+        top = (-0.45, 0.6, 2.35)
+        for dx in (-0.09, 0.09):
+            rod((0.6 + dx, 0.6, 0.9), (top[0] + dx, top[1], top[2]), 0.04, 0.03, M["yellow"], 4)
+        for i in range(6):
+            t = i / 6
+            p = Vector((0.6, 0.6, 0.9)).lerp(Vector(top), t)
+            rod(p + Vector((-0.09, 0, 0)), p + Vector((0.09, 0, 0.18)), 0.018, 0.018, M["yellow"], 4)
+        rod(top, (top[0], top[1], 1.55), 0.012, 0.012, M["black"])
+        ball(0.09, (top[0], top[1], 1.5), M["dark"])
+        for x in (0.75, 1.0):
+            cyl(0.08, 0.08, 0.5, (x, 0.45, 1.45), M["steel"])
+    random.seed(level)
+    for i in range(10 + level * 4):
+        ball(random.uniform(0.04, 0.09), (random.uniform(-side / 2 + 0.2, -0.3), random.uniform(-0.5, 0.2), 0.27), M["dark"], scale=(1, 1, 0.7))
+
+
+def greenhouse(M, x, y, r):
+    z = 0.23
+    cyl(r * 1.08, r * 1.02, r * 0.55, (x, y, z + r * 0.27), M["yellow"], 12)
+    for a, q in around(8, r * 1.07, z + r * 0.27):
+        box((0.03, r * 0.3, r * 0.22), (x + q[0], y + q[1], q[2]), M["black"], 0.006, (0, 0, a))
+    cyl(r * 1.02, r * 1.02, 0.07, (x, y, z + r * 0.58), M["dark"], 24)
+    c = z + r * 0.6
+    random.seed(int((x + 3) * 100 + (y + 3) * 10))
+    for i in range(int(46 * r)):
+        a, d = random.uniform(0, math.tau), random.uniform(0, 0.68) * r
+        p = (x + math.cos(a) * d, y + math.sin(a) * d, c + random.uniform(0.08, 0.5) * r)
+        ball(random.uniform(0.11, 0.17) * r, p, M["sprout"] if i % 2 else M["leaf"], scale=(1, 0.8, 0.55))
+    ball(r, (x, y, c), M["glass"])
+    for i in range(4):
+        ring(r * 1.01, 0.018, (x, y, c), M["white"], (math.pi / 2, 0, i * math.pi / 4))
+    ring(r * 0.72, 0.018, (x, y, c + r * 0.7), M["white"])
+    cyl(r * 0.16, r * 0.12, r * 0.16, (x, y, c + r * 1.04), M["yellow"])
+
+
+def catalog_biomass(M, level):
+    side = (1.6, 2.0, 2.4, 2.65)[level - 1]
+    base_plate(M, side)
+    main = (0.55, 0.66, 0.68, 0.74)[level - 1]
+    greenhouse(M, 0, 0.1 if level > 2 else 0, main)
+    block((0.3, 0.2, 0.34), (0, -main - 0.05, 0.4), M["yellow"])
+    box((0.18, 0.02, 0.18), (0, -main - 0.16, 0.42), M["green"], 0.004)
+    small = {1: [], 2: [], 3: [(-0.82, -0.3), (0.82, -0.3)], 4: [(-0.92, -0.2), (-0.1, -0.95), (0.9, 0.5)]}[level]
+    for x, y in small:
+        greenhouse(M, x, y, 0.32 if level == 3 else 0.34)
+        pipe([(x * 0.9, y * 0.9, 0.62), (x * 0.7, y * 0.7, 0.95), (x * 0.45, y * 0.45, 0.8)], 0.055, M["steel"])
+    if level >= 2:
+        for sx in (-1, 1):
+            pipe([(sx * main, 0, 0.45), (sx * (main + 0.2), -0.1, 0.45), (sx * (main + 0.2), -0.1, 0.24)], 0.07, M["steel"])
+    if level == 2:
+        a, b, c = (0.66, 0.4, 0.3), (0.86, 0.3, 1.15), (0.5, 0.15, 1.3)
+        rod(a, b, 0.07, 0.06, M["yellow"], 6)
+        rod(b, c, 0.055, 0.04, M["yellow"], 6)
+        ball(0.09, b, M["dark"])
+    for x, y in {3: [(0.5, -0.85)], 4: [(0.95, -0.55), (0.55, -0.92)]}.get(level, []):
+        cyl(0.17, 0.17, 0.56, (x, y, 0.52), M["white"])
+        cyl(0.175, 0.175, 0.3, (x, y, 0.55), M["ice"])
+        cyl(0.19, 0.19, 0.08, (x, y, 0.84), M["yellow"])
+        ball(0.12, (x, y, 0.9), M["steel"], scale=(1, 1, 0.6))
+
+
+def chimney(M, x, y, z, height, lit):
+    cyl(0.12, 0.11, height, (x, y, z + height / 2), M["core"] if lit else M["steel"])
+    for k in (0.04, 0.96):
+        cyl(0.15, 0.15, 0.07, (x, y, z + height * k), M["yellow"])
+
+
+def catalog_generator(M, level):
+    side = (1.6, 2.05, 2.4, 2.65)[level - 1]
+    base_plate(M, side)
+    lay = (0, math.pi / 2, 0)
+    if level < 4:
+        w, d = ((0.8, 0.7), (0.85, 0.75), (1.3, 0.7))[level - 1]
+        cy = (0.05, 0.35, 0.45)[level - 1]
+        cx = (0.0, -0.3, -0.2)[level - 1]
+        block((w, d, 0.56), (cx, cy, 0.51), M["hull"], 0.94)
+        block((w + 0.06, d + 0.06, 0.1), (cx, cy, 0.84), M["dark"])
+        box((0.26, 0.03, 0.34), (cx - 0.1, cy - d / 2 - 0.02, 0.42), M["black"], 0.008)
+        box((0.34, 0.04, 0.06), (cx - 0.1, cy - d / 2 - 0.03, 0.64), M["yellow"], 0.004)
+        for i in range(level):
+            x = cx + (i - (level - 1) / 2) * 0.36
+            chimney(M, x, cy, 0.86, 0.5 + 0.06 * level, level == 3)
+        if level >= 2:
+            r = 0.3 if level == 2 else 0.34
+            tx, ty = (0.38, -0.35) if level == 2 else (0.25, -0.5)
+            cyl(r, r, 0.85, (tx, ty, 0.25 + r), M["core"] if level == 3 else M["dark"], rot=lay)
+            for i in range(5):
+                cyl(r + 0.04, r + 0.04, 0.06, (tx - 0.34 + 0.17 * i, ty, 0.25 + r), M["dark"] if level == 3 else M["yellow"], rot=lay)
+            cyl(r * 0.7, r * 0.7, 0.14, (tx + 0.5, ty, 0.25 + r), M["steel"], rot=lay)
+        if level == 3:
+            for x in (0.65, 0.95):
+                cyl(0.06, 0.02, 0.6, (x, 0.5, 0.55), M["copper"])
+                for i in range(4):
+                    ring(0.1 - i * 0.012, 0.025, (x, 0.5, 0.45 + 0.13 * i), M["copper"])
+            pipe([(-0.7, 0.0, 0.5), (-0.95, -0.3, 0.5), (-0.6, -0.55, 0.45), (-0.2, -0.5, 0.55)], 0.06, M["copper"])
+    else:
+        for x, y in ((-0.72, 0.55), (0.72, 0.72)):
+            cyl(0.42, 0.26, 0.55, (x, y, 0.5), M["white"], 24)
+            cyl(0.26, 0.34, 0.45, (x, y, 1.0), M["white"], 24)
+            ring(0.34, 0.035, (x, y, 1.22), M["yellow"])
+        cyl(0.62, 0.55, 0.22, (0, -0.1, 0.34), M["dark"], 8)
+        cyl(0.36, 0.36, 0.95, (0, -0.1, 0.9), M["core"], 24)
+        for i in range(4):
+            a = i * math.pi / 2 + math.pi / 4
+            box((0.1, 0.1, 1.05), (math.cos(a) * 0.42, -0.1 + math.sin(a) * 0.42, 0.92), M["steel"], 0.02)
+        cyl(0.46, 0.4, 0.18, (0, -0.1, 1.45), M["hull"], 8)
+        chimney(M, 0, -0.1, 1.54, 0.5, True)
+        for x in (-0.9, 0.9):
+            block((0.34, 0.3, 0.42), (x, -0.65, 0.44), M["hull"])
+            for dx in (-0.09, 0.09):
+                cyl(0.03, 0.02, 0.28, (x + dx, -0.65, 0.78), M["copper"])
+                ball(0.04, (x + dx, -0.65, 0.94), M["warm"])
+            pipe([(x * 0.85, -0.55, 0.6), (x * 0.6, -0.4, 0.75), (x * 0.38, -0.2, 0.6)], 0.055, M["copper"])
+
+
+EXTRACTORS = {"ore_extractor": catalog_ore, "biomass_producer": catalog_biomass, "generator": catalog_generator}
+
+
 # --- Fontes de orbes -------------------------------------------------------------
 def rock(loc, size, m, seed):
     bm = bmesh.new()
@@ -1557,6 +1751,11 @@ def run(args):
             for level in (1, 2, 3, 4):
                 if wanted("%s_n%d" % (kind, level)):
                     sprite("%s_n%d" % (kind, level), lambda M: catalog_tower(M, kind, level))
+    if "extractors" in args:
+        for kind, build in EXTRACTORS.items():
+            for level in (1, 2, 3, 4):
+                if wanted("%s_n%d" % (kind, level)):
+                    sprite("%s_n%d" % (kind, level), lambda M: build(M, level))
     if "props" in args:
         sprite("prop_ore_node", ore_node, (230, 260), 200, 1.15)
         sprite("prop_bio_node", bio_node, (230, 260), 200, 1.15)
