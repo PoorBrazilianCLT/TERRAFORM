@@ -603,6 +603,125 @@ def turret(M, kind, direction):
         ball(0.09, (-0.3, 0, 1.86), M["red"], parent=p)
 
 
+# --- Torres por nível (catálogo de referência) ------------------------------------
+def catalog_tower(M, kind, level):
+    """Base fixa + arma apontada para -Y. Cresce e ganha peças a cada nível."""
+    red = mat("redpaint", (2.3, 0.07, 0.04), 0.15, 0.32, "Metal032", 1.0)
+    brass = mat("brass", (0.90, 0.55, 0.08), 1.0, 0.3)
+    orange = mat("orange", (1.0, 0.22, 0.008), 0.3, 0.3, "Metal032", 1.0)
+    lay = (math.pi / 2, 0, 0)
+    side = (1.55, 1.85, 2.05, 2.3)[level - 1]
+    h = side / 2
+    box((side, side, 0.16), (0, 0, 0.08), M["dark"], 0.04)
+    box((side - 0.14, side - 0.14, 0.08), (0, 0, 0.19), M["stone"], 0.025)
+    for turn in range(4):
+        a = turn * math.pi / 2
+        c, sn = math.cos(a), math.sin(a)
+        box((0.3, 0.3, 0.05), (h * 0.86 * (sn + c), h * 0.86 * (sn - c), 0.245), M["hull"], 0.01, (0, 0, a))
+        for i in range(-2, 3):
+            box((0.09, 0.03, 0.1), (i * 0.17 * c + (h + 0.005) * sn, i * 0.17 * sn - (h + 0.005) * c, 0.09), M["yellow"], 0.004, (0, 0, a))
+    w = (0.72, 0.9, 1.0, 1.18)[level - 1]
+    tall = (0.42, 0.56, 0.62, 0.7)[level - 1]
+    box((w + 0.2, w + 0.2, 0.14), (0, 0, 0.3), M["dark"], 0.04, top=0.9)
+    block((w, w, tall), (0, 0, 0.36 + tall / 2), M["hull"], 0.62, inset=0.06)
+    for a, q in around(4, w * 0.62, 0.3, math.pi / 4):
+        rod(q, (q[0] * 0.5, q[1] * 0.5, 0.36 + tall), 0.11, 0.07, red)
+        box((0.2, 0.2, 0.1), (q[0], q[1], 0.28), M["hull"], 0.03)
+    z = 0.36 + tall
+    cyl(w * 0.34, w * 0.34, 0.14, (0, 0, z + 0.05), M["steel"])
+    z += 0.34
+    k = (0.82, 0.95, 1.05, 1.18)[level - 1]
+    if kind == "machine_gun":
+        block((0.62 * k, 0.72 * k, 0.46 * k), (0, 0.05, z), red, 0.8)
+        block((0.4 * k, 0.45 * k, 0.14), (0, 0.15, z + 0.28 * k), M["dark"])
+        guns = {1: [0.0], 2: [-0.16, 0.16], 3: [0.0], 4: [-0.5, 0.5]}[level]
+        for x in guns:
+            if level >= 3:
+                if level == 4:
+                    block((0.34, 0.6, 0.42), (x * k, 0.02, z), red, 0.85)
+                n, r = 6, 0.13
+            else:
+                n, r = 1, 0.0
+            cyl(0.15, 0.15, 0.3, (x * k, -0.42 * k, z), M["dark"], rot=lay)
+            for i in range(n):
+                a = i * math.tau / max(n, 1)
+                cyl(0.045 if n > 1 else 0.075, 0.045 if n > 1 else 0.075, 0.82 * k, (x * k + r * math.cos(a), -0.88 * k, z + r * math.sin(a)), M["steel"], 10, 0.006, lay)
+            for y in (-0.72, -1.22) if n > 1 else (-1.2,):
+                cyl(r + 0.07 if n > 1 else 0.1, r + 0.07 if n > 1 else 0.1, 0.07, (x * k, y * k, z), M["black"], rot=lay)
+        if level >= 2:  # cinta de munição
+            for i in range(10):
+                t = i / 9
+                box((0.16, 0.055, 0.07), (0.4 * k + 0.12 * math.sin(t * math.pi), -0.15 + 0.1 * t, z + 0.05 - 0.55 * t * k), brass, 0.012)
+        ball(0.07, (0, -0.2 * k, z + 0.34 * k), M["red"])
+    elif kind == "laser":
+        block((0.6 * k, 0.6 * k, 0.56 * k), (0, 0.08, z + 0.04), red, 0.78)
+        cyl(0.3 * k, 0.3 * k, 0.34, (0, -0.34 * k, z + 0.04), M["dark"], rot=lay)
+        cyl(0.2 * k, 0.17 * k, 0.3, (0, -0.6 * k, z + 0.04), M["steel"], rot=lay)
+        ball(0.13 * k, (0, -0.78 * k, z + 0.04), M["red"])
+        rod((0, -0.78 * k, z + 0.04), (0, -1.3 * k, z + 0.04), 0.045 + 0.008 * level, 0.02, M["red"])
+        cyl(0.16, 0.16, 0.05, (0.31 * k, 0.08, z + 0.04), M["black"], rot=(0, math.pi / 2, 0))
+        if level >= 2:
+            for sx in (-1, 1):
+                block((0.12, 0.5 * k, 0.4 * k), (sx * 0.37 * k, 0.08, z), M["dark"], 0.8)
+        if level >= 3:
+            block((0.3 * k, 0.34, 0.14), (0, 0.12, z + 0.38 * k), M["steel"])
+            ball(0.08, (0, -0.05, z + 0.5 * k), M["red"])
+        if level == 4:
+            for i, y in enumerate((-0.82, -0.98, -1.14)):
+                ring((0.34 - i * 0.07) * k, 0.035, (0, y * k, z + 0.04), M["red"], lay)
+            for sx in (-1, 1):
+                pipe([(sx * 0.3, 0.42, z - 0.2), (sx * 0.62, 0.25, z + 0.15), (sx * 0.42, -0.25, z + 0.4), (sx * 0.16, -0.45, z + 0.28)], 0.06, M["steel"])
+    elif kind == "flamethrower":
+        block((0.52 * k, 0.6 * k, 0.4 * k), (0, 0.05, z), red, 0.82)
+        guns = {1: [0.0], 2: [-0.16, 0.16], 3: [-0.18, 0.18], 4: [-0.24, 0.24]}[level]
+        for x in guns:
+            r = 0.09 if level < 4 else 0.13
+            cyl(r, r, 0.75 * k, (x * k, -0.6 * k, z), M["dark"], rot=lay)
+            for i in range(3):
+                cyl(r + 0.04, r + 0.04, 0.05, (x * k, (-0.45 - 0.17 * i) * k, z), brass, rot=lay)
+            cyl(r + 0.07, r - 0.01, 0.18, (x * k, -1.02 * k, z), M["steel"], rot=lay)
+            cyl(r, r, 0.02, (x * k, -1.12 * k, z), M["warm"], rot=lay, bevel=0)
+            if level == 4:
+                ball(0.13, (x * k, -1.22 * k, z), M["core"])
+        tanks = {1: [1], 2: [1], 3: [-1, 1], 4: [-1, 1]}[level]
+        for sx in tanks:
+            tx = sx * 0.46 * k
+            tz, th = (z - 0.25, 0.4) if level < 4 else (0.3, 1.0)
+            tx = tx if level < 4 else sx * 0.72
+            cyl(0.14, 0.14, th, (tx, 0.22, tz + th / 2), orange)
+            ball(0.14, (tx, 0.22, tz + th), orange, scale=(1, 1, 0.6))
+            ring(0.145, 0.022, (tx, 0.22, tz + th * 0.6), M["black"])
+            pipe([(tx, 0.22, tz + th), (tx * 0.6, 0.1, z + 0.4), (tx * 0.3, -0.25, z + 0.1)], 0.04, M["dark"])
+        if level >= 3:
+            for sx in (-1, 1):
+                cyl(0.09, 0.09, 0.3, (sx * 0.12, 0.2, z + 0.32 * k), brass)
+                ball(0.09, (sx * 0.12, 0.2, z + 0.32 * k + 0.15), M["dark"])
+    else:  # lançador de mísseis
+        block((0.3 * k, 0.4 * k, 0.4), (0, 0.05, z - 0.06), red)
+        pods = {1: [(0.0, 3, 2, 0.0)], 2: [(0.0, 3, 2, 0.1)], 3: [(-0.36, 2, 3, 0.14), (0.36, 2, 3, 0.14)],
+                4: [(-0.44, 3, 4, 0.22), (0.44, 3, 4, 0.22)]}[level]
+        tilt = math.radians(-14)
+        for x, cols, rows, up in pods:
+            r = 0.1 if level < 4 else 0.085
+            sx_, sz_ = cols * r * 2.3 + 0.08, rows * r * 2.3 + 0.08
+            cz = z + 0.12 + up
+            block((sx_, 0.66, sz_), (x * k, -0.05, cz), red, rot=(tilt, 0, 0), inset=0.035)
+            for i in range(cols):
+                for j in range(rows):
+                    px = x * k + (i - (cols - 1) / 2) * r * 2.3
+                    pz = (j - (rows - 1) / 2) * r * 2.3
+                    y = -0.39
+                    wy = y * math.cos(tilt) - pz * math.sin(tilt)
+                    wz = y * math.sin(tilt) + pz * math.cos(tilt)
+                    cyl(r, r, 0.05, (px, -0.05 + wy, cz + wz), M["steel"], rot=(math.pi / 2 + tilt, 0, 0))
+                    ball(r * 0.7, (px, -0.08 + wy, cz + wz), M["red"])
+        if level in (2, 4):
+            top = z + (0.62 if level == 2 else 0.95)
+            rod((0, 0.3, z), (0, 0.3, top), 0.03, 0.02, M["dark"])
+            ball(0.2, (0, 0.3, top + 0.08), M["white"], scale=(1, 0.3, 1))
+            ball(0.05, (0, 0.2, top + 0.08), M["red"])
+
+
 # --- Fontes de orbes -------------------------------------------------------------
 def rock(loc, size, m, seed):
     bm = bmesh.new()
@@ -1433,6 +1552,11 @@ def run(args):
             for d in range(32):
                 if wanted("%s_%d" % (kind, d)):
                     sprite("turret_%s_%d" % (kind, d), lambda M: turret(M, kind, d), shadow=0)
+    if "catalog" in args:
+        for kind in TOWERS:
+            for level in (1, 2, 3, 4):
+                if wanted("%s_n%d" % (kind, level)):
+                    sprite("%s_n%d" % (kind, level), lambda M: catalog_tower(M, kind, level))
     if "props" in args:
         sprite("prop_ore_node", ore_node, (230, 260), 200, 1.15)
         sprite("prop_bio_node", bio_node, (230, 260), 200, 1.15)
