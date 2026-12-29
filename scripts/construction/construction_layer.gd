@@ -513,7 +513,7 @@ func _draw() -> void:
 		var building := inst.state != Installation.State.ACTIVE and inst.state != Installation.State.UPGRADING
 		var alpha := 0.55 if building else (1.0 if inst.state == Installation.State.ACTIVE else 0.85)
 		ConstructionArt.draw_building(self, inst.footprint, tile, inst.type_id, alpha, _time,
-			tower_direction(inst.id), _recoil.get(inst.id, 0.0))
+			tower_direction(inst.id), _recoil.get(inst.id, 0.0), inst.level)
 	# Selos e andamento por cima de todos os prédios.
 	for inst: Installation in ordered:
 		var base := _base_point(inst.footprint, tile) + Vector2(0, -tile.y * 0.6)

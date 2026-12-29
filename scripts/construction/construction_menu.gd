@@ -354,9 +354,9 @@ func _on_action_pressed(action: Dictionary) -> void:
 
 
 ## Miniatura da construção, recortada da própria imagem do jogo.
-static func thumbnail(type_id: String) -> Texture2D:
+static func thumbnail(type_id: String, level := 1) -> Texture2D:
 	var tex := AtlasTexture.new()
-	tex.atlas = SpriteBook.texture("building_" + type_id)
+	tex.atlas = SpriteBook.texture(ConstructionArt.building_sprite(type_id, level))
 	if ConstructionArt.TOWER_TYPES.has(type_id):
 		tex.atlas = _with_turret(type_id)
 	tex.region = Rect2(30, 90, 280, 290)

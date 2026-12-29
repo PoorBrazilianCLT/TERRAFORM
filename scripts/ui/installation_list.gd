@@ -22,9 +22,10 @@ func refresh(manager: ConstructionManager) -> void:
 		var inst: Installation = busy[i]
 		var ratio := manager.get_progress(inst)
 		var level := inst.level + 1 if inst.state == Installation.State.UPGRADING else inst.level
-		if row.type != inst.type_id:
-			row.type = inst.type_id
-			row.thumb.texture = ConstructionMenu.thumbnail(inst.type_id)
+		var sprite := ConstructionArt.building_sprite(inst.type_id, inst.level)
+		if row.type != sprite:
+			row.type = sprite
+			row.thumb.texture = ConstructionMenu.thumbnail(inst.type_id, inst.level)
 		row.title.text = "%s N%d" % [ConstructionConfig.TYPE_LABELS.get(inst.type_id, inst.type_id), level]
 		row.percent.text = "%d%%" % int(ratio * 100.0)
 		row.bar.value = ratio * 100.0

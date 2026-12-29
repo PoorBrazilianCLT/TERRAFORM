@@ -123,9 +123,19 @@ static func turret_frame(angle: float) -> int:
 	return posmod(roundi(angle / (TAU / TURRET_DIRECTIONS)), TURRET_DIRECTIONS)
 
 
+## Construções que já têm uma aparência por nível.
+const LEVELED_TYPES: PackedStringArray = ["ore_extractor", "biomass_producer", "generator"]
+
+
+static func building_sprite(type_id: String, level := 1) -> String:
+	if LEVELED_TYPES.has(type_id):
+		return "building_%s_n%d" % [type_id, clampi(level, 1, 4)]
+	return "building_" + type_id
+
+
 ## Desenha a construção. time anima os efeitos; direction e recoil valem para torres.
 static func draw_building(canvas: CanvasItem, area: Rect2i, tile: Vector2, type_id: String, alpha := 1.0,
-		time := 0.0, direction := 4, recoil := 0.0) -> void:
+		time := 0.0, direction := 4, recoil := 0.0, level := 1) -> void:
 	var ground := IsoProjection.grid_to_screen(center_of(area), tile)
 	var accent := accent_color(category_for_type(type_id))
 	var tint := Color(1, 1, 1, alpha)
@@ -133,37 +143,29 @@ static func draw_building(canvas: CanvasItem, area: Rect2i, tile: Vector2, type_
 	SpriteBook.glow(canvas, ground + Vector2(8, 6), Vector2(130, 66), Color(0, 0, 0, 0.45 * alpha))
 	if active:
 		SpriteBook.glow(canvas, ground, Vector2(150, 78), Color(accent, 0.13 + 0.05 * sin(time * 2.0 + ground.x)))
-	SpriteBook.draw(canvas, "building_" + type_id, ground, BUILDING_SCALE, tint)
+	SpriteBook.draw(canvas, building_sprite(type_id, level), ground, BUILDING_SCALE, tint)
 	if TOWER_TYPES.has(type_id):
 		var back := Vector2.ZERO
 		if recoil > 0.0:
 			back = -IsoProjection.grid_to_screen(Vector2.from_angle(direction * TAU / TURRET_DIRECTIONS), tile).normalized() * 7.0 * recoil
 		SpriteBook.draw(canvas, "turret_%s_%d" % [type_id, direction], ground + back, BUILDING_SCALE, tint)
 	elif active:
-		_effects(canvas, ground, type_id, time)
+		_effects(canvas, ground, type_id, time, level)
 
 
 ## Efeitos animados das instalações em funcionamento.
-static func _effects(canvas: CanvasItem, ground: Vector2, type_id: String, time: float) -> void:
+static func _effects(canvas: CanvasItem, ground: Vector2, type_id: String, time: float, level := 1) -> void:
 	var phase := time + ground.x * 0.013
 	var pulse := 0.5 + 0.5 * sin(phase * 3.0)
 	match type_id:
-		"ore_extractor":
-			var top := ground + Vector2(0, -height_px(1.9))
-			SpriteBook.glow(canvas, top, Vector2(52, 52), Color(COLOR_ORE, 0.22 + 0.18 * pulse))
-			_rising(canvas, ground + Vector2(0, -height_px(1.2)), Color(0.6, 0.9, 1.0), phase, 34.0, 70.0)
 		"biomass_producer":
 			SpriteBook.glow(canvas, ground + Vector2(0, -height_px(1.0)), Vector2(70, 60), Color(COLOR_BIOMASS, 0.15 + 0.12 * pulse))
 			_rising(canvas, ground + Vector2(0, -height_px(0.9)), Color(0.7, 1.0, 0.6), phase, 30.0, 55.0)
 		"generator":
-			var core := ground + Vector2(0, -height_px(1.8))
-			SpriteBook.glow(canvas, core, Vector2(48, 48) * (0.9 + 0.25 * pulse), Color(COLOR_ENERGY, 0.55))
-			# Faíscas que mudam de lugar várias vezes por segundo.
-			var tick := int(time * 12.0)
-			for i in 3:
-				var angle := float((tick * 7919 + i * 131 + int(ground.x)) % 628) * 0.01
-				var mid := core + Vector2.from_angle(angle) * 14.0 + Vector2(0, float((tick + i) % 5) - 2.0)
-				canvas.draw_polyline(PackedVector2Array([core, mid, core + Vector2.from_angle(angle + 0.35) * 30.0]), Color(1.0, 0.98, 0.75, 0.85), 1.5)
+			# Só há brilho onde o modelo tem partes acesas: chaminés (N3) e reator (N4).
+			if level >= 3:
+				var core := ground + (Vector2(9, -height_px(1.45) - 12.0) if level == 3 else Vector2(-4, -height_px(1.0)))
+				SpriteBook.glow(canvas, core, Vector2(52, 48) * (0.9 + 0.25 * pulse), Color(COLOR_ENERGY, 0.45))
 		"space_elevator":
 			var base := ground + Vector2(0, -height_px(0.7))
 			var sky := ground + Vector2(0, -height_px(7.0))

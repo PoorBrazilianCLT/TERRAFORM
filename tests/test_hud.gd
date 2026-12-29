@@ -161,6 +161,10 @@ func _test_hud_scene() -> void:
 	hud.refresh(manager, 1000)
 	_check(hud._elevator_panel.visible, "com elevador, o painel dele aparece")
 
+	for type_id in ConstructionArt.LEVELED_TYPES:
+		for level in range(1, 5):
+			_check(SpriteBook.texture(ConstructionArt.building_sprite(type_id, level)) != null, "falta o sprite de %s N%d" % [type_id, level])
+
 	# Avisos vão ao painel inferior esquerdo (mesmo sem trocar de aba).
 	var before := feedback.toast_count()
 	layer.manager.place_on_terrain(Vector2i(16, 0), "laser")

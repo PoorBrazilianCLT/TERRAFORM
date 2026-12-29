@@ -1755,7 +1755,7 @@ def run(args):
         for kind, build in EXTRACTORS.items():
             for level in (1, 2, 3, 4):
                 if wanted("%s_n%d" % (kind, level)):
-                    sprite("%s_n%d" % (kind, level), lambda M: build(M, level))
+                    sprite("building_%s_n%d" % (kind, level), lambda M: build(M, level))
     if "props" in args:
         sprite("prop_ore_node", ore_node, (230, 260), 200, 1.15)
         sprite("prop_bio_node", bio_node, (230, 260), 200, 1.15)
