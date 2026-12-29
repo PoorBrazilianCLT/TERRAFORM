@@ -568,7 +568,8 @@ func _draw_badge(at: Vector2, type_id: String, radius: float) -> void:
 	draw_colored_polygon(points, color.darkened(0.62))
 	points.append(points[0])
 	draw_polyline(points, color.lightened(0.15), 2.0, true)
-	var names := {"ore_extractor": "ore", "biomass_producer": "biomass", "generator": "energy", "research_center": "research",
+	var names := {"machine_gun": "machine_gun", "laser": "laser", "flamethrower": "flamethrower",
+		"missile_launcher": "missile_launcher", "ore_extractor": "ore_extractor", "biomass_producer": "biomass", "generator": "energy", "research_center": "research",
 		"matter_converter": "converter", "space_elevator": "elevator", "recovery_station": "recovery"}
 	var size := Vector2.ONE * radius * 1.25
 	draw_texture_rect(UiStyle.icon(names.get(type_id, "tower")), Rect2(at - size * 0.5, size), false)

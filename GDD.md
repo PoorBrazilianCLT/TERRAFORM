@@ -223,7 +223,10 @@ Alcance medido em blocos, a partir do centro da torre. Base no N1 (aprovada em 2
 - **Conversor (abaixo do envio, só com conversor construído):** botões biomassa → energia e minério → energia; fila em quadrados, em duas fileiras.
 - **Elevador:** fila em quadrados, em duas fileiras.
 - **Estoque (alto, à direita):** só ícone e quantidade; o aviso de energia baixa continua.
-- **Instalações/Conversões (base, à esquerda)** e **ondas (base, à direita).**
+- **Elevador (base, à esquerda)** e **ondas (base, à direita).** As abas Instalações/Conversões foram removidas.
+- **Obras e avisos:** abaixo do estoque, só aparecem quando há conteúdo.
+- **Molduras:** azul-escuro, filete ciano, cantoneiras douradas e título em aba.
+- **Insígnias:** hexágono na cor da categoria, com um símbolo próprio para cada torre e para o extrator.
 
 ## 10. Ondas e fases
 10 ondas por fase; quantidades: 2, 4, 6, 8, 10, 12, 14, 16, 18, 20. Intervalo padrão 90 s, configurável. Composição pode variar; protótipo pode usar somente Infiltradoras. Painel mostra ondas e quantidade. Pausa, velocidade normal e acelerada. Duração-alvo 10–30 minutos. Rota única no MVP; bifurcações futuras.
