@@ -1129,6 +1129,352 @@ def mg_part(level, part):
     outlines()
 
 
+# --- Lança-chamas, mísseis e laser (imagens de referência do usuário) -------------
+def tw_materials():
+    C = mg_materials()
+    C.update(
+        brass=mat("tw_brass", (0.50, 0.24, 0.05), 0.75, 0.32),
+        orange=mat("tw_orange", (0.72, 0.18, 0.015), 0.35, 0.36),
+        heat=mat("tw_heat", (0.12, 0.08, 0.22), 0.8, 0.35),
+        white=mat("tw_white", (0.55, 0.56, 0.58), 0.5, 0.3),
+        flame=mat("tw_flame", (1.0, 0.32, 0.01), glow=3.0),
+        laser=mat("tw_laser", (1.0, 0.03, 0.015), glow=2.6),
+        core=mat("tw_core", (1.0, 0.55, 0.4), glow=3.5),
+    )
+    return C
+
+
+LAY = (0, math.pi / 2, 0)
+SIDE = (math.pi / 2, 0, 0)
+
+
+def xcyl(C, m, x0, x1, y, z, r, p, sides=20, r1=None):
+    """Cilindro deitado ao longo do cano (+X)."""
+    cyl(r, r if r1 is None else r1, x1 - x0, ((x0 + x1) / 2, y, z), C[m], sides, 0.012, LAY, p)
+
+
+def holes(C, x0, x1, y, z, r, p, rings=2, around_=8):
+    for i in range(rings):
+        x = x0 + (x1 - x0) * (i + 0.5) / rings
+        for k in range(around_):
+            a = (k + 0.5 * (i % 2)) * math.tau / around_
+            ball(r * 0.24, (x, y + r * 0.95 * math.cos(a), z + r * 0.95 * math.sin(a)), C["dark"], p, (1, 0.6, 0.6))
+
+
+def flame_tip(C, x, y, z, p):
+    ball(0.07, (x, y, z + 0.03), C["flame"], p, (0.8, 0.8, 1.2))
+    cyl(0.045, 0.0, 0.14, (x, y, z + 0.14), C["flame"], 10, 0.003, parent=p)
+
+
+def tank_up(C, loc, r, h, m, p=None, valve=False):
+    x, y, z = loc
+    cyl(r, r, h, (x, y, z + h / 2), C[m], 20, r * 0.35, parent=p)
+    for dz in (0.14, h - 0.14):
+        cyl(r * 1.07, r * 1.07, 0.06, (x, y, z + dz), C["brass" if m == "red" else "steel"], 20, 0.012, parent=p)
+    cyl(r * 0.4, r * 0.4, 0.09, (x, y, z + h + 0.03), C["brass"], 12, parent=p)
+    if valve:
+        ring(r * 0.42, 0.022, (x, y, z + h + 0.11), C["red"])
+
+
+def tank_lay(C, x, y, z, r, length, m, p, axis):
+    rot = LAY if axis == "x" else SIDE
+    cyl(r, r, length, (x, y, z), C[m], 20, r * 0.5, rot, p)
+    for d in (-0.32, 0.32):
+        at = (x + d * length, y, z) if axis == "x" else (x, y + d * length, z)
+        cyl(r * 1.08, r * 1.08, 0.06, at, C["steel"], 20, 0.012, rot, p)
+
+
+def plate_base(C, side, z0=0.0, clamps=False):
+    box((side, side, 0.2), (0, 0, 0.1), C["plate"], 0.045)
+    hazard(C, side, 0.025, 0.165)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            cyl(0.055, 0.055, 0.03, (sx * side * 0.4, sy * side * 0.4, 0.21), C["dark"], 12)
+    if clamps:
+        for turn in range(4):
+            a = turn * math.pi / 2
+            h = side / 2
+            for d in (-0.13, 0.13):
+                box((0.09, 0.14, 0.34), (h * math.sin(a) + d * math.cos(a), -h * math.cos(a) + d * math.sin(a), 0.19), C["steel"], 0.03, (0, 0, a))
+
+
+def low_base(C, level):
+    """Coroa baixa e larga, em oito lados, com blocos cinza (mísseis e laser N4)."""
+    side = (1.6, 1.7, 1.8, 1.9)[level - 1]
+    plate_base(C, side, clamps=level == 4)
+    r = side * 0.4
+    turn = (0, 0, math.pi / 8)
+    cyl(r, r * 0.86, 0.34, (0, 0, 0.37), C["red"], 8, 0.04, turn)
+    for i in range(4):
+        a = math.pi / 4 + i * math.pi / 2
+        box((0.3, 0.22, 0.3), (r * 0.92 * math.cos(a), r * 0.92 * math.sin(a), 0.36), C["steel"], 0.06, (0, 0, a + math.pi / 2), top=0.75)
+    for i in range(4):
+        a = i * math.pi / 2
+        box((0.34, 0.06, 0.2), (r * 0.88 * math.sin(a), -r * 0.88 * math.cos(a), 0.34), C["plate"], 0.025, (0, 0, a))
+    cyl(r * 0.72, r * 0.66, 0.12, (0, 0, 0.6), C["dark"], 24)
+    return 0.66
+
+
+def flame_base(C, level):
+    if level == 1:
+        return mg_base(C, 1)
+    top = mg_base(C, min(level, 3))
+    if level >= 3:
+        box((0.3, 0.04, 0.09), (0, -0.53, 0.48), C["flame"], 0.008)
+    if level == 2:
+        tank_up(C, (0.63, -0.63, 0.2), 0.17, 0.56, "red", valve=True)
+    elif level == 3:
+        tank_up(C, (0.68, -0.68, 0.2), 0.19, 0.6, "red", valve=True)
+    else:
+        for x, y, m in ((0.72, -0.72, "orange"), (-0.72, -0.72, "orange"), (-0.72, 0.72, "red"), (0.72, 0.72, "orange")):
+            tank_up(C, (x, y, 0.2), 0.2, 0.62, m, valve=x * y < 0)
+    return top
+
+
+def pedestal_head(C, z, p, neck):
+    cyl(0.2, 0.17, neck, (0, 0, z + neck / 2), C["steel"], 20, parent=p)
+    for sy in (-1, 1):
+        box((0.26, 0.08, 0.3), (0, sy * 0.2, z + neck * 0.75), C["steel"], 0.03, parent=p)
+        cyl(0.07, 0.07, 0.05, (0, sy * 0.25, z + neck * 0.75), C["light"], 14, rot=SIDE, parent=p)
+
+
+def flame_head(C, level, z, p):
+    """Devolve as pontas dos bicos (alcance, lado, altura)."""
+    neck = 0.26
+    pedestal_head(C, z, p, neck)
+    hz = z + neck + 0.34
+    if level == 1:
+        box((0.86, 0.66, 0.62), (-0.04, 0, hz), C["red"], 0.12, parent=p, top=0.86)
+        box((0.34, 0.3, 0.1), (-0.1, 0, hz + 0.35), C["red"], 0.03, parent=p)
+        box((0.22, 0.5, 0.48), (-0.55, 0, hz), C["steel"], 0.05, parent=p)
+        for sy in (-1, 1):
+            cyl(0.2, 0.2, 0.06, (-0.05, sy * 0.34, hz), C["gold"], 24, rot=SIDE, parent=p)
+            box((0.24, 0.03, 0.045), (-0.05, sy * 0.375, hz), C["dark"], 0.004, (0, 0.7, 0), p)
+        xcyl(C, "steel", 0.38, 0.62, 0, hz + 0.02, 0.21, p)
+        xcyl(C, "brass", 0.6, 1.14, 0, hz + 0.02, 0.26, p)
+        holes(C, 0.66, 1.08, 0, hz + 0.02, 0.26, p)
+        xcyl(C, "dark", 1.141, 1.16, 0, hz + 0.02, 0.15, p)
+        pipe([(0.3, 0, hz - 0.3), (0.85, 0, hz - 0.36), (1.2, 0, hz - 0.3)], 0.04, C["light"], p)
+        flame_tip(C, 1.25, 0, hz - 0.3, p)
+        pipe([(-0.6, 0, hz - 0.15), (-0.85, 0.05, hz - 0.4), (-0.45, 0.12, z + 0.02)], 0.055, C["copper"], p)
+        return [(1.2, 0.0, hz + 0.02)]
+    w = (0.84, 0.9, 0.96)[level - 2]
+    ys = 0.2 if level < 4 else 0.22
+    box((0.8, w * 0.55, 0.6), (-0.08, 0, hz), C["steel"], 0.05, parent=p)
+    for sy in (-1, 1):
+        box((0.9, w * 0.26, 0.68), (-0.08, sy * w * 0.4, hz), C["red"], 0.09, parent=p, top=0.84)
+        tank_lay(C, -0.12, sy * (w * 0.56), hz - 0.03, 0.15, 0.56, "brass" if level == 2 else "orange", p, "x")
+    box((0.34, 0.3, 0.1), (0.02, 0, hz + 0.34), C["light"], 0.03, parent=p)
+    tip = 1.36 if level < 4 else 1.46
+    barrels = [(sy * ys, hz - 0.03) for sy in (-1, 1)]
+    for y, bz in barrels:
+        xcyl(C, "steel", 0.3, 0.55, y, bz, 0.19, p)
+        if level == 4:
+            xcyl(C, "light", 0.52, 1.02, y, bz, 0.135, p)
+            holes(C, 0.55, 1.0, y, bz, 0.135, p, 3, 8)
+        else:
+            xcyl(C, "light" if level == 2 else "brass", 0.52, 1.02, y, bz, 0.11, p)
+        xcyl(C, "heat" if level == 3 else "brass", 1.0, tip, y, bz, 0.17, p)
+        holes(C, 1.04, tip - 0.04, y, bz, 0.17, p)
+        xcyl(C, "dark", tip + 0.001, tip + 0.02, y, bz, 0.095, p)
+        pipe([(0.45, y, bz - 0.24), (tip - 0.2, y, bz - 0.26), (tip + 0.07, y, bz - 0.19)], 0.032, C["light"], p)
+        flame_tip(C, tip + 0.1, y, bz - 0.2, p)
+    if level == 2:
+        tank_lay(C, -0.62, 0, hz - 0.02, 0.22, w * 0.9, "red", p, "y")
+        for sy in (-1, 1):
+            tank_up(C, (-0.3, sy * 0.19, hz + 0.3), 0.13, 0.2, "brass", p)
+    elif level == 3:
+        tank_lay(C, -0.66, 0, hz + 0.02, 0.29, w * 1.15, "orange", p, "y")
+        for sy in (-1, 1):
+            tank_up(C, (-0.28, sy * 0.22, hz + 0.32), 0.14, 0.2, "orange", p)
+    else:
+        for sy in (-1, 1):
+            tank_up(C, (-0.68, sy * 0.23, hz - 0.3), 0.21, 0.66, "orange", p)
+            tank_up(C, (-0.24, sy * 0.26, hz + 0.3), 0.14, 0.22, "orange", p)
+            pipe([(-0.68, sy * 0.23, hz - 0.3), (-0.8, sy * 0.34, hz - 0.52), (-0.35, sy * 0.15, z + 0.03)], 0.05, C["copper"], p)
+        cyl(0.11, 0.11, 0.07, (-0.92, 0, hz + 0.04), C["white"], 20, rot=LAY, parent=p)
+        box((0.02, 0.13, 0.025), (-0.962, 0, hz + 0.04), C["dark"], 0.002, (0.6, 0, 0), p)
+    if level < 4:
+        for sy in (-1, 1):
+            pipe([(-0.66, sy * 0.3, hz - 0.2), (-0.72, sy * 0.2, hz - 0.45), (-0.3, sy * 0.12, z + 0.03)], 0.045, C["copper"], p)
+    return [(tip + 0.06, sy * ys, hz - 0.03) for sy in (-1, 1)]
+
+
+def dish(C, loc, p):
+    x, y, z = loc
+    cyl(0.04, 0.04, 0.22, (x, y, z + 0.1), C["steel"], 10, parent=p)
+    tilt = (0, 0.9, 0)
+    cyl(0.07, 0.27, 0.1, (x + 0.04, y, z + 0.3), C["white"], 24, 0.012, tilt, p)
+    cyl(0.22, 0.22, 0.012, (x + 0.08, y, z + 0.33), C["light"], 24, 0.002, tilt, p)
+    rod((x + 0.08, y, z + 0.33), (x + 0.3, y, z + 0.5), 0.016, 0.016, C["steel"], 8, p)
+    ball(0.035, (x + 0.3, y, z + 0.5), C["light"], p)
+
+
+def missile_pod(C, level, y, w, rows, cols, length, pivot_z, pitch, p):
+    """Caixa de mísseis inclinada; devolve a posição do bico."""
+    tilt = bpy.data.objects.new("tilt", None)
+    bpy.context.scene.collection.objects.link(tilt)
+    tilt.parent = p
+    tilt.location = (0, y, pivot_z)
+    tilt.rotation_euler = (0, -pitch, 0)
+    h = 0.66 if level < 4 else 0.82
+    box((length, w, h), (0, 0, 0), C["red" if level < 4 else "plate"], 0.13, parent=tilt)
+    for x in (-length / 2 + 0.1, length / 2 - 0.12):
+        box((0.16, w + 0.05, h + 0.05), (x, 0, 0), C["red"], 0.12, parent=tilt)
+    box((0.04, w * 0.9, h * 0.86), (length / 2 - 0.02, 0, 0), C["dark"], 0.06, parent=tilt)
+    r = min(w / cols, h / rows) * 0.36
+    for i in range(cols):
+        for k in range(rows):
+            yy = (i - (cols - 1) / 2) * w * 0.9 / cols
+            zz = (k - (rows - 1) / 2) * h * 0.86 / rows
+            x = length / 2
+            xcyl(C, "light", x, x + 0.06, yy, zz, r * 1.15, tilt, 14)
+            xcyl(C, "white" if level == 4 else "red", x + 0.04, x + 0.24, yy, zz, r * 0.85, tilt, 14, 0.015)
+    box((0.04, w * 0.7, h * 0.6), (-length / 2 - 0.02, 0, 0), C["steel"], 0.03, parent=tilt)
+    for i in range(4):
+        box((0.03, w * 0.55, 0.035), (-length / 2 - 0.05, 0, -0.14 + i * 0.09), C["dark"], 0.003, parent=tilt)
+    reach = length / 2 + 0.2
+    return (reach * math.cos(pitch), y, pivot_z + reach * math.sin(pitch))
+
+
+def missile_head(C, level, z, p):
+    pivot_z = z + 0.78
+    pitch = (0.0, 0.22, 0.22, 0.24)[level - 1]
+    for sy in (-1, 1):
+        box((0.34, 0.1, 0.62), (0, sy * 0.2, z + 0.3), C["steel"], 0.04, parent=p, top=0.6)
+        cyl(0.09, 0.09, 0.07, (0, sy * 0.26, z + 0.34), C["light"], 16, rot=SIDE, parent=p)
+    cyl(0.12, 0.12, 0.34, (0, 0, z + 0.34), C["dark"], 16, rot=SIDE, parent=p)
+    if level <= 2:
+        tip = missile_pod(C, level, 0, 1.08, 2, 3, 1.0, pivot_z, pitch, p)
+        for sy in (-1, 1):
+            box((0.24, 0.08, 0.4), (0, sy * 0.57, pivot_z - 0.08), C["steel"], 0.04, parent=p)
+            cyl(0.11, 0.11, 0.05, (0, sy * 0.62, pivot_z), C["light"], 18, rot=SIDE, parent=p)
+            pipe([(-0.5, sy * 0.25, pivot_z - 0.2), (-0.68, sy * 0.28, z + 0.3), (-0.3, sy * 0.15, z + 0.04)], 0.05, C["dark"], p)
+        muzzles = [tip]
+        top = pivot_z + 0.35
+    else:
+        cols, rows, w = (2, 2, 0.66) if level == 3 else (3, 3, 0.8)
+        ys = w / 2 + 0.14
+        muzzles = [missile_pod(C, level, sy * ys, w, rows, cols, 1.05, pivot_z, pitch, p) for sy in (-1, 1)]
+        box((0.3, 0.24, 0.6), (0, 0, pivot_z - 0.1), C["steel"], 0.05, parent=p)
+        box((0.34, ys * 2, 0.14), (0, 0, pivot_z - 0.4), C["steel"], 0.04, parent=p)
+        for sy in (-1, 1):
+            pipe([(-0.56, sy * ys, pivot_z - 0.2), (-0.66, sy * 0.2, z + 0.28), (-0.28, sy * 0.08, z + 0.04)], 0.045, C["dark"], p)
+        top = pivot_z + (0.36 if level == 3 else 0.44)
+    if level in (2, 4):
+        dish(C, (-0.2, 0 if level == 2 else 0.54, top), p)
+    return muzzles
+
+
+def laser_base(C, level):
+    if level < 3:
+        return mg_base(C, level)
+    if level == 3:
+        top = mg_base(C, 3)
+        plate_base(C, 1.8, clamps=True)
+        return top
+    low = low_base(C, 4)
+    cyl(0.56, 0.44, 0.34, (0, 0, low + 0.14), C["red"], 8, 0.04, (0, 0, math.pi / 8))
+    cyl(0.34, 0.3, 0.1, (0, 0, low + 0.36), C["dark"], 24)
+    return low + 0.4
+
+
+def lens(C, x, z, r, p):
+    xcyl(C, "light", x - 0.06, x + 0.02, 0, z, r * 1.3, p, 28)
+    xcyl(C, "dark", x + 0.021, x + 0.035, 0, z, r * 1.05, p, 28)
+    ball(r * 0.8, (x + 0.03, 0, z), C["laser"], p, (0.35, 1, 1))
+    ball(r * 0.3, (x + 0.07, 0, z), C["core"], p)
+
+
+def laser_head(C, level, z, p):
+    neck = 0.3
+    pedestal_head(C, z, p, neck)
+    hz = z + neck + 0.34
+    if level == 4:
+        xcyl(C, "red", -0.6, 0.34, 0, hz, 0.42, p, 28)
+        for x in (-0.6, -0.38, 0.26):
+            xcyl(C, "steel", x, x + 0.12, 0, hz, 0.46, p, 28)
+        xcyl(C, "light", -0.72, -0.6, 0, hz, 0.29, p, 28)  # tampa traseira com grade
+        for i in range(4):
+            box((0.03, 0.3 - abs(i - 1.5) * 0.04, 0.04), (-0.735, 0, hz - 0.135 + i * 0.09), C["dark"], 0.004, parent=p)
+        for k in range(7):
+            a = (k - 3) * 0.42
+            box((0.46, 0.06, 0.045), (-0.02, 0.425 * math.sin(a), hz + 0.425 * math.cos(a)), C["laser"], 0.01, (-a, 0, 0), p)
+        for sy in (-1, 1):
+            cyl(0.24, 0.24, 0.12, (-0.04, sy * 0.45, hz), C["steel"], 24, rot=SIDE, parent=p)
+            cyl(0.13, 0.13, 0.07, (-0.04, sy * 0.53, hz), C["light"], 18, rot=SIDE, parent=p)
+            pipe([(-0.04, sy * 0.53, hz), (-0.3, sy * 0.62, hz - 0.42), (-0.52, sy * 0.3, hz - 0.2)], 0.05, C["red" if sy < 0 else "dark"], p)
+        pipe([(-0.45, 0, hz + 0.4), (-0.38, 0, hz + 0.6), (0.06, 0, hz + 0.6), (0.14, 0, hz + 0.4)], 0.045, C["red"], p)
+        xcyl(C, "red", 0.34, 1.32, 0, hz, 0.19, p, 24, 0.12)
+        for x, r in ((0.62, 0.31), (0.86, 0.28), (1.1, 0.25)):
+            ring(r, 0.035, (x, 0, hz), C["laser"], LAY, p)
+        xcyl(C, "red", 1.28, 1.46, 0, hz, 0.15, p)
+        ball(0.11, (1.47, 0, hz), C["core"], p, (0.4, 1, 1))
+        return [(1.52, 0.0, hz)]
+    w = (0.66, 0.68, 0.72)[level - 1]
+    ln = (0.76, 0.82, 0.96)[level - 1]
+    box((ln, w, 0.66), (-0.1, 0, hz), C["red"], 0.11, parent=p, top=0.86)
+    box((0.32, 0.3, 0.1), (-0.14, 0, hz + 0.36), C["red"], 0.03, parent=p)
+    box((0.22, w * 0.76, 0.5), (-0.1 - ln / 2 - 0.08, 0, hz), C["steel"], 0.05, parent=p)
+    for sy in (-1, 1):
+        cap = "laser" if level == 1 else ("orange" if level == 2 else "gold")
+        cyl(0.19, 0.19, 0.06, (-0.1, sy * (w / 2 + 0.01), hz), C["light" if level < 3 else "red"], 24, rot=SIDE, parent=p)
+        cyl(0.11, 0.11, 0.05, (-0.1, sy * (w / 2 + 0.04), hz), C[cap], 20, rot=SIDE, parent=p)
+    face = -0.1 + ln / 2
+    if level == 1:
+        xcyl(C, "steel", face - 0.02, face + 0.18, 0, hz, 0.24, p, 28)
+        xcyl(C, "light", face + 0.14, face + 0.4, 0, hz, 0.3, p, 28)
+        tip = face + 0.42
+        lens(C, tip, hz, 0.22, p)
+    else:
+        xcyl(C, "steel", face - 0.02, face + 0.34, 0, hz, 0.2, p, 24)
+        for i in range(3):
+            xcyl(C, "light", face + 0.04 + i * 0.1, face + 0.09 + i * 0.1, 0, hz, 0.25, p, 24)
+        tip = face + 0.68
+        r = 0.27 if level == 2 else 0.23
+        xcyl(C, "light", face + 0.34, tip - 0.02, 0, hz, r, p, 28)
+        for k in range(8):
+            a = (k + 0.5) * math.tau / 8
+            box((0.2, 0.05, 0.035), (face + 0.49, r * math.cos(a), hz + r * math.sin(a)), C["dark" if level == 2 else "laser"], 0.006, (a - math.pi / 2, 0, 0), p)
+        lens(C, tip, hz, r * 0.66, p)
+    for sy in ([0] if level < 3 else [-1, 1]):
+        pipe([(-0.1 - ln / 2 - 0.15, sy * 0.1, hz - 0.1), (-0.1 - ln / 2 - 0.36, sy * 0.14, hz - 0.45), (-0.28, sy * 0.1, z + 0.03)], 0.05, C["dark" if level < 3 or sy > 0 else "copper"], p)
+    return [(tip + 0.08, 0.0, hz)]
+
+
+REF_TOWERS = {"flame": (flame_base, flame_head), "missile": (low_base, missile_head), "laser": (laser_base, laser_head)}
+
+
+def tw_tower(kind, level, view):
+    """view: "front" (ângulo do jogo), "side" (perfil) ou direção 0..31 (base só esconde)."""
+    C = tw_materials()
+    base, head = REF_TOWERS[kind]
+    top = base(C, level)
+    if isinstance(view, int):
+        for o in bpy.context.scene.collection.objects:
+            if o.type in ("MESH", "CURVE"):
+                o.is_holdout = True
+    if view == "base":
+        outlines()
+        return
+    pivot = bpy.data.objects.new("pivot", None)
+    bpy.context.scene.collection.objects.link(pivot)
+    muzzles = head(C, level, top, pivot)
+    print("MUZZLES", kind, level, [tuple(round(v, 3) for v in m) for m in muzzles])
+    if view == "side":
+        rootn = bpy.data.objects.new("root", None)
+        bpy.context.scene.collection.objects.link(rootn)
+        for o in list(bpy.context.scene.collection.objects):
+            if o.parent is None and o != rootn and o.type in ("MESH", "CURVE", "EMPTY"):
+                o.parent = rootn
+        rootn.rotation_euler = (0, 0, math.pi)
+        cam = bpy.context.scene.camera
+        cam.location = (0, -20, 0)
+        cam.rotation_euler = Vector((0, -1, 0)).to_track_quat("Z", "Y").to_euler()
+    else:
+        pivot.rotation_euler = (0, 0, -math.pi / 2 if view == "front" else -view * math.tau / 32)
+    outlines()
+
 # --- Fontes de orbes -------------------------------------------------------------
 def rock(loc, size, m, seed):
     bm = bmesh.new()
@@ -1955,12 +2301,12 @@ def run(args):
             if wanted(name):
                 sprite("building_" + name, build)
     if "turrets" in args:
-        for kind in TOWERS:
+        for kind in REF_TOWERS:
             for d in range(32):
                 if wanted("%s_%d" % (kind, d)):
                     sprite("turret_%s_%d" % (kind, d), lambda M: turret(M, kind, d), shadow=0)
     if "catalog" in args:
-        for kind in TOWERS:
+        for kind in REF_TOWERS:
             for level in (1, 2, 3, 4):
                 if wanted("%s_n%d" % (kind, level)):
                     sprite("%s_n%d" % (kind, level), lambda M: catalog_tower(M, kind, level))
@@ -1974,6 +2320,14 @@ def run(args):
             for view in ("game", "side"):
                 if wanted("mg_n%d_%s" % (level, view)):
                     sprite("mg_n%d_%s" % (level, view), lambda M: mg_tower(level, view), shadow=0)
+    if "tw" in args:  # prévia e conferência das demais torres
+        for kind in REF_TOWERS:
+            for level in (1, 2, 3, 4):
+                views = ["front", "side"] + (["base", 0, 8, 16, 24] if level == 4 else [])
+                for view in views:
+                    name = "tw_%s%d_%s" % (kind, level, view)
+                    if wanted(name):
+                        sprite(name, lambda M: tw_tower(kind, level, view), shadow=0)
     if "mg_game" in args:  # sprites usados no jogo; pula os que já existem (dá para retomar)
         for level in (1, 2, 3, 4):
             jobs = [("building_machine_gun_n%d" % level, "base")]
