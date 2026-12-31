@@ -125,7 +125,8 @@ static func turret_frame(angle: float) -> int:
 
 ## Construções que já têm uma aparência por nível.
 const LEVELED_TYPES: PackedStringArray = ["ore_extractor", "biomass_producer", "generator",
-	"machine_gun", "laser", "flamethrower", "missile_launcher"]
+	"machine_gun", "laser", "flamethrower", "missile_launcher",
+	"research_center", "matter_converter", "space_elevator", "recovery_station"]
 
 
 static func building_sprite(type_id: String, level := 1) -> String:
@@ -217,6 +218,14 @@ static func _smoke(canvas: CanvasItem, from: Vector2, phase: float) -> void:
 		canvas.draw_circle(at, 2.5 + 5.0 * t, Color(0.82, 0.84, 0.88, 0.4 * (1.0 - t)))
 
 
+## Luzes das torres do elevador, N1 a N3.
+const ELEVATOR_LAMPS: Array = [
+	[],
+	[Vector3(-0.66, 0.36, 2.75)],
+	[Vector3(-0.2, 0.52, 3.22), Vector3(-0.86, -0.34, 2.5)],
+]
+
+
 ## Efeitos animados das instalações em funcionamento.
 static func _effects(canvas: CanvasItem, ground: Vector2, type_id: String, time: float, level := 1) -> void:
 	var phase := time + ground.x * 0.013
@@ -236,27 +245,45 @@ static func _effects(canvas: CanvasItem, ground: Vector2, type_id: String, time:
 				for part: Vector3 in lit:
 					SpriteBook.glow(canvas, ground + model_px(part), Vector2(34, 32) * (0.9 + 0.25 * pulse), Color(COLOR_ENERGY, 0.4))
 		"space_elevator":
-			var base := ground + Vector2(0, -height_px(0.7))
-			var sky := ground + Vector2(0, -height_px(7.0))
-			canvas.draw_polyline_colors(PackedVector2Array([base, sky]), PackedColorArray([Color(0.5, 0.95, 1.0, 0.55), Color(0.5, 0.95, 1.0, 0.0)]), 7.0)
-			for i in 3:
-				var t := fposmod(time * 0.45 + i / 3.0, 1.0)
-				var at := base.lerp(sky, t)
-				canvas.draw_set_transform(at, 0.0, Vector2(1.0, 0.5))
-				canvas.draw_arc(Vector2.ZERO, lerpf(22.0, 8.0, t), 0.0, TAU, 24, Color(0.7, 1.0, 1.0, 1.0 - t), 3.0)
-				canvas.draw_set_transform(Vector2.ZERO)
+			if level < 4:
+				# Foguete em preparação: vapor na plataforma e luzes nas torres.
+				var pad: Vector3 = [Vector3(0, -0.3, 0.4), Vector3(0.18, -0.45, 0.4), Vector3(0.18, -0.65, 0.4)][level - 1]
+				_smoke(canvas, ground + model_px(pad), time)
+				for lamp: Vector3 in ELEVATOR_LAMPS[level - 1]:
+					_blink(canvas, ground + model_px(lamp), time, Color(COLOR_AUXILIARY, 0.95))
+			else:
+				var base := ground + model_px(Vector3(0, 0, 2.6))
+				var sky := ground + model_px(Vector3(0, 0, 7.0))
+				var line := PackedVector2Array([base, sky])
+				canvas.draw_polyline_colors(line, PackedColorArray([Color(COLOR_AUXILIARY, 0.55), Color(COLOR_AUXILIARY, 0.0)]), 12.0 + 3.0 * pulse)
+				canvas.draw_polyline_colors(line, PackedColorArray([Color(1, 0.95, 1, 0.95), Color(1, 0.95, 1, 0.0)]), 5.0)
+				for i in 3:
+					var t := fposmod(time * 0.45 + i / 3.0, 1.0)
+					canvas.draw_set_transform(base.lerp(sky, t), 0.0, Vector2(1.0, 0.5))
+					canvas.draw_arc(Vector2.ZERO, lerpf(20.0, 8.0, t), 0.0, TAU, 24, Color(0.9, 0.75, 1.0, 1.0 - t), 3.0)
+					canvas.draw_set_transform(Vector2.ZERO)
+				SpriteBook.glow(canvas, ground + model_px(Vector3(0, 0, 0.4)), Vector2(60, 36), Color(COLOR_AUXILIARY, 0.25 + 0.2 * pulse))
 		"recovery_station":
-			var core := ground + Vector2(0, -height_px(1.5))
-			SpriteBook.glow(canvas, core, Vector2(44, 44), Color(0.5, 1.0, 0.8, 0.25 + 0.2 * pulse))
+			var core := ground + model_px(Vector3(0, 0, [1.35, 1.75, 2.05, 2.72][level - 1]))
+			var reach := 22.0 + 3.0 * level
+			SpriteBook.glow(canvas, core, Vector2(reach, reach) * 1.5, Color(COLOR_AUXILIARY, 0.2 + 0.2 * pulse))
 			for i in 4:
 				var a := time * 2.4 + i * PI * 0.5
-				SpriteBook.glow(canvas, core + Vector2(cos(a) * 34.0, sin(a) * 26.0), Vector2(7, 7), Color(0.8, 1.0, 0.9, 0.9))
+				SpriteBook.glow(canvas, core + Vector2(cos(a), sin(a) * 0.5) * reach, Vector2(6, 6), Color(0.92, 0.8, 1.0, 0.9))
 		"research_center":
-			SpriteBook.glow(canvas, ground + Vector2(-14, -height_px(1.3)), Vector2(46, 40), Color(COLOR_AUXILIARY, 0.15 + 0.2 * pulse))
-			if fposmod(time, 1.6) < 0.25:
-				SpriteBook.glow(canvas, ground + Vector2(34, -height_px(2.2)), Vector2(14, 14), Color(0.9, 0.7, 1.0, 0.95))
+			var lab: Vector3 = [Vector3(0, -0.48, 0.84), Vector3(0.56, -0.12, 0.9), Vector3(-0.2, -0.66, 0.72), Vector3(0, 0.3, 1.55)][level - 1]
+			SpriteBook.glow(canvas, ground + model_px(lab), Vector2(30, 24) * (1.0 + 0.3 * level), Color(COLOR_AUXILIARY, 0.12 + 0.18 * pulse))
+			var antenna: Vector3 = [Vector3(0.36, 0.3, 1.4), Vector3(-0.1, 0.45, 1.94), Vector3(-0.1, 0.55, 2.71), Vector3(0.95, 0.42, 3.02)][level - 1]
+			_blink(canvas, ground + model_px(antenna), time, Color(1.0, 0.6, 0.4, 0.95))
 		"matter_converter":
-			SpriteBook.glow(canvas, ground + Vector2(0, -height_px(1.75)), Vector2(34, 34) * (0.85 + 0.3 * pulse), Color(0.85, 0.65, 1.0, 0.6))
+			var chamber := ground + model_px(Vector3(0, 0, [1.2, 1.6, 1.78, 1.92][level - 1]))
+			SpriteBook.glow(canvas, chamber, Vector2(30, 30) * (0.85 + 0.3 * pulse) * (1.0 + 0.2 * level), Color(0.85, 0.65, 1.0, 0.45))
+
+
+## Luz que pisca.
+static func _blink(canvas: CanvasItem, at: Vector2, time: float, color: Color) -> void:
+	if fposmod(time, 1.6) < 0.25:
+		SpriteBook.glow(canvas, at, Vector2(14, 14), color)
 
 
 ## Pontinhos de luz subindo.
