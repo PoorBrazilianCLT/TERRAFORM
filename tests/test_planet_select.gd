@@ -27,6 +27,18 @@ func _run() -> void:
 	await create_timer(1.0).timeout
 	_check(current_scene != null and current_scene.scene_file_path == "res://scenes/main/main.tscn", "abre a fase")
 	_check(root.content_scale_size == Vector2i(1280, 720), "a fase volta à resolução normal")
+	var phase := current_scene
+	var hud: HudPanels = phase.get_node("Hud/HudPanels")
+	var game: GameLayer = phase.get_node("Game")
+	await process_frame
+	_check(not hud._planets_button.visible, "botão Planetas fica escondido fora da pausa")
+	game.toggle_pause()
+	_check(hud._planets_button.visible, "botão Planetas aparece na pausa")
+	hud._planets_button.pressed.emit()
+	for i in 3:
+		await process_frame
+	_check(current_scene != null and current_scene.scene_file_path == GameLayer.PLANETS_SCENE, "volta à seleção")
+	_check(Engine.time_scale == 1.0, "o tempo volta a correr")
 	print("Verificações: %d | Falhas: %d" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 

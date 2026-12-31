@@ -232,6 +232,7 @@ Alcance medido em blocos, a partir do centro da torre. Base no N1 (aprovada em 2
 ## 9-B. Seleção de planeta (aprovada em 31/12/2026)
 - O jogo abre na tela de seleção de planeta, com música ambiente própria e sons de seleção (modelo em `referencias/fases/`).
 - Dez planetas, nesta ordem: 01 Veridia (Floresta Temperada, fácil), 02 Kharak (Deserto Árido, médio), 03 Krios (Tundra Congelada, médio), 04 Ignis (Mundo Vulcânico, difícil), 05 Sporos (Pântano Alienígena, médio), 06 Pelagos (Arquipélago Oceânico, fácil), 07 Prismia (Cânions de Cristal, difícil), 08 Miasma (Pântano Corrosivo, extremo), 09 Stratos (Planalto das Nuvens, médio), 10 Noxis (Estepes de Obsidiana, extremo).
+- O botão "Planetas" volta a esta tela: na partida, só com o jogo pausado; na tela de fim de fase, ao lado de "Jogar de novo".
 - O mapa atual é o planeta 1 (Veridia). Os demais ficam com o botão desabilitado até terem mapa.
 - Pontos de biomassa/energia são representados por uma fenda geotérmica com rochas, vegetação e fumaça.
 

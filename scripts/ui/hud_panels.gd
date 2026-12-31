@@ -11,6 +11,7 @@ signal quick_send(resource: String)
 signal quick_convert(resource: String)
 signal music_pressed
 signal effects_pressed
+signal planets_pressed
 
 const MARGIN := 10.0
 const PANEL_BG := Color(0.04, 0.07, 0.10, 0.82)
@@ -32,6 +33,7 @@ var _convert_queue: Label
 var _next_info: Label
 var _wave_bar: ProgressBar
 var _pause_button: Button
+var _planets_button: Button
 var _speed_button: Button
 var _end_button: Button
 var _loss_info: Label
@@ -140,6 +142,8 @@ func refresh_phase(waves: WaveManager, paused: bool, fast: bool) -> void:
 	_pause_button.text = "Continuar" if paused else "Pausar"
 	_speed_button.text = "Velocidade 2x" if fast else "Velocidade 1x"
 	_end_button.visible = waves.state == WaveManager.State.FINAL_WINDOW
+	# Só na pausa: sair da partida pede dois toques, sem perdê-la por engano.
+	_planets_button.visible = paused
 
 
 ## Botão aceso = ligado.
@@ -427,6 +431,13 @@ func _build_wave_panel() -> void:
 		button.icon = UiStyle.icon("music" if button == _music_button else "sound")
 		button.add_theme_constant_override("icon_max_width", 15)
 		audio_row.add_child(button)
+	_planets_button = _command_button("Planetas", planets_pressed)
+	_planets_button.visible = false
+	_planets_button.custom_minimum_size = Vector2(80, 36)
+	_planets_button.add_theme_font_size_override("font_size", 13)
+	UiStyle.paint_button(_planets_button, COLOR_WARNING)
+	audio_row.add_child(_planets_button)
+	audio_row.move_child(_planets_button, 0)
 	box.add_child(audio_row)
 	_wave_bar = ProgressBar.new()
 	_wave_bar.show_percentage = false

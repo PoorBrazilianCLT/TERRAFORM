@@ -3,6 +3,7 @@ class_name ResultScreen
 extends ColorRect
 
 signal restart_pressed
+signal planets_pressed
 
 const RIBBONS: Array[Color] = [Color(0.55, 0.30, 0.14), Color(0.13, 0.30, 0.70), Color(0.72, 0.12, 0.12)]
 const MEDAL_COLORS: Array[Color] = [Color(0.86, 0.50, 0.28), Color(0.82, 0.88, 0.96), Color(1.0, 0.82, 0.25)]
@@ -10,6 +11,7 @@ const MEDAL_COLORS: Array[Color] = [Color(0.86, 0.50, 0.28), Color(0.82, 0.88, 0
 var title: Label
 var details: Label
 var restart_button: Button
+var planets_button: Button
 
 var _medal := 0
 var _time := 0.0
@@ -122,10 +124,20 @@ func show_result(medal: int, sent: Dictionary, balance: Dictionary, goals: Packe
 	restart_button.text = "Jogar de novo"
 	UiStyle.paint_button(restart_button, UiStyle.EDGE)
 	restart_button.custom_minimum_size = Vector2(240, 58)
-	restart_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	restart_button.add_theme_font_size_override("font_size", 20)
 	restart_button.pressed.connect(func(): restart_pressed.emit())
-	box.add_child(restart_button)
+	planets_button = Button.new()
+	planets_button.text = "Planetas"
+	UiStyle.paint_button(planets_button, UiStyle.GOLD)
+	planets_button.custom_minimum_size = Vector2(200, 58)
+	planets_button.add_theme_font_size_override("font_size", 20)
+	planets_button.pressed.connect(func(): planets_pressed.emit())
+	var actions := HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.add_theme_constant_override("separation", 16)
+	actions.add_child(planets_button)
+	actions.add_child(restart_button)
+	box.add_child(actions)
 	set_process(true)
 
 
