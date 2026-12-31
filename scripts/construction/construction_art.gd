@@ -195,19 +195,46 @@ static func draw_building(canvas: CanvasItem, area: Rect2i, tile: Vector2, type_
 		_effects(canvas, ground, type_id, time, level)
 
 
+## Bocas das chaminés do gerador em cada nível, no espaço do modelo 3D.
+const GENERATOR_SMOKE: Array = [
+	[Vector3(0, 0.08, 1.9)],
+	[Vector3(-0.56, 0.22, 1.86), Vector3(-0.12, 0.22, 1.86)],
+	[Vector3(-0.6, 0.62, 1.94), Vector3(-0.12, 0.62, 1.94), Vector3(0.36, 0.62, 1.94)],
+	[Vector3(-0.86, 0.1, 1.36), Vector3(0.12, 0.88, 1.36)],
+]
+
+
+## Ponto do modelo 3D (mesmas coordenadas do Blender) em pixels do mundo, a partir do chão.
+static func model_px(p: Vector3) -> Vector2:
+	return Vector2((p.x + p.y) * 35.84, (p.x - p.y) * 17.92 - height_px(p.z))
+
+
+## Baforadas que sobem, crescem e somem.
+static func _smoke(canvas: CanvasItem, from: Vector2, phase: float) -> void:
+	for i in 4:
+		var t := fposmod(phase * 0.35 + i * 0.25, 1.0)
+		var at := from + Vector2(t * 14.0 + sin(t * 5.0 + i) * 2.0, -34.0 * t)
+		canvas.draw_circle(at, 2.5 + 5.0 * t, Color(0.82, 0.84, 0.88, 0.4 * (1.0 - t)))
+
+
 ## Efeitos animados das instalações em funcionamento.
 static func _effects(canvas: CanvasItem, ground: Vector2, type_id: String, time: float, level := 1) -> void:
 	var phase := time + ground.x * 0.013
 	var pulse := 0.5 + 0.5 * sin(phase * 3.0)
 	match type_id:
 		"biomass_producer":
-			SpriteBook.glow(canvas, ground + Vector2(0, -height_px(1.0)), Vector2(70, 60), Color(COLOR_BIOMASS, 0.15 + 0.12 * pulse))
-			_rising(canvas, ground + Vector2(0, -height_px(0.9)), Color(0.7, 1.0, 0.6), phase, 30.0, 55.0)
+			var dome: Vector3 = [Vector3(0, 0, 0.8), Vector3(0, 0.08, 0.85), Vector3(0, 0.2, 0.85), Vector3(0, 0.2, 1.8)][level - 1]
+			var top := ground + model_px(dome)
+			SpriteBook.glow(canvas, top, Vector2(52, 44), Color(COLOR_BIOMASS, 0.12 + 0.1 * pulse))
+			_rising(canvas, top, Color(0.7, 1.0, 0.6), phase, 16.0, 40.0)
 		"generator":
-			# Só há brilho onde o modelo tem partes acesas: chaminés (N3) e reator (N4).
+			for chimney: Vector3 in GENERATOR_SMOKE[level - 1]:
+				_smoke(canvas, ground + model_px(chimney), time + chimney.x * 3.0)
+			# Brilho só onde o modelo tem partes acesas: bobinas e chaminés (N3) e reator (N4).
 			if level >= 3:
-				var core := ground + (Vector2(9, -height_px(1.45) - 12.0) if level == 3 else Vector2(-4, -height_px(1.0)))
-				SpriteBook.glow(canvas, core, Vector2(52, 48) * (0.9 + 0.25 * pulse), Color(COLOR_ENERGY, 0.45))
+				var lit: Array = [Vector3(-0.2, -0.42, 0.66), Vector3(-0.12, 0.62, 1.46)] if level == 3 else [Vector3(0, -0.05, 0.95), Vector3(0, -0.05, 1.8)]
+				for part: Vector3 in lit:
+					SpriteBook.glow(canvas, ground + model_px(part), Vector2(34, 32) * (0.9 + 0.25 * pulse), Color(COLOR_ENERGY, 0.4))
 		"space_elevator":
 			var base := ground + Vector2(0, -height_px(0.7))
 			var sky := ground + Vector2(0, -height_px(7.0))
