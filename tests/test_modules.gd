@@ -23,11 +23,11 @@ func _initialize() -> void:
 func _run() -> void:
 	_test_module_grid()
 	_test_module_rules()
-	_test_preview_and_confirm()
-	_test_preview_cancel_and_keys()
+	_test_build_on_choice()
+	_test_cancel_and_keys()
 	_test_divider_tap_rejected()
 	_test_touch_and_mouse_parity()
-	_test_quick_key_preview_on_invalid_module()
+	_test_quick_key_on_invalid_module()
 
 	print("Verificações: %d | Falhas: %d" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -99,7 +99,7 @@ func _test_module_rules() -> void:
 	_check(m.installations.size() == 1, "a recusa não deve criar instalação")
 
 
-# --- Pré-visualização e confirmação (camada) ---------------------------------------------
+# --- Escolha e construção (camada) --------------------------------------------------
 
 func _build_scene() -> Array:
 	var main := Node2D.new()
@@ -131,7 +131,7 @@ func _module_center(layer: ConstructionLayer, module: Vector2i) -> Vector2:
 	return layer.area_screen_center(Rect2i(ModuleGrid.origin_of(module, 4), Vector2i(4, 4)))
 
 
-func _test_preview_and_confirm() -> void:
+func _test_build_on_choice() -> void:
 	var parts := _build_scene()
 	var layer: ConstructionLayer = parts[1]
 	var menu: ConstructionMenu = parts[2]
@@ -144,63 +144,35 @@ func _test_preview_and_confirm() -> void:
 	_check(layer._selection_tint == layer.valid_color, "módulo com opções válidas deve ficar verde")
 
 	_check(_press_label(menu, "Laser"), "opção Laser deve existir no menu")
-	_check(menu.is_open() and layer._preview.get("type_id", "") == "laser", "escolher tipo abre pré-visualização")
-	_check(layer._preview.get("module", Vector2i(-1, -1)) == FREE_MODULE, "pré-visualização deve estar no módulo tocado")
-	_check(layer.manager.installations.is_empty(), "pré-visualização não constrói")
-	_check(layer.manager.stock["energy"] == energy_before and layer.manager.stock["ore"] == ore_before,
-		"pré-visualização não debita recursos")
-	var actions := menu._grid.get_children()
-	_check(actions.size() == 2, "pré-visualização deve ter Confirmar e Cancelar")
-	_check(not actions[0].disabled, "Confirmar deve estar habilitado em módulo válido")
-
-	actions[0].pressed.emit()
-	_check(layer.manager.installation_at_cell(FREE_ORIGIN) != null, "Confirmar deve construir o módulo")
+	_check(layer.manager.installation_at_cell(FREE_ORIGIN) != null, "escolher o tipo constrói sem confirmar")
 	_check(layer.manager.stock["energy"] == energy_before - 50 and layer.manager.stock["ore"] == ore_before - 50,
-		"Confirmar debita o custo (50 energia e 50 minério)")
-	_check(layer._preview.is_empty() and not menu.is_open(), "após confirmar, pré-visualização e menu devem fechar")
+		"construir debita o custo (50 energia e 50 minério)")
+	_check(not menu.is_open() and not layer._has_selection, "após construir, menu e seleção fecham")
 
 
-func _test_preview_cancel_and_keys() -> void:
-	# Cancelar pelo botão: nada é construído nem debitado.
+func _test_cancel_and_keys() -> void:
+	# Cancelar, Escape e toque fora: nada é construído nem debitado.
 	var parts := _build_scene()
 	var layer: ConstructionLayer = parts[1]
 	var menu: ConstructionMenu = parts[2]
 	var energy_before: int = layer.manager.stock["energy"]
 	layer.process_tap(_module_center(layer, FREE_MODULE))
-	_press_label(menu, "Laser")
 	var buttons := menu._grid.get_children()
 	buttons[buttons.size() - 1].pressed.emit()
-	_check(layer.manager.installations.is_empty() and layer.manager.stock["energy"] == energy_before,
-		"Cancelar a pré-visualização não constrói nem gasta")
-	_check(layer._preview.is_empty() and not menu.is_open(), "Cancelar limpa a pré-visualização")
+	_check(not menu.is_open(), "Cancelar fecha o menu")
 
-	# Escape cancela; Enter confirma (teclado como complemento).
 	layer.process_tap(_module_center(layer, FREE_MODULE))
-	_press_label(menu, "Laser")
 	var esc := InputEventKey.new()
 	esc.keycode = KEY_ESCAPE
 	esc.pressed = true
 	layer._unhandled_input(esc)
-	_check(layer.manager.installations.is_empty() and layer._preview.is_empty(), "Escape cancela a pré-visualização")
+	_check(not menu.is_open(), "Escape fecha o menu")
 
 	layer.process_tap(_module_center(layer, FREE_MODULE))
-	_press_label(menu, "Laser")
-	var enter := InputEventKey.new()
-	enter.keycode = KEY_ENTER
-	enter.pressed = true
-	layer._unhandled_input(enter)
-	_check(layer.manager.installation_at_cell(FREE_ORIGIN) != null, "Enter confirma a pré-visualização")
-
-	# Toque fora com pré-visualização aberta cancela (nada gasto).
-	var parts2 := _build_scene()
-	var l2: ConstructionLayer = parts2[1]
-	var m2: ConstructionMenu = parts2[2]
-	var before2: int = l2.manager.stock["energy"]
-	l2.process_tap(_module_center(l2, FREE_MODULE))
-	_press_label(m2, "Laser")
-	l2.process_tap(Vector2(5, 700))
-	_check(l2.manager.installations.is_empty() and l2.manager.stock["energy"] == before2 and l2._preview.is_empty(),
-		"tocar fora durante a pré-visualização cancela sem gastar")
+	layer.process_tap(Vector2(5, 700))
+	_check(not menu.is_open(), "tocar fora fecha o menu")
+	_check(layer.manager.installations.is_empty() and layer.manager.stock["energy"] == energy_before,
+		"fechar o menu não constrói nem gasta")
 
 
 # --- Linhas divisórias -------------------------------------------------------------------
@@ -220,7 +192,8 @@ func _test_divider_tap_rejected() -> void:
 	# Com atalho de teclado ativo, a divisória continua recusada (não cria pré-visualização).
 	layer.quick_type = "laser"
 	layer.process_tap(layer.grid_point_screen(Vector2(11.5, 2.0)))
-	_check(layer._preview.is_empty(), "atalho não pode criar pré-visualização numa divisória")
+	_check(layer.manager.installations.is_empty() and layer.manager.stock["energy"] == stock_before,
+		"atalho não pode construir numa divisória")
 
 
 # --- Toque e mouse: mesmo caminho --------------------------------------------------------
@@ -282,7 +255,7 @@ func _module_center_pos() -> Vector2:
 
 # --- Atalho de teclado em módulo inválido ------------------------------------------------
 
-func _test_quick_key_preview_on_invalid_module() -> void:
+func _test_quick_key_on_invalid_module() -> void:
 	var parts := _build_scene()
 	var layer: ConstructionLayer = parts[1]
 	var menu: ConstructionMenu = parts[2]
@@ -293,13 +266,6 @@ func _test_quick_key_preview_on_invalid_module() -> void:
 	key.pressed = true
 	layer._unhandled_input(key)
 	layer.process_tap(_module_center(layer, FREE_MODULE))
-	_check(menu.is_open() and layer._preview.get("type_id", "") == "ore_extractor", "atalho abre pré-visualização")
-	_check(layer._selection_tint == layer.invalid_color, "módulo inválido deve ficar vermelho")
-	var buttons := menu._grid.get_children()
-	_check(buttons[0].disabled, "Confirmar deve estar desabilitado em módulo inválido")
-	var enter := InputEventKey.new()
-	enter.keycode = KEY_ENTER
-	enter.pressed = true
-	layer._unhandled_input(enter)
+	_check(not menu.is_open(), "atalho constrói direto, sem menu")
 	_check(layer.manager.installations.is_empty() and layer.manager.stock["energy"] == energy_before,
-		"Enter não constrói nem debita em módulo inválido")
+		"atalho não constrói nem debita em módulo inválido")

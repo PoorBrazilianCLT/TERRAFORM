@@ -51,7 +51,6 @@ const ERROR_TEXT := {
 
 const KIND_COLORS := {
 	"build": Color(0.35, 0.80, 0.45),
-	"confirm": Color(0.30, 0.90, 0.50),
 	"upgrade": Color(0.75, 0.55, 1.00),
 	"power": Color(1.00, 0.85, 0.20),
 	"convert": Color(0.95, 0.80, 0.30),
@@ -81,27 +80,6 @@ static func free_terrain_actions(manager: ConstructionManager, cell: Vector2i) -
 	for type_id in manager.allowed_types_for_terrain():
 		actions.append(_build_action(type_id, manager.validate_on_terrain(cell, type_id)))
 	return actions
-
-
-## Ação de confirmação da pré-visualização. Habilitada só se o módulo for válido agora.
-static func confirm_action(manager: ConstructionManager, module: Vector2i, type_id: String) -> Dictionary:
-	var err := manager.validate_module(module, type_id)
-	return {
-		"kind": "confirm",
-		"type_id": type_id,
-		"module": module,
-		"label": "Confirmar construção",
-		"enabled": err == "",
-		"reason": err,
-	}
-
-
-## Título da pré-visualização: nome, custo e, se inválida, o motivo.
-static func preview_title(config: ConstructionConfig, type_id: String, err: String) -> String:
-	var text := "%s\nCusto: %s" % [ConstructionConfig.TYPE_LABELS.get(type_id, type_id), cost_text(config)]
-	if err != "":
-		text += "\n" + error_text(err)
-	return text
 
 
 ## Custo em texto (só recursos com valor maior que zero).

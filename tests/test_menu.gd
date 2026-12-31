@@ -236,16 +236,12 @@ func _test_layer_point_menu() -> void:
 	layer.process_tap(Vector2(5, 700))
 	_check(not menu.is_open(), "tocar fora do menu deve fechá-lo")
 
-	# Escolher o tipo abre a pré-visualização; só Confirmar constrói e debita.
+	# Escolher o tipo já constrói e debita.
 	var stock_before: int = layer.manager.stock["ore"]
 	_layer_tap_point(layer, 0)
 	_buttons(menu)[0].pressed.emit()
-	_check(menu.is_open() and not layer._preview.is_empty(), "escolher o tipo deve abrir a pré-visualização")
-	_check(layer.manager.get_installation_at_point(0) == null and layer.manager.stock["ore"] == stock_before,
-		"pré-visualização não constrói nem debita")
-	_buttons(menu)[0].pressed.emit()
-	_check(layer.manager.get_installation_at_point(0) != null, "confirmar deve construir no ponto")
-	_check(layer.manager.stock["ore"] == stock_before - 50, "construção confirmada debita o custo")
+	_check(layer.manager.get_installation_at_point(0) != null, "escolher o tipo deve construir no ponto")
+	_check(layer.manager.stock["ore"] == stock_before - 50, "a construção debita o custo")
 
 	# Cancelar não gasta nada.
 	var parts2 := _build_scene()
@@ -271,11 +267,8 @@ func _test_layer_terrain_menu() -> void:
 
 	var tower_btn: Button = _buttons(menu)[0]
 	tower_btn.pressed.emit()
-	_check(menu.is_open() and not layer._preview.is_empty(), "escolher torre deve abrir a pré-visualização")
-	_check(layer.manager.installation_at_cell(TERRAIN_CELL) == null, "pré-visualização não deve construir")
-	_buttons(menu)[0].pressed.emit()
-	_check(layer.manager.installation_at_cell(TERRAIN_CELL) != null, "confirmar deve construir no terreno livre")
-	_check(not layer._has_selection and layer._preview.is_empty(), "após confirmar, seleção e pré-visualização devem ser limpas")
+	_check(layer.manager.installation_at_cell(TERRAIN_CELL) != null, "escolher a torre deve construir no terreno livre")
+	_check(not layer._has_selection and not menu.is_open(), "após construir, menu e seleção devem fechar")
 
 	# Terreno sobre o caminho: o menu não deve oferecer nada habilitado (todas bloqueadas pelo caminho).
 	var path_center := layer.area_screen_center(Rect2i(Vector2i(3, 5), Vector2i.ONE))

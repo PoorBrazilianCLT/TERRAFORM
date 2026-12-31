@@ -301,11 +301,7 @@ func _test_scene() -> void:
 		building.manager.stock[r] = 1000
 	building.manager.place_module(Vector2i(2, 0), "research_center")
 	building.manager.advance(10.0)
-	building._start_preview(MODULE, "laser")
-	_check(building.highlighted_building().get("type_id", "") == "laser", "pré-visualização mostra o alcance")
-	var circle := building._range_rect()
-	_check(circle.has_area() and not circle.intersects(building._menu.get_global_rect()), "o menu não cobre o círculo de alcance")
-	building.confirm_preview()
+	building._build(MODULE, "laser")
 	building.manager.advance(10.0)
 	building.process_tap(building.area_screen_center(Rect2i(MODULE * 4, Vector2i(4, 4))))
 	_check(building.highlighted_building().get("level", 0) == 1, "torre tocada mostra o alcance")

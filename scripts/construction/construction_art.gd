@@ -9,6 +9,8 @@ const COLOR_ORE := Color(0.38, 0.72, 1.00)
 const COLOR_ORB_EMPTY := Color(0.88, 0.90, 0.92)
 const COLOR_TOWER := Color(0.92, 0.27, 0.27)
 const COLOR_AUXILIARY := Color(0.74, 0.55, 0.92)
+## Insígnias das construções que coletam recursos (GDD 9-A).
+const COLOR_COLLECT := Color(1.00, 0.76, 0.20)
 const COLOR_METAL := Color(0.52, 0.60, 0.66)
 const COLOR_METAL_DARK := Color(0.30, 0.36, 0.42)
 const COLOR_LASER := Color(0.40, 0.85, 1.00)
@@ -97,11 +99,7 @@ static func accent_color(category: String) -> Color:
 			return COLOR_TOWER
 		"auxiliary":
 			return COLOR_AUXILIARY
-		"producer":
-			return COLOR_BIOMASS
-		"generator":
-			return COLOR_ENERGY
-	return COLOR_ORE
+	return COLOR_COLLECT
 
 
 ## Altura do ponto sobre o chão, em pixels do mundo, para uma altura do modelo 3D.

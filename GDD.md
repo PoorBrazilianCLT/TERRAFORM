@@ -226,7 +226,8 @@ Alcance medido em blocos, a partir do centro da torre. Base no N1 (aprovada em 2
 - **Elevador (base, à esquerda)** e **ondas (base, à direita).** As abas Instalações/Conversões foram removidas.
 - **Obras e avisos:** abaixo do estoque, só aparecem quando há conteúdo.
 - **Molduras:** azul-escuro, filete ciano, cantoneiras douradas e título em aba.
-- **Insígnias:** hexágono na cor da categoria, com um símbolo próprio para cada torre e para o extrator.
+- **Insígnias:** hexágono na cor da categoria, com um símbolo próprio por construção: amarelo/dourado para as que coletam recursos (minério: picareta; biomassa: planta; energia: raio), vermelho para as de ataque e roxo para as de auxílio.
+- **Construção sem confirmação:** escolher o tipo no menu já constrói e debita; o custo aparece no título do menu.
 
 ## 10. Ondas e fases
 10 ondas por fase; quantidades: 2, 4, 6, 8, 10, 12, 14, 16, 18, 20. Intervalo padrão 90 s, configurável. Composição pode variar; protótipo pode usar somente Infiltradoras. Painel mostra ondas e quantidade. Pausa, velocidade normal e acelerada. Duração-alvo 10–30 minutos. Rota única no MVP; bifurcações futuras.
