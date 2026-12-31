@@ -1475,6 +1475,410 @@ def tw_tower(kind, level, view):
         pivot.rotation_euler = (0, 0, -math.pi / 2 if view == "front" else -view * math.tau / 32)
     outlines()
 
+# --- Produção: gerador, biomassa e minério (referencias/extracao) -------------------
+def ex_materials():
+    M, C = materials(), tw_materials()
+    C["ochre"] = mat("ex_ochre", (0.72, 0.36, 0.01), 0.15, 0.4)
+    C["concrete"] = mat("ex_concrete", (0.40, 0.39, 0.36), 0.0, 0.8)
+    C["pane"] = mat("ex_pane", (0.04, 0.08, 0.10), 0.3, 0.1)
+    for k in ("leaf", "cyan"):
+        C[k] = M[k]
+    C["core"] = mat("ex_glow", (1.0, 0.30, 0.004), glow=1.25)
+    C["sprout"] = mat("ex_sprout", (0.17, 0.52, 0.02), 0.0, 0.5)
+    C["glass"] = mat_glass("ex_glass", (0.62, 0.86, 0.95), 0.0)
+    return M, C
+
+
+def hose(C, points, r, m="steel"):
+    pipe(points, r, C[m])
+
+
+def stripes(C, x, y, z, w, h):
+    """Faixa de alerta numa face voltada para -Y."""
+    box((w, 0.02, h), (x, y, z), C["yellow"], 0.003)
+    for i in range(int(w / 0.09)):
+        box((0.035, 0.024, h * 1.15), (x - w / 2 + 0.06 + i * 0.09, y - 0.003, z), C["dark"], 0.002, (0, math.radians(35), 0))
+
+
+def louver(C, x, y, z, w, h):
+    """Grade de ventilação numa face voltada para -Y."""
+    box((w, 0.04, h), (x, y, z), C["dark"], 0.008)
+    for i in range(int(h / 0.055)):
+        box((w * 0.85, 0.05, 0.022), (x, y - 0.006, z - h / 2 + 0.04 + i * 0.055), C["light"], 0.003)
+
+
+def tracks(C, x, y, z, length, half):
+    for dy in (-half, half):
+        box((length, 0.2, 0.27), (x, y + dy, z + 0.135), C["dark"], 0.12)
+        for i in range(int(length / 0.085)):
+            px = x - length / 2 + 0.07 + i * 0.085
+            box((0.045, 0.23, 0.02), (px, y + dy, z + 0.275), C["steel"], 0.004)
+        out = y + dy + math.copysign(0.105, dy)
+        for i in range(2):
+            cyl(0.1, 0.1, 0.04, (x + (i - 0.5) * (length - 0.27), out, z + 0.135), C["ochre"], 20, 0.008, SIDE)
+            cyl(0.035, 0.035, 0.06, (x + (i - 0.5) * (length - 0.27), out, z + 0.135), C["steel"], 10, 0.004, SIDE)
+        box((length * 0.55, 0.05, 0.1), (x, out, z + 0.12), C["ochre"], 0.015)
+    box((length * 0.5, half * 1.6, 0.14), (x, y, z + 0.16), C["dark"], 0.02)
+
+
+def upper(C, x, y, z):
+    """Casa de máquinas + cabine de vidro. O braço sai do lado -X."""
+    cyl(0.28, 0.28, 0.08, (x, y, z), C["dark"], 24)
+    box((0.98, 0.66, 0.1), (x + 0.04, y, z + 0.08), C["steel"], 0.02)
+    box((0.56, 0.62, 0.36), (x + 0.28, y, z + 0.31), C["ochre"], 0.07)
+    louver(C, x + 0.3, y - 0.31, z + 0.33, 0.26, 0.22)
+    stripes(C, x + 0.34, y - 0.335, z + 0.1, 0.36, 0.08)
+    box((0.34, 0.26, 0.46), (x - 0.2, y - 0.2, z + 0.36), C["ochre"], 0.05, top=0.88)
+    box((0.22, 0.02, 0.3), (x - 0.21, y - 0.33, z + 0.4), C["pane"], 0.02)
+    box((0.02, 0.17, 0.3), (x - 0.362, y - 0.2, z + 0.4), C["pane"], 0.008)
+    ball(0.035, (x - 0.1, y - 0.2, z + 0.63), C["lamp"])
+    box((0.24, 0.3, 0.08), (x + 0.3, y + 0.02, z + 0.53), C["dark"], 0.02)
+    for dx in (0.24, 0.42):
+        cyl(0.045, 0.045, 0.34, (x + dx, y + 0.18, z + 0.64), C["light"], 14)
+        rod((x + dx, y + 0.18, z + 0.8), (x + dx + 0.08, y + 0.18, z + 0.9), 0.045, 0.045, C["light"], 14)
+
+
+def boom(C, a, b, c, y, r=0.085):
+    """Braço de dois trechos com pistões; devolve o punho c."""
+    a, b, c = Vector((a[0], y, a[1])), Vector((b[0], y, b[1])), Vector((c[0], y, c[1]))
+    rod(a, b, r * 1.25, r, C["ochre"], 4)
+    rod(b, c, r, r * 0.65, C["ochre"], 4)
+    up = Vector((0, 0, 0.14))
+    for p, q in ((a.lerp(b, 0.12) + up, a.lerp(b, 0.7) + up), (a.lerp(b, 0.75) + up, b.lerp(c, 0.5))):
+        m = p.lerp(q, 0.55)
+        rod(p, m, 0.035, 0.035, C["dark"], 10)
+        rod(m, q, 0.02, 0.02, C["light"], 10)
+    for q, s in ((a, 1.2), (b, 1.0), (c, 0.7)):
+        cyl(r * s, r * s, r * 2.6, q, C["dark"], 18, 0.01, SIDE)
+        cyl(r * s * 0.45, r * s * 0.45, r * 2.9, q, C["light"], 12, 0.006, SIDE)
+    return c
+
+
+def hammer(C, c, floor=0.22):
+    box((0.15, 0.17, 0.28), (c.x, c.y, c.z - 0.17), C["steel"], 0.035)
+    cyl(0.055, 0.055, 0.14, (c.x, c.y, c.z - 0.38), C["light"], 14)
+    rod((c.x, c.y, c.z - 0.45), (c.x, c.y, floor), 0.045, 0.004, C["steel"], 10)
+
+
+def auger(C, c):
+    cyl(0.16, 0.16, 0.13, (c.x, c.y, c.z - 0.11), C["steel"], 20, 0.015)
+    ring(0.165, 0.014, (c.x, c.y, c.z - 0.08), C["dark"])
+    top, tip = c.z - 0.17, 0.25
+    rod((c.x, c.y, top), (c.x, c.y, tip), 0.045, 0.02, C["steel"], 12)
+    turns, n = 4, 48
+    pts = []
+    for i in range(n + 1):
+        t = i / n
+        a, rr = t * turns * math.tau, 0.135 * (1 - t) + 0.02
+        pts.append((c.x + rr * math.cos(a), c.y + rr * math.sin(a), top - 0.04 - (top - tip - 0.08) * t))
+    pipe(pts, 0.022, C["light"])
+
+
+def ex_ore(M, C, level):
+    side = (1.6, 2.1, 2.35, 2.6)[level - 1]
+    plate_base(C, side)
+    if level == 1:
+        x = 0.36
+        box((0.6, 0.74, 0.08), (x, 0, 0.25), C["steel"], 0.02)
+        cyl(0.22, 0.2, 0.16, (x, 0, 0.36), C["dark"], 16)
+        box((0.28, 0.24, 0.42), (x + 0.04, 0.33, 0.5), C["ochre"], 0.04)
+        box((0.28, 0.22, 0.44), (x + 0.04, -0.32, 0.5), C["ochre"], 0.04)
+        box((0.17, 0.02, 0.12), (x, -0.44, 0.6), M["green"], 0.004)
+        for i in range(3):
+            cyl(0.022, 0.022, 0.03, (x - 0.06 + i * 0.06, -0.445, 0.47), C["dark"], 10, 0.003, SIDE)
+        ball(0.028, (x + 0.1, -0.445, 0.38), C["core"])
+        rod((x + 0.16, -0.32, 0.72), (x + 0.16, -0.32, 1.08), 0.012, 0.006, C["dark"])
+        c = boom(C, (x, 0.62), (x - 0.34, 1.62), (x - 0.82, 1.14), 0.0, 0.1)
+        hammer(C, c)
+    elif level == 2:
+        tracks(C, 0.3, 0, 0.22, 1.2, 0.34)
+        upper(C, 0.34, 0, 0.53)
+        c = boom(C, (0.08, 0.82), (-0.38, 1.76), (-0.86, 1.24), 0.06, 0.09)
+        hammer(C, c)
+    elif level == 3:
+        tracks(C, 0.42, 0, 0.22, 1.25, 0.42)
+        upper(C, 0.46, 0, 0.53)
+        for y in (-0.42, 0.36):
+            c = boom(C, (0.2, 0.86), (-0.25, 1.95), (-0.8, 1.42), y, 0.08)
+            auger(C, c)
+        tilt = (0, math.radians(-17), 0)
+        box((1.15, 0.3, 0.07), (-0.5, -0.03, 0.46), C["dark"], 0.015, tilt)
+        for d in (-0.17, 0.17):
+            box((1.15, 0.05, 0.17), (-0.5, -0.03 + d, 0.49), C["ochre"], 0.02, tilt)
+    else:
+        tracks(C, 0.45, 0.05, 0.22, 1.4, 0.46)
+        upper(C, 0.52, 0.05, 0.53)
+        hub = Vector((-0.72, -0.05, 1.0))
+        cyl(0.5, 0.5, 0.17, hub, C["steel"], 32, 0.02, SIDE)
+        ring(0.36, 0.03, hub + Vector((0, -0.095, 0)), C["dark"], SIDE)
+        cyl(0.17, 0.17, 0.27, hub, C["ochre"], 20, 0.02, SIDE)
+        for i in range(8):
+            a = i * math.tau / 8
+            ball(0.028, hub + Vector((math.cos(a) * 0.26, -0.1, math.sin(a) * 0.26)), C["light"])
+        for i in range(14):
+            a = i * math.tau / 14
+            p = hub + Vector((math.cos(a) * 0.48, 0, math.sin(a) * 0.48))
+            q = hub + Vector((math.cos(a + 0.24) * 0.68, 0, math.sin(a + 0.24) * 0.68))
+            rod(p, q, 0.09, 0.012, C["light"], 4)
+        for y in (-0.19, 0.09):
+            rod((0.2, y, 0.95), (hub.x, y, hub.z), 0.09, 0.07, C["ochre"], 4)
+        top = Vector((-0.5, 0.2, 2.68))
+        for dy in (-0.13, 0.13):
+            foot = Vector((0.3, 0.2 + dy, 1.05))
+            head = top + Vector((0, dy * 0.4, 0))
+            rod(foot, head, 0.038, 0.03, C["ochre"], 6)
+            rod(foot + Vector((0.2, 0, 0)), head + Vector((0.12, 0, 0)), 0.03, 0.025, C["ochre"], 6)
+            for i in range(6):
+                rod(foot.lerp(head, i / 6), (foot + Vector((0.2, 0, 0))).lerp(head + Vector((0.12, 0, 0)), (i + 0.7) / 6), 0.014, 0.014, C["ochre"], 4)
+        cyl(0.11, 0.11, 0.1, top + Vector((0.04, 0, 0)), C["steel"], 18, 0.01, SIDE)
+        rod(top + Vector((-0.07, 0, 0)), (top.x - 0.07, top.y, 1.92), 0.008, 0.008, C["dark"])
+        box((0.11, 0.1, 0.15), (top.x - 0.07, top.y, 1.84), C["yellow"], 0.03)
+        ring(0.06, 0.016, (top.x - 0.07, top.y, 1.71), C["steel"], SIDE)
+        rod(top, (0.95, 0.2, 1.1), 0.008, 0.008, C["dark"])
+        box((0.34, 0.5, 0.3), (0.92, 0.12, 1.22), C["ochre"], 0.05)
+    random.seed(level)
+    for i in range(12 + level * 3):
+        ball(random.uniform(0.035, 0.08), (random.uniform(-side / 2 + 0.15, -0.35), random.uniform(-side / 2 + 0.15, -0.15), 0.23), C["dark"], scale=(1, 1, 0.7))
+
+
+def biodome(M, C, x, y, z, r):
+    """Cúpula de vidro com plantas, anel amarelo e base escura."""
+    cyl(r * 1.1, r * 1.1, r * 0.3, (x, y, z + r * 0.15), C["dark"], 28)
+    cyl(r * 1.04, r * 1.04, r * 0.36, (x, y, z + r * 0.46), C["ochre"], 28)
+    for a, q in around(6, r * 1.09, z + r * 0.3, 0.5):
+        box((r * 0.16, r * 0.24, r * 0.6), (x + q[0], y + q[1], q[2]), C["ochre" if r > 0.5 else "steel"], r * 0.04, (0, 0, a))
+    c = z + r * 0.66
+    ring(r * 1.02, r * 0.035, (x, y, c), C["steel"])
+    random.seed(int((x + 3) * 100 + (y + 3) * 10))
+    for i in range(int(20 + 60 * r)):
+        a, d = random.uniform(0, math.tau), math.sqrt(random.random()) * 0.74 * r
+        p = (x + math.cos(a) * d, y + math.sin(a) * d, c + random.uniform(0.06, 0.46) * r)
+        ball(random.uniform(0.1, 0.17) * r, p, C["sprout"] if i % 3 else C["leaf"], scale=(1, 0.8, 0.55))
+    ball(r, (x, y, c), C["glass"])
+    for i in range(4):
+        ring(r * 1.005, r * 0.022, (x, y, c), C["white"], (math.pi / 2, 0, i * math.pi / 4 + 0.2))
+    ring(r * 0.72, r * 0.022, (x, y, c + r * 0.7), C["white"])
+    cyl(r * 0.24, r * 0.2, r * 0.1, (x, y, c + r * 1.0), C["ochre"], 18)
+    cyl(r * 0.07, r * 0.07, r * 0.12, (x, y, c + r * 1.09), C["steel"], 10)
+
+
+def silo(C, x, y, z, r, h, window=False):
+    cyl(r, r, h, (x, y, z + h / 2), C["light"], 20)
+    cyl(r * 1.07, r * 1.07, h * 0.22, (x, y, z + h * 0.62), C["ochre"], 20)
+    for k in (0.05, 0.4, 0.97):
+        cyl(r * 1.1, r * 1.1, 0.05, (x, y, z + h * k), C["dark"], 20, 0.01)
+    ball(r, (x, y, z + h), C["steel"], scale=(1, 1, 0.55))
+    if window:
+        box((r * 0.55, 0.03, h * 0.45), (x, y - r - 0.005, z + h * 0.45), C["cyan"], 0.02)
+
+
+def elbow(C, pts, r=0.05):
+    hose(C, pts, r)
+    for p in (pts[0], pts[-1]):
+        ball(r * 1.5, p, C["ochre"])
+
+
+def ex_biomass(M, C, level):
+    side = (1.6, 2.0, 2.35, 2.6)[level - 1]
+    plate_base(C, side)
+    if level == 1:
+        biodome(M, C, 0, 0.02, 0.2, 0.62)
+        box((0.42, 0.2, 0.38), (0, -0.67, 0.42), C["ochre"], 0.05)
+        box((0.24, 0.03, 0.25), (0, -0.78, 0.38), C["steel"], 0.02)
+        box((0.22, 0.02, 0.035), (0, -0.78, 0.55), M["green"], 0.004)
+        elbow(C, [(0.3, -0.66, 0.24), (0.3, -0.68, 0.45), (0.3, -0.55, 0.5)], 0.035)
+    elif level == 2:
+        biodome(M, C, 0, 0.08, 0.22, 0.66)
+        for sx in (-1, 1):
+            elbow(C, [(sx * 0.82, -0.3, 0.24), (sx * 0.84, -0.28, 0.6), (sx * 0.64, -0.14, 0.66)], 0.08)
+            cyl(0.09, 0.07, 0.2, (sx * 0.42, -0.76, 0.3), C["ochre"], 16)
+        box((0.34, 0.28, 0.1), (0, -0.76, 0.28), C["steel"], 0.02)
+        box((0.34, 0.3, 0.22), (0, -0.76, 0.5), C["ochre"], 0.02, top=1.35)
+        for i in range(14):
+            ball(0.05, (random.uniform(-0.13, 0.13), -0.76 + random.uniform(-0.1, 0.1), 0.63), C["sprout"])
+        a, b, c = (0.84, 0.05, 0.3), (0.95, -0.1, 1.05), (0.6, -0.42, 1.3)
+        rod(a, b, 0.08, 0.065, C["ochre"], 4)
+        rod(b, c, 0.06, 0.045, C["ochre"], 4)
+        for q in (a, b, c):
+            ball(0.075, q, C["dark"])
+        for d in (-0.06, 0.06):
+            rod(c, (c[0] - 0.1 + d, c[1], c[2] - 0.16), 0.025, 0.008, C["steel"], 6)
+        rod((0.12, 0.1, 1.55), (0.12, 0.1, 1.9), 0.012, 0.006, C["dark"])
+    elif level == 3:
+        biodome(M, C, 0, 0.2, 0.22, 0.68)
+        for x, y in ((-0.72, -0.55), (0.72, -0.55), (-0.82, 0.5)):
+            biodome(M, C, x, y, 0.22, 0.34)
+            elbow(C, [(x, y, 0.86), (x * 0.82, y * 0.8, 1.04), (x * 0.55, y * 0.5 + 0.1, 0.98)], 0.045)
+        box((0.4, 0.26, 0.42), (0, -0.82, 0.44), C["ochre"], 0.05)
+        louver(C, 0, -0.96, 0.4, 0.22, 0.22)
+        box((0.18, 0.02, 0.04), (0, -0.955, 0.59), C["cyan"], 0.004)
+        silo(C, 0.9, 0.35, 0.22, 0.17, 0.72, True)
+        elbow(C, [(0.9, 0.35, 1.04), (0.72, 0.3, 1.14), (0.5, 0.25, 0.98)], 0.045)
+    else:
+        cyl(0.58, 0.58, 0.74, (0, 0.2, 0.62), C["dark"], 8, 0.04, (0, 0, math.pi / 8))
+        for a, q in around(8, 0.6, 0.64, math.pi / 8):
+            box((0.09, 0.09, 0.8), (q[0], q[1] + 0.2, q[2]), C["steel"], 0.02, (0, 0, a))
+        cyl(0.72, 0.72, 0.07, (0, 0.2, 1.02), C["steel"], 8, 0.015, (0, 0, math.pi / 8))
+        ring(0.72, 0.014, (0, 0.2, 1.2), C["ochre"])
+        for a, q in around(16, 0.72, 1.11):
+            rod((q[0], q[1] + 0.2, 1.04), (q[0], q[1] + 0.2, 1.2), 0.012, 0.012, C["ochre"], 6)
+        cyl(0.56, 0.56, 0.5, (0, 0.2, 1.3), C["ochre"], 24)
+        louver(C, 0, -0.37, 1.3, 0.22, 0.4)
+        biodome(M, C, 0, 0.2, 1.35, 0.52)
+        for x in (-0.76, 0.76):
+            biodome(M, C, x, -0.68, 0.22, 0.32)
+        box((0.44, 0.3, 0.44), (0, -0.92, 0.45), C["ochre"], 0.05)
+        louver(C, 0, -1.08, 0.38, 0.26, 0.24)
+        stripes(C, 0, -1.085, 0.6, 0.34, 0.06)
+        silo(C, -0.9, 0.16, 0.22, 0.19, 1.12)
+        silo(C, 0.92, 0.12, 0.22, 0.19, 1.05, True)
+        for x in (-0.9, 0.92):
+            elbow(C, [(x, 0.14, 1.55), (x * 0.82, 0.16, 1.82), (x * 0.55, 0.2, 1.7)], 0.05)
+        for z in (0.35, 1.3):
+            elbow(C, [(0.5, -0.2, z), (0.72, -0.28, z - 0.05), (0.75, -0.3, 0.26)], 0.045)
+        for z in (0.3, 0.42, 0.54, 0.66, 0.78, 0.9, 1.02):
+            box((0.16, 0.02, 0.018), (-0.9, -0.05, z), C["ochre"], 0.003)
+
+
+def smokestack(C, x, y, z, h, r=0.12, bands=False):
+    cyl(r * 1.35, r * 1.1, 0.1, (x, y, z + 0.05), C["steel"], 20)
+    cyl(r, r * 0.88, h, (x, y, z + h / 2), C["light"], 20)
+    if bands:
+        for k in (0.14, 0.5):
+            cyl(r * 1.03, r * 1.01, h * 0.15, (x, y, z + h * k), C["ochre"], 20, 0.006)
+    cyl(r * 1.12, r * 1.12, 0.1, (x, y, z + h), C["steel"], 20)
+    cyl(r * 0.75, r * 0.75, 0.02, (x, y, z + h + 0.052), C["dark"], 16, 0.002)
+
+
+def bushing(C, x, y, z):
+    rod((x, y, z), (x, y, z + 0.26), 0.02, 0.012, C["light"], 8)
+    for i in range(4):
+        cyl(0.052 - i * 0.005, 0.038 - i * 0.004, 0.035, (x, y, z + 0.04 + i * 0.055), C["copper"], 12, 0.006)
+
+
+def transformer(C, x, y, z=0.2):
+    box((0.42, 0.26, 0.32), (x, y, z + 0.16), C["steel"], 0.025)
+    for i in range(6):
+        box((0.028, 0.05, 0.24), (x - 0.15 + i * 0.06, y - 0.15, z + 0.15), C["light"], 0.006)
+    for d in (-0.13, 0, 0.13):
+        bushing(C, x + d, y, z + 0.32)
+
+
+def coil(C, x, y, z, r, length):
+    """Turbina deitada em X com bobinas acesas."""
+    cyl(r * 0.82, r * 0.82, length, (x, y, z), C["core"], 24, 0.01, LAY)
+    for i in range(int(length / 0.055)):
+        ring(r * 0.83, 0.012, (x - length / 2 + 0.04 + i * 0.055, y, z), C["ochre"], LAY)
+    for d in (-0.5, -0.18, 0.18, 0.5):
+        cyl(r, r, 0.07 if abs(d) > 0.3 else 0.035, (x + d * length, y, z), C["steel"], 28, 0.012, LAY)
+    cyl(r * 0.45, r * 0.45, 0.14, (x - length / 2 - 0.09, y, z), C["light"], 18, 0.012, LAY)
+    box((length * 0.9, r * 1.3, 0.14), (x, y, z - r), C["dark"], 0.02)
+
+
+def cooling_tower(C, x, y, z):
+    cyl(0.4, 0.4, 0.14, (x, y, z + 0.07), C["dark"], 28)
+    for a, q in around(14, 0.37, z):
+        rod((x + q[0], y + q[1], z), (x + math.cos(a + 0.28) * 0.36, y + math.sin(a + 0.28) * 0.36, z + 0.22), 0.016, 0.016, C["steel"], 6)
+    cyl(0.39, 0.25, 0.62, (x, y, z + 0.5), C["concrete"], 28)
+    cyl(0.25, 0.3, 0.32, (x, y, z + 0.95), C["concrete"], 28)
+    cyl(0.266, 0.29, 0.13, (x, y, z + 0.93), C["ochre"], 28, 0.004)
+    ring(0.3, 0.022, (x, y, z + 1.11), C["concrete"])
+    cyl(0.25, 0.25, 0.01, (x, y, z + 1.115), C["dark"], 24, 0.001)
+
+
+def ex_generator(M, C, level):
+    side = (1.6, 2.05, 2.4, 2.65)[level - 1]
+    plate_base(C, side)
+    if level == 1:
+        turn = (0, 0, math.pi / 8)
+        cyl(0.6, 0.6, 0.6, (0, 0.05, 0.5), C["ochre"], 8, 0.035, turn)
+        cyl(0.63, 0.57, 0.14, (0, 0.05, 0.86), C["steel"], 8, 0.02, turn)
+        box((0.46, 0.46, 0.1), (0, 0.08, 0.97), C["light"], 0.04)
+        smokestack(C, 0.0, 0.08, 1.0, 0.82, 0.14)
+        box((0.24, 0.22, 0.2), (0.26, 0.2, 1.1), C["light"], 0.025)
+        box((0.32, 0.06, 0.34), (-0.02, -0.57, 0.46), C["steel"], 0.03)
+        box((0.22, 0.03, 0.22), (-0.02, -0.61, 0.48), C["pane"], 0.015)
+        louver(C, 0.62 * 0.0 - 0.34, -0.5, 0.62, 0.13, 0.2)
+        box((0.03, 0.2, 0.07), (0.56, -0.08, 0.62), C["core"], 0.006)
+        box((0.04, 0.24, 0.3), (0.56, 0.1, 0.4), C["steel"], 0.02)
+        transformer(C, 0.45, -0.55)
+        elbow(C, [(-0.5, -0.12, 0.62), (-0.72, -0.14, 0.55), (-0.68, -0.14, 0.24)], 0.05)
+    elif level == 2:
+        box((0.86, 0.78, 0.68), (-0.34, 0.2, 0.54), C["ochre"], 0.05)
+        box((0.94, 0.86, 0.1), (-0.34, 0.2, 0.92), C["steel"], 0.02)
+        for x in (-0.56, -0.12):
+            box((0.3, 0.3, 0.1), (x, 0.22, 1.01), C["light"], 0.02)
+            smokestack(C, x, 0.22, 1.05, 0.74, 0.11, True)
+        box((0.4, 0.05, 0.46), (-0.48, -0.2, 0.43), C["steel"], 0.02)
+        for i in range(7):
+            box((0.32, 0.03, 0.022), (-0.48, -0.235, 0.27 + i * 0.05), C["light"], 0.003)
+        ty, tz = -0.3, 0.6
+        cyl(0.34, 0.34, 0.6, (0.46, ty, tz), C["ochre"], 28, 0.02, LAY)
+        for i in range(3):
+            cyl(0.39, 0.39, 0.07, (0.22 + i * 0.22, ty, tz), C["steel"], 28, 0.015, LAY)
+        cyl(0.26, 0.26, 0.04, (0.78, ty, tz), C["dark"], 24, 0.005, LAY)
+        cyl(0.09, 0.09, 0.09, (0.8, ty, tz), C["light"], 16, 0.01, LAY)
+        box((0.6, 0.44, 0.12), (0.46, ty, 0.27), C["dark"], 0.02)
+        transformer(C, -0.45, -0.72)
+        elbow(C, [(-0.2, -0.22, 0.75), (0.05, -0.34, 0.86), (0.2, -0.34, 0.8)], 0.035)
+    elif level == 3:
+        box((1.4, 0.46, 0.8), (-0.12, 0.62, 0.6), C["ochre"], 0.04)
+        box((1.48, 0.52, 0.09), (-0.12, 0.62, 1.04), C["steel"], 0.02)
+        for x in (-0.6, -0.12, 0.36):
+            box((0.3, 0.3, 0.12), (x, 0.62, 1.14), C["light"], 0.025)
+            cyl(0.11, 0.1, 0.56, (x, 0.62, 1.46), C["core"], 20)
+            for z in (1.2, 1.72):
+                cyl(0.13, 0.13, 0.07, (x, 0.62, z), C["ochre"], 20)
+            cyl(0.11, 0.11, 0.14, (x, 0.62, 1.82), C["steel"], 20)
+            cyl(0.075, 0.075, 0.02, (x, 0.62, 1.9), C["dark"], 14, 0.002)
+        coil(C, -0.2, -0.42, 0.66, 0.34, 0.95)
+        for i in range(5):
+            x = -0.52 + i * 0.17
+            hose(C, [(x, -0.72, 0.56), (x, -0.86, 0.48), (x, -0.88, 0.22)], 0.04, "ochre" if i % 2 == 0 else "steel")
+        box((0.4, 0.56, 0.62), (0.75, -0.35, 0.5), C["steel"], 0.04)
+        box((0.22, 0.03, 0.06), (0.75, -0.64, 0.55), C["core"], 0.006)
+        for y in (-0.45, -0.18):
+            bushing(C, 0.75, y, 0.81)
+        hose(C, [(0.6, 0.62, 0.85), (0.86, 0.45, 0.95), (0.84, 0.0, 0.7)], 0.055, "ochre")
+    else:
+        h = side / 2
+        cooling_tower(C, -0.86, 0.1, 0.2)
+        cooling_tower(C, 0.12, 0.88, 0.2)
+        cy = -0.05
+        cyl(0.66, 0.6, 0.18, (0, cy, 0.29), C["dark"], 8, 0.03, (0, 0, math.pi / 8))
+        cyl(0.42, 0.42, 0.1, (0, cy, 0.43), C["steel"], 24)
+        cyl(0.33, 0.33, 0.9, (0, cy, 0.92), C["core"], 28)
+        for i in range(6):
+            a = i * math.tau / 6 + 0.35
+            box((0.09, 0.09, 0.98), (math.cos(a) * 0.37, cy + math.sin(a) * 0.37, 0.93), C["ochre"], 0.02, (0, 0, a))
+        cyl(0.5, 0.5, 0.17, (0, cy, 1.46), C["steel"], 8, 0.03, (0, 0, math.pi / 8))
+        cyl(0.26, 0.26, 0.08, (0, cy, 1.57), C["ochre"], 24)
+        cyl(0.16, 0.16, 0.4, (0, cy, 1.8), C["core"], 20)
+        for i in range(4):
+            a = i * math.pi / 2 + math.pi / 4
+            box((0.05, 0.05, 0.42), (math.cos(a) * 0.17, cy + math.sin(a) * 0.17, 1.8), C["steel"], 0.01)
+        cyl(0.21, 0.21, 0.1, (0, cy, 2.03), C["steel"], 20)
+        cyl(0.11, 0.11, 0.02, (0, cy, 2.09), C["core"], 16, 0.002)
+        for x in (-0.55, 0.55):
+            hose(C, [(x, -0.02, 0.3), (x, -0.02, 1.35), (x * 0.82, -0.04, 1.6), (x * 0.5, -0.05, 1.52)], 0.065, "light")
+        transformer(C, -0.72, -0.78)
+        transformer(C, 0.72, -0.78)
+        hose(C, [(0, -0.5, 0.75), (0, -0.82, 0.68), (0, -0.88, 0.22)], 0.09, "light")
+        for i in range(-7, 8):
+            x = i * 0.16
+            rod((x, -h + 0.05, 0.2), (x, -h + 0.05, 0.36), 0.012, 0.012, C["yellow"], 6)
+        rod((-1.12, -h + 0.05, 0.36), (1.12, -h + 0.05, 0.36), 0.014, 0.014, C["yellow"], 6)
+
+
+EX = {"ore": ex_ore, "biomass": ex_biomass, "generator": ex_generator}
+
+
+def ex_build(kind, level):
+    M, C = ex_materials()
+    EX[kind](M, C, level)
+    outlines(1.5)
+
+
 # --- Fontes de orbes -------------------------------------------------------------
 def rock(loc, size, m, seed):
     bm = bmesh.new()
@@ -2328,6 +2732,11 @@ def run(args):
                     name = "tw_%s%d_%s" % (kind, level, view)
                     if wanted(name):
                         sprite(name, lambda M: tw_tower(kind, level, view), shadow=0)
+    if "ex" in args:  # prévia dos novos prédios de produção
+        for kind in EX:
+            for level in (1, 2, 3, 4):
+                if wanted("ex_%s%d" % (kind, level)):
+                    sprite("ex_%s%d" % (kind, level), lambda M: ex_build(kind, level), shadow=0)
     if "tw_game" in args:  # sprites usados no jogo; pula os que já existem
         for kind, type_id in (("flame", "flamethrower"), ("missile", "missile_launcher"), ("laser", "laser")):
             for level in (1, 2, 3, 4):
