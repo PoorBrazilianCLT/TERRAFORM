@@ -11,7 +11,9 @@ EFFECTS = {
     "build": ("ratchet", "ui"), "build_done": ("success", "ui"), "upgrade": ("scan", "ui"),
     "power_off": ("shutdown", "ui"), "power_on": ("machine", "ui"), "demolish": ("explosion-small", "ui"),
     "send": ("access-granted", "ui"),
+    "select": ("confirm", "ui"), "locked": ("deny", "ui"),
 }
+LOOPS = ("music", "planets")  # trilhas em laço: partida e seleção de planeta
 PIECES = ("alarm", "medal_1", "medal_2", "medal_3", "defeat")  # vinhetas: tocam uma vez
 
 
@@ -22,7 +24,7 @@ def wav(source, name):
 
 def main(scripts):
     with tempfile.TemporaryDirectory() as tmp:
-        for name in ("music",) + PIECES:
+        for name in LOOPS + PIECES:
             out = os.path.join(tmp, name + ".ogg")
             command = [sys.executable, os.path.join(scripts, "render_music.py"), tmp,
                        os.path.join(HERE, "songs", name + ".py"), "--soundfont", "MuseScore_General.sf2", "-o", out]

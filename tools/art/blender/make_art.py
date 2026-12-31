@@ -20,7 +20,7 @@ def reset():
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     prefs = bpy.context.preferences.addons["cycles"].preferences
-    for kind in ("OPTIX", "CUDA", "HIP", "ONEAPI"):
+    for kind in () if os.environ.get("ART_CPU") else ("OPTIX", "CUDA", "HIP", "ONEAPI"):
         try:
             prefs.compute_device_type = kind
         except TypeError:
@@ -2224,16 +2224,73 @@ def ore_node(M):
         crystal(p, 0.22, 0.05, (math.cos(a), math.sin(a), 0), M["ice"])
 
 
-def bio_node(M):
-    """Esfera de vidro branco em pedestal (imagem de referência)."""
-    plinth(M, 1.7)
-    cyl(0.56, 0.44, 0.24, (0, 0, 0.36), M["dark"], 24)
-    ring(0.45, 0.04, (0, 0, 0.5), M["hull"])
-    cyl(0.3, 0.36, 0.1, (0, 0, 0.53), M["hull"], 24)
-    ball(0.58, (0, 0, 1.08), M["pearl"])
-    for i in range(2):
-        ring(0.585, 0.008, (0, 0, 1.08), M["hull"], (math.pi / 2, 0, i * math.pi / 2 + 0.4))
-    ball(0.16, (0, 0, 1.08), M["spark"])
+def vent(M):
+    """Ponto de biomassa/energia: fenda geotérmica entre rochas com vegetação (referencias/fases)."""
+    random.seed(61)
+    stone = mat("vrock", (0.62, 0.58, 0.52), 0.0, 0.85, "Rock058", 0.9)
+    moss = mat("vmoss", (0.75, 1.25, 0.22), 0.0, 0.95, "Moss002", 1.8)
+    soil = mat("vsoil", (0.20, 0.13, 0.08), 0.0, 0.95, "Rock058", 0.8)
+    root = mat("vroot", (0.16, 0.09, 0.04), 0.0, 0.9, "Bark012", 2.0)
+    greens = [mat("vg%d" % i, c, 0.0, 0.55) for i, c in enumerate(((0.10, 0.34, 0.03), (0.25, 0.50, 0.07)))]
+    along = Vector((1, -1, 0)).normalized()  # eixo da fenda: desce na tela, em direção à câmera
+    across = Vector((1, 1, 0)).normalized()
+    at = lambda a, c, z=0.0: along * a + across * c + Vector((0, 0, z))
+    def block(p, r, m, seed):  # pedra facetada, um pouco alta como um bloco partido
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=2, radius=r)
+        for q in bm.verts:
+            q.co *= 1.0 + 0.45 * noise.noise(q.co.normalized() * 1.7 + Vector((seed * 5.0, 0, 0)))
+            q.co.z *= 0.9
+        obj(bm, m, p, (0, 0, seed * 1.3), 0.02)
+
+    box((1.85, 1.85, 0.2), (0, 0, 0.1), soil, 0.05)
+    for side in (-1, 1):  # tapete de musgo nas duas margens
+        for i in range(34):
+            a, c = random.uniform(-0.85, 0.85), side * random.uniform(0.2, 0.9)
+            p = at(a, c, 0.19)
+            if max(abs(p.x), abs(p.y)) < 0.84:
+                rock(p, random.uniform(0.09, 0.17), moss, i + 60)
+    for i in range(34):  # veio de lava, estreito e irregular
+        a = -0.6 + i * 0.046
+        ball(0.07 - i * 0.001, at(a, 0.018 * math.sin(i * 0.8), 0.19), M["warm" if i % 3 else "core"], scale=(1, 1, 0.6))
+    for side in (-1, 1):
+        # (posição na fenda, afastamento, altura, raio): paredes altas atrás, baixas na frente
+        for i, (a, c, z, r) in enumerate(((-0.72, 0.30, 0.55, 0.36), (-0.34, 0.36, 0.62, 0.40), (0.04, 0.42, 0.42, 0.36),
+                                          (0.40, 0.46, 0.32, 0.28), (-0.56, 0.66, 0.34, 0.34), (-0.12, 0.72, 0.28, 0.30),
+                                          (0.66, 0.50, 0.24, 0.18), (-0.50, 0.30, 0.98, 0.24))):
+            p = at(a, c * side, z)
+            block(p, r, stone, i * 3 + side)
+            if i not in (3, 6):
+                rock(p + Vector((0, 0, r * 0.72)), r * 0.58, moss, i + 20 + side)
+        for i, (a, c, z) in enumerate(((0.30, 0.20, 0.30), (-0.16, 0.17, 0.42))):  # faces aquecidas
+            ball(0.055, at(a, c * side, z), M["core"], scale=(1, 1, 2.6))
+        pipe([at(-0.3, 0.42 * side, 1.02), at(0.05, 0.62 * side, 0.72), at(0.16, 0.74 * side, 0.22)], 0.035, root)
+    for i, p in enumerate((at(0.55, -0.66, 0.22), at(0.7, 0.34, 0.22), at(0.84, -0.2, 0.22), at(0.3, 0.8, 0.22))):
+        block(p, 0.09 + 0.02 * (i % 2), stone, i + 40)
+
+    def fern(origin, size, tone, fronds):
+        bm = bmesh.new()
+        for f in range(fronds):
+            a = f * math.tau / fronds + random.uniform(-0.3, 0.3)
+            d = Vector((math.cos(a), math.sin(a), 0))
+            for k in range(1, 12):
+                t = k / 11
+                c = d * size * t + Vector((0, 0, size * (1.3 * t - 1.0 * t * t)))
+                for turn in (-1, 1):
+                    side = Vector((-d.y, d.x, 0)) * turn
+                    leaf(bm, c, side + d * 0.6, size * 0.36 * (1.0 - 0.65 * t), size * 0.11, 0)
+        obj(bm, greens[tone], origin)
+
+    fern(at(-0.66, -0.48, 1.0), 0.62, 0, 7)
+    fern(at(-0.70, 0.52, 0.92), 0.50, 1, 6)
+    fern(at(-0.15, -0.74, 0.62), 0.44, 1, 6)
+    fern(at(0.08, 0.76, 0.55), 0.46, 0, 7)
+    fern(at(0.50, -0.52, 0.48), 0.34, 0, 6)
+    fern(at(0.62, 0.62, 0.26), 0.30, 1, 6)
+    for i in range(70):  # capim rasteiro nas bordas da base
+        x, y = random.uniform(-0.88, 0.88), random.uniform(-0.88, 0.88)
+        if max(abs(x), abs(y)) > 0.6:
+            ball(random.uniform(0.04, 0.09), (x, y, 0.2), greens[i % 2], scale=(1, 1, 0.5))
 
 
 # --- Criaturas ------------------------------------------------------------------
@@ -2547,7 +2604,7 @@ PREVIEW = "preview" in sys.argv
 WORLD = (4608.0, 2592.0)
 WORLD_PPU = PPU * 0.5
 TILES = (3, 2)
-TILE_PX = (2058, 1736)
+TILE_PX = (3087, 2604)
 
 
 class Route:
@@ -3079,7 +3136,7 @@ def run(args):
                     sprite(name, lambda M: mg_part(level, part), shadow=0)
     if "props" in args:
         sprite("prop_ore_node", ore_node, (230, 260), 200, 1.15)
-        sprite("prop_bio_node", bio_node, (230, 260), 200, 1.15)
+        sprite("prop_vent_node", vent, (230, 260), 200, 1.15)
     if "creatures" in args:
         creatures(wanted)
     if "terrain" in args:

@@ -482,9 +482,13 @@ func _draw() -> void:
 			SpriteBook.glow(self, center, Vector2(105, 56), Color(ConstructionArt.COLOR_ORE, 0.28 + 0.1 * sin(_time * 2.0 + i)))
 			SpriteBook.draw(self, "prop_ore_node", center, 1.25)
 		else:
-			SpriteBook.glow(self, center, Vector2(100, 52), Color(0.8, 0.95, 1.0, 0.18))
-			SpriteBook.draw(self, "prop_bio_node", center, 1.25)
-			SpriteBook.glow(self, center + Vector2(0, -52.0), Vector2(40, 40), Color(0.85, 0.95, 1.0, 0.3 + bob * 0.03))
+			SpriteBook.glow(self, center, Vector2(100, 52), Color(1.0, 0.6, 0.2, 0.2))
+			SpriteBook.draw(self, "prop_vent_node", center, 1.25)
+			SpriteBook.glow(self, center + Vector2(0, -20.0), Vector2(30, 46), Color(1.0, 0.65, 0.2, 0.28 + bob * 0.025))
+			for k in 5:  # fumaça que sobe, abre e some
+				var t := fposmod(_time * 0.22 + k * 0.2 + i * 0.13, 1.0)
+				var puff := 9.0 + 17.0 * t
+				SpriteBook.glow(self, center + Vector2(14.0 * t + sin(t * 6.0 + k) * 4.0, -40.0 - 62.0 * t), Vector2(puff, puff), Color(0.86, 0.88, 0.90, 0.5 * sin(PI * t)))
 
 	# Instalações, de trás para a frente, para as da frente cobrirem as de trás.
 	var ordered := manager.installations.duplicate()

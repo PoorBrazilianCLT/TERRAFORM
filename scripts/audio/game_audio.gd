@@ -4,7 +4,7 @@ class_name GameAudio
 extends Node
 
 const SOUNDS: PackedStringArray = ["build", "build_done", "upgrade", "power_off", "power_on", "demolish",
-	"alarm", "send", "medal_1", "medal_2", "medal_3", "defeat"]
+	"alarm", "send", "medal_1", "medal_2", "medal_3", "defeat", "select", "locked"]
 const MUSIC_DB := -12.0
 const EFFECT_DB := -3.0
 const VOICES := 6
@@ -13,6 +13,8 @@ const VOICES := 6
 static var save_path := "user://audio.cfg"
 
 var music: AudioStreamPlayer
+## Trilha em art/audio; definir antes de entrar na árvore.
+var music_track := "music"
 var music_on := true
 var effects_on := true
 ## Último efeito pedido (usado nos testes).
@@ -34,7 +36,7 @@ func _ready() -> void:
 		_voices.append(voice)
 	music = AudioStreamPlayer.new()
 	music.volume_db = MUSIC_DB
-	var stream := load("res://art/audio/music.wav") as AudioStreamWAV
+	var stream := load("res://art/audio/%s.wav" % music_track) as AudioStreamWAV
 	if stream != null:
 		stream = stream.duplicate()
 		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
