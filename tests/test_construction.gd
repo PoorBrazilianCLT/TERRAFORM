@@ -21,9 +21,25 @@ func _initialize() -> void:
 	_test_signals_and_progress()
 	_test_simultaneous_progress()
 	_test_feedback_panel()
+	_test_tower_aim()
 
 	print("Verificações: %d | Falhas: %d" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
+
+
+## No disparo a arma fica a no máximo meio passo do alvo; um cano por rajada em cada nível.
+func _test_tower_aim() -> void:
+	var layer: Node = load("res://scripts/construction/construction_layer.gd").new()
+	var inst := Installation.new()
+	var center := ConstructionArt.center_of(inst.footprint)
+	for i in 24:
+		var angle := i * TAU / 24.0
+		layer.snap_tower(inst, center + Vector2.from_angle(angle) * 6.0)
+		var drawn: float = layer.tower_direction(inst.id) * TAU / ConstructionArt.TURRET_DIRECTIONS
+		_check(absf(angle_difference(drawn, angle)) <= PI / ConstructionArt.TURRET_DIRECTIONS + 0.001, "arma alinhada ao alvo %d" % i)
+	for level in range(1, 5):
+		_check(ConstructionArt.muzzles("machine_gun", level).size() == [1, 2, 4, 2][level - 1], "canos do N%d" % level)
+	layer.free()
 
 
 func _check(condition: bool, label: String) -> void:

@@ -52,7 +52,7 @@ func _on_tower_fired(inst: Installation, data: TowerData, targets: Array[Creatur
 	if not targets.is_empty():
 		# A arma precisa estar virada para quem leva o tiro.
 		var aimed := manager.target_of(inst.id)
-		_construction.snap_tower(inst, _creatures.manager.grid_position(aimed if aimed != null else targets[0]))
+		_construction.snap_tower(inst, _creatures.manager.grid_position(aimed if aimed in targets else targets[0]))
 		_construction.kick_tower(inst)
 	if data.kind == "missile":
 		return
