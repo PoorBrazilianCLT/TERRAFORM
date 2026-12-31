@@ -124,7 +124,8 @@ static func turret_frame(angle: float) -> int:
 
 
 ## Construções que já têm uma aparência por nível.
-const LEVELED_TYPES: PackedStringArray = ["ore_extractor", "biomass_producer", "generator", "machine_gun"]
+const LEVELED_TYPES: PackedStringArray = ["ore_extractor", "biomass_producer", "generator",
+	"machine_gun", "laser", "flamethrower", "missile_launcher"]
 
 
 static func building_sprite(type_id: String, level := 1) -> String:
@@ -139,21 +140,39 @@ static func turret_sprite(type_id: String, direction: int, level := 1) -> String
 	return "turret_%s_%d" % [type_id, direction]
 
 
-## Pontas dos canos da metralhadora do N1 ao N4, em unidades do modelo: (alcance, lado, altura).
-const MACHINE_GUN_MUZZLES: Array = [
-	[Vector3(1.47, 0.0, 1.22)],
-	[Vector3(1.42, -0.17, 1.32), Vector3(1.42, 0.17, 1.32)],
-	[Vector3(1.62, -0.175, 1.58), Vector3(1.62, 0.175, 1.58), Vector3(1.62, -0.175, 1.24), Vector3(1.62, 0.175, 1.24)],
-	[Vector3(1.58, -0.44, 1.46), Vector3(1.58, 0.44, 1.46)],
-]
+## Pontas dos canos do N1 ao N4, em unidades do modelo: (alcance, lado, altura). Vêm do make_art.py.
+const MUZZLES := {
+	"machine_gun": [
+		[Vector3(1.47, 0.0, 1.22)],
+		[Vector3(1.42, -0.17, 1.32), Vector3(1.42, 0.17, 1.32)],
+		[Vector3(1.62, -0.175, 1.58), Vector3(1.62, 0.175, 1.58), Vector3(1.62, -0.175, 1.24), Vector3(1.62, 0.175, 1.24)],
+		[Vector3(1.58, -0.44, 1.46), Vector3(1.58, 0.44, 1.46)],
+	],
+	"flamethrower": [
+		[Vector3(1.2, 0.0, 1.28)],
+		[Vector3(1.42, -0.2, 1.51), Vector3(1.42, 0.2, 1.51)],
+		[Vector3(1.42, -0.2, 1.59), Vector3(1.42, 0.2, 1.59)],
+		[Vector3(1.52, -0.22, 1.59), Vector3(1.52, 0.22, 1.59)],
+	],
+	"missile_launcher": [
+		[Vector3(0.7, 0.0, 1.44)],
+		[Vector3(0.68, 0.0, 1.59)],
+		[Vector3(0.71, -0.47, 1.6), Vector3(0.71, 0.47, 1.6)],
+		[Vector3(0.7, -0.54, 1.61), Vector3(0.7, 0.54, 1.61)],
+	],
+	"laser": [
+		[Vector3(0.78, 0.0, 1.3)],
+		[Vector3(1.07, 0.0, 1.58)],
+		[Vector3(1.14, 0.0, 1.66)],
+		[Vector3(1.52, 0.0, 1.7)],
+	],
+}
 ## Um bloco da grade é um pouco menor que uma unidade do modelo desenhado.
 const GRID_PER_UNIT := BUILDING_SCALE
 
 
 static func muzzles(type_id: String, level := 1) -> Array:
-	if type_id == "machine_gun":
-		return MACHINE_GUN_MUZZLES[clampi(level, 1, 4) - 1]
-	return [Vector3(1.55, 0.0, 1.75 if type_id == "laser" else 1.18)]
+	return MUZZLES[type_id][clampi(level, 1, 4) - 1]
 
 
 ## Desenha a construção. time anima os efeitos; direction e recoil valem para torres.

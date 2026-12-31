@@ -2328,6 +2328,14 @@ def run(args):
                     name = "tw_%s%d_%s" % (kind, level, view)
                     if wanted(name):
                         sprite(name, lambda M: tw_tower(kind, level, view), shadow=0)
+    if "tw_game" in args:  # sprites usados no jogo; pula os que já existem
+        for kind, type_id in (("flame", "flamethrower"), ("missile", "missile_launcher"), ("laser", "laser")):
+            for level in (1, 2, 3, 4):
+                jobs = [("building_%s_n%d" % (type_id, level), "base")]
+                jobs += [("turret_%s_n%d_%d" % (type_id, level, d), d) for d in range(32)]
+                for name, part in jobs:
+                    if wanted(name) and not os.path.exists(os.path.join(OUT, name + ".png")):
+                        sprite(name, lambda M: tw_tower(kind, level, part), shadow=0)
     if "mg_game" in args:  # sprites usados no jogo; pula os que já existem (dá para retomar)
         for level in (1, 2, 3, 4):
             jobs = [("building_machine_gun_n%d" % level, "base")]
