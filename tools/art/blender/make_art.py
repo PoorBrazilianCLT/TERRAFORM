@@ -1113,6 +1113,22 @@ def mg_tower(level, view):
     outlines()
 
 
+def mg_part(level, part):
+    """part = "base" ou a direção (0..31) da arma; na arma, a base só esconde o que fica atrás dela."""
+    C = mg_materials()
+    top = mg_base(C, level)
+    if part != "base":
+        hidden = list(bpy.context.scene.collection.objects)
+        for o in hidden:
+            if o.type in ("MESH", "CURVE"):
+                o.is_holdout = True
+        pivot = bpy.data.objects.new("pivot", None)
+        bpy.context.scene.collection.objects.link(pivot)
+        pivot.rotation_euler = (0, 0, -part * math.tau / 32)
+        mg_head(C, level, top, pivot)
+    outlines()
+
+
 # --- Fontes de orbes -------------------------------------------------------------
 def rock(loc, size, m, seed):
     bm = bmesh.new()
@@ -1958,6 +1974,13 @@ def run(args):
             for view in ("game", "side"):
                 if wanted("mg_n%d_%s" % (level, view)):
                     sprite("mg_n%d_%s" % (level, view), lambda M: mg_tower(level, view), shadow=0)
+    if "mg_game" in args:  # sprites usados no jogo; pula os que já existem (dá para retomar)
+        for level in (1, 2, 3, 4):
+            jobs = [("building_machine_gun_n%d" % level, "base")]
+            jobs += [("turret_machine_gun_n%d_%d" % (level, d), d) for d in range(32)]
+            for name, part in jobs:
+                if wanted(name) and not os.path.exists(os.path.join(OUT, name + ".png")):
+                    sprite(name, lambda M: mg_part(level, part), shadow=0)
     if "props" in args:
         sprite("prop_ore_node", ore_node, (230, 260), 200, 1.15)
         sprite("prop_bio_node", bio_node, (230, 260), 200, 1.15)

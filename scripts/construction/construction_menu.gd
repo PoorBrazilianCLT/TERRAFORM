@@ -358,15 +358,15 @@ static func thumbnail(type_id: String, level := 1) -> Texture2D:
 	var tex := AtlasTexture.new()
 	tex.atlas = SpriteBook.texture(ConstructionArt.building_sprite(type_id, level))
 	if ConstructionArt.TOWER_TYPES.has(type_id):
-		tex.atlas = _with_turret(type_id)
+		tex.atlas = _with_turret(type_id, level)
 	tex.region = Rect2(30, 90, 280, 290)
 	return tex
 
 
 ## Base e arma da torre juntas numa só imagem.
-static func _with_turret(type_id: String) -> Texture2D:
-	var image := SpriteBook.texture("building_" + type_id).get_image()
-	var turret := SpriteBook.texture("turret_%s_4" % type_id).get_image()
+static func _with_turret(type_id: String, level := 1) -> Texture2D:
+	var image := SpriteBook.texture(ConstructionArt.building_sprite(type_id, level)).get_image()
+	var turret := SpriteBook.texture(ConstructionArt.turret_sprite(type_id, 4, level)).get_image()
 	for part: Image in [image, turret]:
 		if part.is_compressed():
 			part.decompress()

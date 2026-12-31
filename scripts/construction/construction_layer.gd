@@ -73,10 +73,6 @@ signal batch_queued
 
 
 func _bind_feedback() -> void:
-	# Carrega as direções das torres antes, para não engasgar ao girar.
-	for type_id in ConstructionArt.TOWER_TYPES:
-		for direction in ConstructionArt.TURRET_DIRECTIONS:
-			SpriteBook.texture("turret_%s_%d" % [type_id, direction])
 	var feedback := _feedback()
 	if feedback != null and manager != null:
 		feedback.bind(manager)
@@ -96,7 +92,24 @@ func _process(delta: float) -> void:
 		# Acelera e freia: rápido quando longe, suave ao chegar.
 		_shown[id] = now + clampf(turn * minf(delta * 14.0, 1.0), -delta * TAU * 1.5, delta * TAU * 1.5)
 	manager.advance(delta)
+	_preload_turrets()
 	_refresh()
+
+
+var _preloaded := {}
+
+
+## Carrega as 32 direções quando a torre é colocada (por tipo e nível), para não engasgar ao girar.
+func _preload_turrets() -> void:
+	for inst: Installation in manager.installations:
+		if not ConstructionArt.TOWER_TYPES.has(inst.type_id):
+			continue
+		var key := ConstructionArt.turret_sprite(inst.type_id, 0, inst.level)
+		if _preloaded.has(key):
+			continue
+		_preloaded[key] = true
+		for direction in ConstructionArt.TURRET_DIRECTIONS:
+			SpriteBook.texture(ConstructionArt.turret_sprite(inst.type_id, direction, inst.level))
 
 
 ## Relógio das animações (para na pausa).

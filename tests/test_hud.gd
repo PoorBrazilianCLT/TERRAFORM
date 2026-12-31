@@ -165,6 +165,11 @@ func _test_hud_scene() -> void:
 		for level in range(1, 5):
 			_check(SpriteBook.texture(ConstructionArt.building_sprite(type_id, level)) != null, "falta o sprite de %s N%d" % [type_id, level])
 
+	for level in range(1, 5):
+		for direction in ConstructionArt.TURRET_DIRECTIONS:
+			var path := "res://art/sprites/%s.png" % ConstructionArt.turret_sprite("machine_gun", direction, level)
+			_check(ResourceLoader.exists(path), "falta %s" % path)
+
 	# Avisos vão ao painel inferior esquerdo (mesmo sem trocar de aba).
 	var before := feedback.toast_count()
 	layer.manager.place_on_terrain(Vector2i(16, 0), "laser")

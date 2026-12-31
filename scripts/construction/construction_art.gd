@@ -124,13 +124,29 @@ static func turret_frame(angle: float) -> int:
 
 
 ## Construções que já têm uma aparência por nível.
-const LEVELED_TYPES: PackedStringArray = ["ore_extractor", "biomass_producer", "generator"]
+const LEVELED_TYPES: PackedStringArray = ["ore_extractor", "biomass_producer", "generator", "machine_gun"]
 
 
 static func building_sprite(type_id: String, level := 1) -> String:
 	if LEVELED_TYPES.has(type_id):
 		return "building_%s_n%d" % [type_id, clampi(level, 1, 4)]
 	return "building_" + type_id
+
+
+static func turret_sprite(type_id: String, direction: int, level := 1) -> String:
+	if LEVELED_TYPES.has(type_id):
+		return "turret_%s_n%d_%d" % [type_id, clampi(level, 1, 4), direction]
+	return "turret_%s_%d" % [type_id, direction]
+
+
+## Ponta do cano da metralhadora (alcance e altura, em unidades do modelo) do N1 ao N4.
+const MACHINE_GUN_MUZZLE: Array[Vector2] = [Vector2(1.47, 1.22), Vector2(1.42, 1.36), Vector2(1.62, 1.44), Vector2(1.58, 1.46)]
+
+
+static func muzzle_offset(type_id: String, level := 1) -> Vector2:
+	if type_id == "machine_gun":
+		return MACHINE_GUN_MUZZLE[clampi(level, 1, 4) - 1]
+	return Vector2(1.55, 1.75 if type_id == "laser" else 1.18)
 
 
 ## Desenha a construção. time anima os efeitos; direction e recoil valem para torres.
@@ -148,7 +164,7 @@ static func draw_building(canvas: CanvasItem, area: Rect2i, tile: Vector2, type_
 		var back := Vector2.ZERO
 		if recoil > 0.0:
 			back = -IsoProjection.grid_to_screen(Vector2.from_angle(direction * TAU / TURRET_DIRECTIONS), tile).normalized() * 7.0 * recoil
-		SpriteBook.draw(canvas, "turret_%s_%d" % [type_id, direction], ground + back, BUILDING_SCALE, tint)
+		SpriteBook.draw(canvas, turret_sprite(type_id, direction, level), ground + back, BUILDING_SCALE, tint)
 	elif active:
 		_effects(canvas, ground, type_id, time, level)
 
