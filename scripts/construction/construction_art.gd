@@ -139,14 +139,21 @@ static func turret_sprite(type_id: String, direction: int, level := 1) -> String
 	return "turret_%s_%d" % [type_id, direction]
 
 
-## Ponta do cano da metralhadora (alcance e altura, em unidades do modelo) do N1 ao N4.
-const MACHINE_GUN_MUZZLE: Array[Vector2] = [Vector2(1.47, 1.22), Vector2(1.42, 1.36), Vector2(1.62, 1.44), Vector2(1.58, 1.46)]
+## Pontas dos canos da metralhadora do N1 ao N4, em unidades do modelo: (alcance, lado, altura).
+const MACHINE_GUN_MUZZLES: Array = [
+	[Vector3(1.47, 0.0, 1.22)],
+	[Vector3(1.42, -0.17, 1.32), Vector3(1.42, 0.17, 1.32)],
+	[Vector3(1.62, -0.175, 1.58), Vector3(1.62, 0.175, 1.58), Vector3(1.62, -0.175, 1.24), Vector3(1.62, 0.175, 1.24)],
+	[Vector3(1.58, -0.44, 1.46), Vector3(1.58, 0.44, 1.46)],
+]
+## Um bloco da grade é um pouco menor que uma unidade do modelo desenhado.
+const GRID_PER_UNIT := BUILDING_SCALE
 
 
-static func muzzle_offset(type_id: String, level := 1) -> Vector2:
+static func muzzles(type_id: String, level := 1) -> Array:
 	if type_id == "machine_gun":
-		return MACHINE_GUN_MUZZLE[clampi(level, 1, 4) - 1]
-	return Vector2(1.55, 1.75 if type_id == "laser" else 1.18)
+		return MACHINE_GUN_MUZZLES[clampi(level, 1, 4) - 1]
+	return [Vector3(1.55, 0.0, 1.75 if type_id == "laser" else 1.18)]
 
 
 ## Desenha a construção. time anima os efeitos; direction e recoil valem para torres.

@@ -50,6 +50,9 @@ func _process(delta: float) -> void:
 
 func _on_tower_fired(inst: Installation, data: TowerData, targets: Array[Creature]) -> void:
 	if not targets.is_empty():
+		# A arma precisa estar virada para quem leva o tiro.
+		var aimed := manager.target_of(inst.id)
+		_construction.snap_tower(inst, _creatures.manager.grid_position(aimed if aimed != null else targets[0]))
 		_construction.kick_tower(inst)
 	if data.kind == "missile":
 		return
@@ -58,9 +61,12 @@ func _on_tower_fired(inst: Installation, data: TowerData, targets: Array[Creatur
 		time = FLAME_TIME
 	elif data.type_id == "laser":
 		time = BEAM_TIME
+	var muzzles := _muzzles(inst)
 	for target in targets:
-		_effects.append({"kind": data.type_id, "tower": inst, "from": _muzzle(inst), "at": _body_position(target),
-			"target": target, "left": time, "time": time})
+		# Uma rajada por cano.
+		for barrel in muzzles.size():
+			_effects.append({"kind": data.type_id, "tower": inst, "barrel": barrel, "from": muzzles[barrel],
+				"at": _body_position(target), "target": target, "left": time, "time": time})
 
 
 func _on_missile_hit(at: Vector2) -> void:
@@ -72,11 +78,15 @@ func _to_screen(grid_pos: Vector2) -> Vector2:
 	return IsoProjection.grid_to_screen(grid_pos, Vector2(map_config.tile_size))
 
 
-## Ponta da arma, na direção em que a torre está virada.
-func _muzzle(inst: Installation) -> Vector2:
-	var muzzle := ConstructionArt.muzzle_offset(inst.type_id, inst.level)
-	var reach := Vector2.from_angle(_construction.tower_angle(inst.id)) * muzzle.x
-	return _to_screen(CombatManager.center_of(inst.footprint) + reach) + Vector2(0, -ConstructionArt.height_px(muzzle.y))
+## Pontas dos canos na tela, na direção em que a arma está desenhada (uma das 32).
+func _muzzles(inst: Installation) -> Array[Vector2]:
+	var angle := _construction.tower_direction(inst.id) * TAU / ConstructionArt.TURRET_DIRECTIONS
+	var forward := Vector2.from_angle(angle)
+	var points: Array[Vector2] = []
+	for muzzle: Vector3 in ConstructionArt.muzzles(inst.type_id, inst.level):
+		var at := (forward * muzzle.x + forward.orthogonal() * muzzle.y) * ConstructionArt.GRID_PER_UNIT
+		points.append(_to_screen(CombatManager.center_of(inst.footprint) + at) + Vector2(0, -ConstructionArt.height_px(muzzle.z)))
+	return points
 
 
 func _body_position(creature: Creature) -> Vector2:
@@ -92,8 +102,9 @@ func _draw() -> void:
 		if e.target != null and e.target.state == Creature.State.WALKING:
 			e.at = _body_position(e.target)
 		if e.has("tower"):
-			e.from = _muzzle(e.tower)
-		_draw_effect(e.kind, e.from, e.at, e.left / e.time)
+			var now := _muzzles(e.tower)
+			e.from = now[mini(e.barrel, now.size() - 1)]
+		_draw_effect(e.kind, e.from, e.at, e.left / e.time, e.get("barrel", 0))
 	for missile in manager.missiles:
 		_draw_missile(missile)
 
@@ -115,15 +126,15 @@ func _draw_range() -> void:
 	draw_polyline(points, Color(RANGE_COLOR, 0.9), 2.0)
 
 
-func _draw_effect(kind: String, from: Vector2, to: Vector2, life: float) -> void:
+func _draw_effect(kind: String, from: Vector2, to: Vector2, life: float, barrel := 0) -> void:
 	match kind:
 		"machine_gun":
-			SpriteBook.glow(self, from, Vector2(20, 20), Color(1.0, 0.85, 0.35, 0.9))
-			# Duas balas traçantes correndo até o alvo.
+			SpriteBook.glow(self, from, Vector2(15, 15), Color(1.0, 0.85, 0.35, 0.9))
+			# Balas traçantes; cada cano solta as suas um pouco depois do outro.
 			for k in 2:
-				var t := fposmod(1.0 - life + k * 0.45, 1.0)
-				draw_line(from.lerp(to, maxf(t - 0.22, 0.0)), from.lerp(to, t), Color(1.0, 0.92, 0.5), 3.0)
-			SpriteBook.glow(self, to, Vector2(14, 14), Color(1.0, 0.95, 0.7, 0.9))
+				var t := fposmod(1.0 - life + k * 0.45 + barrel * 0.23, 1.0)
+				draw_line(from.lerp(to, maxf(t - 0.2, 0.0)), from.lerp(to, t), Color(1.0, 0.92, 0.5), 2.0)
+			SpriteBook.glow(self, to, Vector2(11, 11), Color(1.0, 0.95, 0.7, 0.9))
 			_sparks(to, Color(1.0, 0.85, 0.4), life, 16.0)
 		"laser":
 			draw_line(from, to, Color(ConstructionArt.COLOR_LASER, 0.25 * life), 16.0)

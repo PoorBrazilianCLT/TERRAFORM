@@ -127,6 +127,12 @@ func aim_tower(inst: Installation, target: Vector2) -> void:
 	_aim[inst.id] = (target - ConstructionArt.center_of(inst.footprint)).angle()
 
 
+## No disparo, a arma vira na hora para o alvo (só apresentação).
+func snap_tower(inst: Installation, target: Vector2) -> void:
+	aim_tower(inst, target)
+	_shown[inst.id] = _aim[inst.id]
+
+
 ## Recuo de um disparo (só apresentação).
 func kick_tower(inst: Installation) -> void:
 	_recoil[inst.id] = 1.0
