@@ -916,6 +916,203 @@ def catalog_generator(M, level):
 EXTRACTORS = {"ore_extractor": catalog_ore, "biomass_producer": catalog_biomass, "generator": catalog_generator}
 
 
+# --- Metralhadora N1-N4 (referencias/torres) ----------------------------------------
+def mg_materials():
+    return dict(
+        red=mat("mg_red", (0.60, 0.055, 0.04), 0.1, 0.42),
+        plate=mat("mg_plate", (0.33, 0.33, 0.34), 0.3, 0.45),
+        steel=mat("mg_steel", (0.22, 0.24, 0.27), 0.7, 0.36),
+        light=mat("mg_light", (0.42, 0.44, 0.47), 0.6, 0.35),
+        dark=mat("mg_dark", (0.035, 0.038, 0.045), 0.3, 0.45),
+        gold=mat("mg_gold", (0.62, 0.34, 0.035), 0.7, 0.33),
+        yellow=mat("mg_yellow", (0.85, 0.45, 0.01), 0.0, 0.45),
+        lamp=mat("mg_lamp", (1.0, 0.55, 0.02), glow=2.0),
+        copper=mat("mg_copper", (0.35, 0.10, 0.05), 0.6, 0.4),
+    )
+
+
+def outlines(thickness=1.8):
+    """Contorno escuro, como nos desenhos de referência."""
+    scene = bpy.context.scene
+    scene.render.use_freestyle = True
+    scene.render.line_thickness = thickness
+    fs = bpy.context.view_layer.freestyle_settings
+    fs.crease_angle = math.radians(135)
+    lineset = fs.linesets[0] if len(fs.linesets) else fs.linesets.new("l")
+    lineset.select_silhouette = lineset.select_border = lineset.select_crease = True
+    if lineset.linestyle is None:
+        lineset.linestyle = bpy.data.linestyles.new("l")
+    lineset.linestyle.color = (0.012, 0.012, 0.018)
+    lineset.linestyle.thickness = thickness
+
+
+def quad(points, m, parent=None):
+    bm = bmesh.new()
+    bm.faces.new([bm.verts.new(q) for q in points])
+    obj(bm, m, parent=parent)
+
+
+def hazard(C, side, z0, z1):
+    """Faixas inclinadas amarelas e pretas nas laterais da placa."""
+    h = side / 2 + 0.004
+    for turn in range(4):
+        a = turn * math.pi / 2
+        c, sn = math.cos(a), math.sin(a)
+        at = lambda u, z, d=0.0: (u * c + (h + d) * sn, u * sn - (h + d) * c, z)
+        w = side * 0.74
+        quad([at(-w / 2, z0), at(w / 2, z0), at(w / 2, z1), at(-w / 2, z1)], C["yellow"])
+        step, skew = w / 6, z1 - z0
+        for i in range(5):
+            u = -w / 2 + step * (i + 0.25)
+            quad([at(u, z0, 0.003), at(u + step * 0.45, z0, 0.003), at(u + step * 0.45 + skew, z1, 0.003), at(u + skew, z1, 0.003)], C["dark"])
+
+
+def mg_base(C, level):
+    """Placa, pedestal trapezoidal vermelho e coroa giratória. Devolve a altura do topo."""
+    side = (1.55, 1.7, 1.8, 1.9)[level - 1]
+    box((side, side, 0.2), (0, 0, 0.1), C["plate"], 0.045)
+    hazard(C, side, 0.025, 0.165)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            cyl(0.055, 0.055, 0.03, (sx * side * 0.4, sy * side * 0.4, 0.21), C["dark"], 12)
+    if level == 4:
+        for turn in range(4):
+            a = turn * math.pi / 2
+            h = side / 2
+            box((0.34, 0.14, 0.34), (h * math.sin(a), -h * math.cos(a), 0.19), C["steel"], 0.035, (0, 0, a))
+    w = (1.0, 1.05, 1.1, 1.18)[level - 1]
+    tall = (0.3, 0.58, 0.66, 0.68)[level - 1]
+    taper = 0.7
+    z0 = 0.2
+    z1 = z0 + tall
+    box((w * 0.82, w * 0.82, tall), (0, 0, z0 + tall / 2), C["dark"], 0.03, top=taper)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            rod((sx * w * 0.47, sy * w * 0.47, z0 + 0.02), (sx * w * 0.47 * taper, sy * w * 0.47 * taper, z1 - 0.02), 0.11, 0.1, C["red"], 6)
+            box((0.26, 0.26, 0.15), (sx * w * 0.47, sy * w * 0.47, z0 + 0.075), C["steel"], 0.05, top=0.8)
+    box((w * taper + 0.14, w * taper + 0.14, 0.11), (0, 0, z1), C["red"], 0.035, top=0.93)
+    for turn in range(4):
+        a = turn * math.pi / 2
+        d = w * 0.41
+        box((0.36, 0.08, min(0.3, tall * 0.55)), (d * math.sin(a), -d * math.cos(a), z0 + tall * 0.4), C["light" if level < 4 else "plate"], 0.03, (0, 0, a))
+    cyl(w * 0.27, w * 0.24, 0.12, (0, 0, z1 + 0.11), C["dark"], 24)
+    return z1 + 0.16
+
+
+def mg_belt(C, start, end, bulge, count, p):
+    """Cinta de munição: cartuchos deitados no sentido do cano, pendendo pelo lado."""
+    a, b = Vector(start), Vector(end)
+    mid = (a + b) / 2 + Vector(bulge)
+    for i in range(count):
+        t = i / (count - 1)
+        q = a * (1 - t) ** 2 + mid * 2 * t * (1 - t) + b * t ** 2
+        lay = (0, math.pi / 2, 0)
+        cyl(0.042, 0.042, 0.27, q, C["gold"], 10, 0.008, lay, p)
+        cyl(0.046, 0.046, 0.1, q, C["dark"], 10, 0.006, lay, p)
+
+
+def mg_head(C, level, z, p):
+    """Arma apontada para +X, com o pescoço apoiado em z."""
+    lay = (0, math.pi / 2, 0)
+    side = (math.pi / 2, 0, 0)
+
+    def tube(x0, x1, y, zz, r, m, sides=20):
+        cyl(r, r, x1 - x0, ((x0 + x1) / 2, y, zz), C[m], sides, 0.012, lay, p)
+
+    neck = 0.26 if level == 1 else 0.12
+    cyl(0.2, 0.17, neck, (0, 0, z + neck / 2), C["steel"], 20, parent=p)
+    hz = z + neck + 0.3
+    if level < 4:
+        w = (0.66, 0.82, 0.98)[level - 1]
+        ln = (1.0, 0.9, 1.05)[level - 1]
+        if level == 3:  # miolo cinza entre as laterais vermelhas
+            box((ln * 0.95, w * 0.55, 0.62), (0, 0, hz + 0.02), C["light"], 0.05, parent=p)
+            for sy in (-1, 1):
+                box((ln, w * 0.24, 0.66), (-0.04, sy * w * 0.4, hz), C["red"], 0.11, parent=p, top=0.84)
+        else:
+            box((ln, w, 0.62), (-0.04, 0, hz), C["red"], 0.12, parent=p, top=0.82)
+        box((0.4, w * 0.45, 0.13), (-0.12, 0, hz + 0.37), C["red"], 0.04, parent=p)
+        for dx in (-0.18, -0.02):
+            box((0.04, w * 0.3, 0.02), (dx - 0.04, 0, hz + 0.44), C["dark"], 0.004, parent=p)
+        box((0.22, w * 0.72, 0.46), (-ln / 2 - 0.08, 0, hz - 0.01), C["steel"], 0.05, parent=p)
+        for i in range(3):
+            box((0.03, w * 0.34, 0.035), (-ln / 2 - 0.2, 0, hz - 0.11 + i * 0.09), C["dark"], 0.004, parent=p)
+        if level == 1:
+            for sy in (-1, 1):
+                cyl(0.19, 0.19, 0.07, (-0.05, sy * (w / 2 + 0.01), hz), C["gold"], 24, rot=side, parent=p)
+                cyl(0.11, 0.11, 0.05, (-0.05, sy * (w / 2 + 0.04), hz), C["red"], 24, rot=side, parent=p)
+            tube(0.42, 0.56, 0, hz, 0.24, "dark")
+            tube(0.5, 1.45, 0, hz, 0.15, "light")
+            tube(1.44, 1.47, 0, hz, 0.09, "dark")
+        elif level == 2:
+            box((0.12, w * 0.7, 0.44), (0.42, 0, hz - 0.02), C["dark"], 0.04, parent=p)
+            for sy in (-1, 1):
+                tube(0.44, 0.66, sy * 0.17, hz - 0.04, 0.15, "steel")
+                tube(0.6, 1.38, sy * 0.17, hz - 0.04, 0.09, "light")
+                tube(1.14, 1.4, sy * 0.17, hz - 0.04, 0.125, "light")
+                tube(1.395, 1.415, sy * 0.17, hz - 0.04, 0.07, "dark")
+                for k in range(3):
+                    ball(0.022, (1.2 + k * 0.07, sy * 0.17, hz + 0.085), C["dark"], parent=p)
+        else:
+            for sy in (-1, 1):
+                for dz in (-0.17, 0.17):
+                    tube(0.46, 1.6, sy * 0.175, hz + dz - 0.03, 0.12, "light")
+                    for x in (0.66, 1.5):
+                        tube(x, x + 0.11, sy * 0.175, hz + dz - 0.03, 0.142, "steel")
+                    tube(1.605, 1.62, sy * 0.175, hz + dz - 0.03, 0.075, "dark")
+        half = w / 2 if level < 3 else w * 0.52
+        if level >= 2:
+            box((0.4, 0.07, 0.26), (-0.04, half + 0.02, hz + 0.06), C["gold"], 0.025, parent=p)
+            box((0.3, 0.04, 0.17), (-0.04, half + 0.06, hz + 0.06), C["dark"], 0.008, parent=p)
+            mg_belt(C, (-0.04, half + 0.11, hz + 0.08), (-0.1, 0.46, z - 0.42), (0, 0.34, -0.08), 13 if level == 2 else 14, p)
+    else:  # N4: dois canos rotativos e coluna central
+        box((0.8, 0.36, 0.5), (-0.1, 0, hz - 0.02), C["steel"], 0.06, parent=p)
+        box((0.28, 0.24, 0.26), (0.1, 0, hz + 0.38), C["light"], 0.05, parent=p)
+        ball(0.085, (0.25, 0, hz + 0.39), C["lamp"], parent=p)
+        for sy in (-1, 1):
+            y = sy * 0.44
+            box((0.98, 0.42, 0.64), (-0.1, y, hz + 0.04), C["red"], 0.11, parent=p, top=0.84)
+            box((0.36, 0.3, 0.1), (-0.2, y, hz + 0.4), C["red"], 0.03, parent=p)
+            box((0.26, 0.36, 0.42), (-0.68, y, hz - 0.02), C["steel"], 0.05, parent=p)
+            for i in range(3):
+                box((0.02, 0.24, 0.03), (-0.82, y, hz - 0.1 + i * 0.09), C["dark"], 0.003, parent=p)
+            tube(0.36, 0.56, y, hz, 0.23, "steel")
+            tube(0.5, 1.5, y, hz, 0.07, "dark")
+            for i in range(6):
+                a = i * math.tau / 6
+                by, bz = y + 0.135 * math.cos(a), hz + 0.135 * math.sin(a)
+                tube(0.54, 1.56, by, bz, 0.052, "light", 12)
+                tube(1.561, 1.575, by, bz, 0.03, "dark", 12)
+            for x in (0.76, 1.42):
+                tube(x, x + 0.09, y, hz, 0.2, "steel")
+            pipe([(-0.7, y * 0.8, hz - 0.2), (-0.82, y * 0.45, hz - 0.45), (-0.3, y * 0.2, z + 0.02)], 0.05, C["copper" if sy < 0 else "dark"], p)
+        box((0.42, 0.06, 0.28), (-0.1, 0.67, hz + 0.05), C["gold"], 0.025, parent=p)
+        box((0.32, 0.04, 0.18), (-0.1, 0.71, hz + 0.05), C["dark"], 0.008, parent=p)
+        mg_belt(C, (-0.1, 0.76, hz + 0.07), (-0.14, 0.52, z - 0.45), (0, 0.3, -0.06), 15, p)
+
+
+def mg_tower(level, view):
+    C = mg_materials()
+    top = mg_base(C, level)
+    pivot = bpy.data.objects.new("pivot", None)
+    bpy.context.scene.collection.objects.link(pivot)
+    if view == "side":  # perfil, como na referência: cano para a esquerda
+        root = bpy.data.objects.new("root", None)
+        bpy.context.scene.collection.objects.link(root)
+        mg_head(C, level, top, pivot)
+        for o in list(bpy.context.scene.collection.objects):
+            if o.parent is None and o != root and o.type in ("MESH", "CURVE", "EMPTY"):
+                o.parent = root
+        root.rotation_euler = (0, 0, math.pi)
+        cam = bpy.context.scene.camera
+        cam.location = (0, -20, 0)
+        cam.rotation_euler = Vector((0, -1, 0)).to_track_quat("Z", "Y").to_euler()
+    else:
+        pivot.rotation_euler = (0, 0, -math.pi / 2)
+        mg_head(C, level, top, pivot)
+    outlines()
+
+
 # --- Fontes de orbes -------------------------------------------------------------
 def rock(loc, size, m, seed):
     bm = bmesh.new()
@@ -1756,6 +1953,11 @@ def run(args):
             for level in (1, 2, 3, 4):
                 if wanted("%s_n%d" % (kind, level)):
                     sprite("building_%s_n%d" % (kind, level), lambda M: build(M, level))
+    if "mg" in args:
+        for level in (1, 2, 3, 4):
+            for view in ("game", "side"):
+                if wanted("mg_n%d_%s" % (level, view)):
+                    sprite("mg_n%d_%s" % (level, view), lambda M: mg_tower(level, view), shadow=0)
     if "props" in args:
         sprite("prop_ore_node", ore_node, (230, 260), 200, 1.15)
         sprite("prop_bio_node", bio_node, (230, 260), 200, 1.15)
