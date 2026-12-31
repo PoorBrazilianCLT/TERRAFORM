@@ -1686,6 +1686,517 @@ def ex_build(kind, level):
     outlines(1.5)
 
 
+# --- Auxiliares: elevador, coletor, pesquisa e conversor (referencias/auxiliares) ---
+def ax_materials():
+    M, C = ex_materials()
+    C.update(
+        body=mat("ax_body", (0.62, 0.52, 0.85), 0.4, 0.42, "Metal032", 1.0),
+        trim=mat("ax_trim", (0.22, 0.08, 0.40), 0.3, 0.4),
+        wall=mat("ax_wall", (0.52, 0.51, 0.58), 0.35, 0.4, "Metal032", 0.9),
+        neon=mat("ax_neon", (0.48, 0.09, 1.0), glow=1.5),
+        orb=mat("ax_orb", (0.36, 0.08, 0.85), glow=0.85),
+        hot=mat("ax_hot", (0.85, 0.55, 1.0), glow=1.8),
+        lens=mat("ax_lens", (0.02, 0.22, 0.45), 0.6, 0.08),
+    )
+    C.update(warm=M["warm"], green=M["green"])
+    return M, C
+
+
+def ax_thin(fn):
+    """Tira do contorno escuro as peças finas criadas por fn."""
+    def wrapper(*args, **kw):
+        scene = bpy.context.scene
+        before = set(scene.collection.objects)
+        fn(*args, **kw)
+        thin = bpy.data.collections.get("fino")
+        if thin is None:
+            thin = bpy.data.collections.new("fino")
+            scene.collection.children.link(thin)
+        for o in set(scene.collection.objects) - before:
+            thin.objects.link(o)
+    return wrapper
+
+
+@ax_thin
+def ax_lattice(C, x, y, z, w, h, r=0.022, m="light"):
+    """Torre treliçada: quatro montantes com travessas em X."""
+    h2 = w / 2
+    corners = [(-h2, -h2), (h2, -h2), (h2, h2), (-h2, h2)]
+    n = max(1, round(h / (w * 1.4)))
+    step = h / n
+    for cx, cy in corners:
+        rod((x + cx, y + cy, z), (x + cx, y + cy, z + h), r, r, C[m], 6)
+    for i in range(n + 1):
+        for k in range(4):
+            a, b = corners[k], corners[(k + 1) % 4]
+            zz = z + i * step
+            rod((x + a[0], y + a[1], zz), (x + b[0], y + b[1], zz), r * 0.7, r * 0.7, C[m], 6)
+            if i < n:
+                rod((x + a[0], y + a[1], zz), (x + b[0], y + b[1], zz + step), r * 0.5, r * 0.5, C[m], 4)
+                rod((x + b[0], y + b[1], zz), (x + a[0], y + a[1], zz + step), r * 0.5, r * 0.5, C[m], 4)
+
+
+@ax_thin
+def ax_bolt(C, a, b, seed, r=0.014, jitter=0.09, m="hot"):
+    """Raio em ziguezague."""
+    rnd = random.Random(seed)
+    a, b = Vector(a), Vector(b)
+    last = a
+    for i in range(1, 7):
+        p = a.lerp(b, i / 6)
+        if i < 6:
+            p += Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-0.6, 0.6))) * jitter
+        rod(last, p, r, r, C[m], 4)
+        last = p
+
+
+def ax_orb(C, loc, r, seed=1):
+    ball(r, loc, C["orb"])
+    rnd = random.Random(seed)
+    c = Vector(loc)
+    for i in range(7):
+        d = Vector((rnd.uniform(-1, 1), -abs(rnd.uniform(-1, 1)) - 0.2, rnd.uniform(-1, 1))).normalized()
+        e = (d + Vector((rnd.uniform(-1, 1), rnd.uniform(-0.3, 0.3), rnd.uniform(-1, 1))) * 0.8).normalized()
+        ax_bolt(C, c + d * r * 1.02, c + e * r * 1.02, seed * 20 + i, r * 0.025, r * 0.16)
+    ball(r * 0.3, c + Vector((0.5, -0.6, 0.45)).normalized() * r * 0.82, C["hot"])
+
+
+def ax_geo(C, loc, r):
+    """Cúpula/esfera facetada com a treliça acesa."""
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=r)
+    c = Vector(loc)
+    edges = [(c + e.verts[0].co, c + e.verts[1].co) for e in bm.edges]
+    obj(bm, C["orb"], loc)
+    ax_edges(C, edges, r)
+
+
+@ax_thin
+def ax_edges(C, edges, r):
+    for a, b in edges:
+        rod(a, b, r * 0.016, r * 0.016, C["hot"], 4)
+
+
+def ax_ring(C, z, r, thick=0.075, x=0.0, y=0.0, clamps=6):
+    """Anel blindado com faixa de neon e presilhas."""
+    ring(r, thick, (x, y, z), C["body"])
+    ring(r + thick * 0.75, thick * 0.34, (x, y, z), C["neon"])
+    for a, q in around(clamps, r, z, 0.35):
+        box((thick * 2.6, thick * 2.2, thick * 2.7), (x + q[0], y + q[1], z), C["steel"], thick * 0.4, (0, 0, a))
+        box((thick * 0.3, thick * 0.8, thick * 1.4), (x + math.cos(a) * (r + thick * 1.35), y + math.sin(a) * (r + thick * 1.35), z), C["neon"], 0.004, (0, 0, a))
+
+
+def ax_rail(C, side, z=0.2):
+    h = side / 2 - 0.05
+    n = 9
+    for turn in range(4):
+        a = turn * math.pi / 2
+        c, sn = math.cos(a), math.sin(a)
+        at = lambda u, zz: (u * c + h * sn, u * sn - h * c, zz)
+        for i in range(n):
+            u = -h + 2 * h * i / (n - 1)
+            rod(at(u, z), at(u, z + 0.14), 0.01, 0.01, C["ochre"], 4)
+        rod(at(-h, z + 0.14), at(h, z + 0.14), 0.012, 0.012, C["ochre"], 4)
+
+
+def ax_box(C, x, y, z, w, d, h, m="steel", grille=True):
+    """Caixa de equipamento pousada em z."""
+    block((w, d, h), (x, y, z + h / 2), C[m], inset=0.03)
+    if grille:
+        louver(C, x, y - d / 2 - 0.01, z + h / 2, w * 0.6, h * 0.62)
+
+
+def ax_rocket(C, x, y, z, r, h, fins=3, stripe=True):
+    cyl(r * 0.5, r * 0.7, r * 0.7, (x, y, z + r * 0.35), C["dark"], 16)
+    z0 = z + r * 0.7
+    cyl(r, r, h, (x, y, z0 + h / 2), C["white"], 28, 0.012)
+    cyl(r * 1.03, r * 1.03, h * 0.12, (x, y, z0 + h * 0.08), C["trim"], 28, 0.008)
+    if stripe:
+        cyl(r * 1.03, r * 1.03, h * 0.08, (x, y, z0 + h * 0.82), C["trim"], 28, 0.008)
+        cyl(r * 1.05, r * 1.05, h * 0.04, (x, y, z0 + h * 0.9), C["ochre"], 28, 0.006)
+    top = z0 + h
+    cyl(r, r * 0.74, r * 1.0, (x, y, top + r * 0.5), C["white"], 28, 0.006)
+    cyl(r * 0.74, r * 0.3, r * 0.8, (x, y, top + r * 1.4), C["white"], 28, 0.006)
+    ball(r * 0.32, (x, y, top + r * 1.78), C["trim"])
+    for a, q in around(fins, r, z0 + h * 0.14, -math.pi / 2):
+        cx, cy = math.cos(a), math.sin(a)
+        quad([(x + cx * r * d, y + cy * r * d, z0 + h * k) for d, k in ((0.9, 0.34), (2.1, 0.02), (2.1, -0.08), (0.9, 0.04))], C["trim"])
+
+
+def ax_pad(C, x, y, z, r):
+    cyl(r * 1.12, r * 1.05, 0.12, (x, y, z + 0.06), C["steel"], 32)
+    ring(r * 0.82, r * 0.1, (x, y, z + 0.12), C["trim"])
+    cyl(r * 0.66, r * 0.66, 0.02, (x, y, z + 0.13), C["dark"], 32, 0.004)
+
+
+def ax_elevator(M, C, level):
+    side = (1.6, 2.1, 2.4, 2.65)[level - 1]
+    plate_base(C, side)
+    if level == 1:
+        ax_pad(C, 0, 0, 0.2, 0.56)
+        ax_rocket(C, 0, 0, 0.34, 0.2, 1.3, 4)
+        for x in (-0.3, 0.3):
+            cyl(0.02, 0.02, 1.2, (x * 0.66, -0.01, 1.2), C["trim"], 8, 0.002)
+        for sx, sy in ((-1, 0), (1, 0), (0, 1)):
+            foot, knee, grip = (sx * 0.66, sy * 0.66, 0.24), (sx * 0.62, sy * 0.62, 0.62), (sx * 0.22, sy * 0.22, 0.96)
+            rod(foot, knee, 0.085, 0.065, C["steel"], 4)
+            rod(knee, grip, 0.055, 0.045, C["light"], 4)
+            ball(0.07, knee, C["dark"])
+            box((0.12, 0.12, 0.1), grip, C["steel"], 0.02)
+        hose(C, [(-0.7, -0.3, 0.24), (-0.62, -0.66, 0.24), (-0.2, -0.66, 0.24)], 0.03, "ochre")
+        ax_box(C, 0.64, 0.56, 0.2, 0.2, 0.2, 0.2, grille=False)
+    elif level == 2:
+        ax_pad(C, 0.18, -0.12, 0.2, 0.62)
+        ax_rocket(C, 0.18, -0.12, 0.34, 0.25, 1.85, 3)
+        ax_lattice(C, -0.66, 0.36, 0.2, 0.34, 2.05)
+        box((0.42, 0.42, 0.06), (-0.66, 0.36, 2.28), C["steel"], 0.015)
+        rod((-0.66, 0.36, 2.3), (-0.66, 0.36, 2.75), 0.014, 0.008, C["dark"])
+        for z in (1.45, 1.9):
+            for d in (0.0, 0.14):
+                rod((-0.55, 0.3, z + d), (0.02, -0.02, z + d), 0.022, 0.022, C["steel"], 6)
+            rod((-0.55, 0.3, z), (0.02, -0.02, z + 0.14), 0.014, 0.014, C["steel"], 4)
+        ax_rocket(C, 0.74, -0.6, 0.2, 0.17, 0.62, 3)
+        hose(C, [(0.62, -0.42, 0.75), (0.42, -0.25, 0.75)], 0.03)
+        ax_box(C, -0.55, -0.66, 0.2, 0.34, 0.24, 0.18, grille=False)
+        box((0.22, 0.16, 0.03), (-0.55, -0.68, 0.4), C["cyan"], 0.004)
+        hose(C, [(-0.62, 0.12, 0.3), (-0.45, -0.3, 0.3), (-0.3, -0.45, 0.28)], 0.04, "ochre")
+    elif level == 3:
+        ax_lattice(C, -0.2, 0.52, 0.2, 0.62, 2.35, 0.035, "steel")
+        for z in (0.95, 1.55, 2.55):
+            box((0.72, 0.72, 0.04), (-0.2, 0.52, z), C["steel"], 0.008)
+            for x in (-0.54, -0.37, -0.2, -0.03, 0.14):
+                rod((x, 0.17, z), (x, 0.17, z + 0.12), 0.009, 0.009, C["ochre"], 4)
+            rod((-0.54, 0.17, z + 0.12), (0.14, 0.17, z + 0.12), 0.011, 0.011, C["ochre"], 4)
+        # guindaste
+        rod((-0.2, 0.52, 2.57), (-0.2, 0.52, 3.05), 0.035, 0.035, C["ochre"], 4)
+        rod((-0.85, 0.52, 3.0), (0.55, 0.52, 3.0), 0.028, 0.028, C["ochre"], 4)
+        rod((-0.2, 0.52, 3.22), (0.5, 0.52, 3.0), 0.008, 0.008, C["dark"], 4)
+        rod((-0.2, 0.52, 3.22), (-0.8, 0.52, 3.0), 0.008, 0.008, C["dark"], 4)
+        rod((0.48, 0.52, 3.0), (0.48, 0.52, 2.72), 0.006, 0.006, C["dark"], 4)
+        box((0.07, 0.07, 0.08), (0.48, 0.52, 2.68), C["ochre"], 0.015)
+        box((0.22, 0.16, 0.12), (-0.78, 0.52, 2.96), C["dark"], 0.02)
+        ax_pad(C, 0.18, -0.34, 0.2, 0.6)
+        ax_rocket(C, 0.18, -0.34, 0.34, 0.22, 1.7, 0)
+        for dx, dy in ((-0.24, -0.16), (0.02, -0.3), (0.28, -0.16)):
+            ax_rocket(C, 0.18 + dx, -0.34 + dy, 0.34, 0.09, 0.52, 3, False)
+        for z in (1.35, 1.9):
+            rod((-0.2, 0.18, z), (0.1, -0.16, z), 0.035, 0.035, C["ochre"], 4)
+        ax_rocket(C, 0.82, 0.42, 0.2, 0.17, 1.45, 3)
+        ax_rocket(C, 0.86, -0.62, 0.2, 0.19, 0.6, 3)
+        ax_lattice(C, -0.86, -0.34, 0.2, 0.26, 1.9)
+        rod((-0.86, -0.34, 2.1), (-0.86, -0.34, 2.5), 0.012, 0.006, C["dark"])
+        for x, y in ((-0.6, -0.85), (-0.95, 0.55)):
+            hose(C, [(x, y, 0.22), (x, y, 0.42), (x + 0.3, y + 0.05, 0.42)], 0.07, "light")
+    else:
+        ax_rail(C, side)
+        cyl(1.0, 0.94, 0.14, (0, 0, 0.27), C["body"], 8, 0.03, (0, 0, math.pi / 8))
+        ring(0.82, 0.04, (0, 0, 0.36), C["neon"])
+        ring(0.55, 0.06, (0, 0, 0.36), C["neon"])
+        cyl(0.46, 0.46, 0.03, (0, 0, 0.36), C["hot"], 40, 0.004)
+        cyl(0.19, 0.19, 1.9, (0, 0, 1.3), C["orb"], 24, 0.004)
+        cyl(0.09, 0.09, 1.0, (0, 0, 2.9), C["hot"], 16, 0.004)
+        for i in range(3):
+            ax_bolt(C, (0.0, -0.2, 0.4 + i * 0.2), (0.05, -0.2, 1.9 + i * 0.1), 40 + i, 0.012, 0.11)
+        for a, q in around(4, 0.3, 1.45, math.pi / 4):
+            box((0.13, 0.13, 1.7), q, C["body"], 0.025, (0, 0, a))
+            box((0.02, 0.05, 1.4), (math.cos(a) * 0.37, math.sin(a) * 0.37, 1.45), C["neon"], 0.004, (0, 0, a))
+        cyl(0.34, 0.34, 0.32, (0, 0, 2.4), C["body"], 24, 0.03)
+        ring(0.26, 0.05, (0, 0, 2.58), C["steel"])
+        ring(0.26, 0.018, (0, 0, 2.63), C["neon"])
+        ax_ring(C, 2.18, 0.72, 0.075, clamps=4)
+        for a, q in around(4, 0.95, 0.3, math.pi / 4):
+            cx, cy = math.cos(a), math.sin(a)
+            rod((cx * 1.1, cy * 1.1, 0.24), (cx * 0.34, cy * 0.34, 1.6), 0.13, 0.08, C["body"], 4)
+            rod((cx * 0.98, cy * 0.98, 0.42), (cx * 0.42, cy * 0.42, 1.4), 0.018, 0.018, C["neon"], 6)
+            box((0.28, 0.24, 0.16), (cx * 1.08, cy * 1.08, 0.28), C["steel"], 0.035, (0, 0, a))
+        for x, y in ((-0.82, 0.02), (0.02, 0.82), (0.82, -0.02)):
+            box((0.2, 0.2, 2.1), (x, y, 1.25), C["body"], 0.035, top=0.8)
+            box((0.03, 0.02, 1.4), (x, y - 0.1, 1.2), C["neon"], 0.003)
+            rod((x, y, 2.3), (x, y, 2.75), 0.012, 0.006, C["dark"])
+            ball(0.03, (x, y, 2.76), C["neon"])
+        stripes(C, 0, -side / 2 - 0.006, 0.1, 0.9, 0.13)
+        for x in (-0.6, 0.6):
+            hose(C, [(x, -0.95, 0.24), (x, -0.98, 0.45), (x * 0.6, -0.72, 0.42)], 0.06, "ochre" if x < 0 else "light")
+
+
+def ax_collector(M, C, level):
+    side = (1.6, 2.0, 2.3, 2.6)[level - 1]
+    plate_base(C, side)
+    rb = (0.55, 0.66, 0.68, 0.6)[level - 1]
+    cyl(rb * 1.14, rb, 0.2, (0, 0, 0.3), C["body"], 8 if level > 2 else 32, 0.03, (0, 0, math.pi / 8))
+    ring(rb * 0.86, 0.05, (0, 0, 0.42), C["steel"])
+    ring(rb * 0.66, 0.035, (0, 0, 0.43), C["neon"])
+    cyl(rb * 0.56, rb * 0.56, 0.03, (0, 0, 0.42), C["orb"], 40, 0.004)
+    cyl(rb * 0.16, rb * 0.16, 0.035, (0, 0, 0.43), C["hot"], 24, 0.004)
+    for a, q in around(8, rb * 1.08, 0.36, 0.2):
+        box((0.05, 0.11, 0.14), q, C["neon"], 0.01, (0, 0, a))
+    if level == 1:
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                cyl(0.11, 0.07, 0.42, (sx * 0.58, sy * 0.58, 0.41), C["body"], 16)
+                ball(0.07, (sx * 0.58, sy * 0.58, 0.65), C["neon"])
+                box((0.03, 0.02, 0.2), (sx * 0.58, sy * 0.58 - 0.095, 0.4), C["neon"], 0.004)
+        ax_orb(C, (0, 0, 1.35), 0.32, 3)
+    elif level == 2:
+        for a, q in around(4, 0.82, 0.2, math.pi / 4):
+            cyl(0.1, 0.09, 0.5, (q[0], q[1], 0.45), C["body"], 8)
+            cyl(0.05, 0.05, 0.75, (q[0], q[1], 1.05), C["light"], 12)
+        ax_ring(C, 1.45, 0.82, 0.075)
+        ax_orb(C, (0, 0, 1.75), 0.32, 5)
+        for x in (-0.6, 0.6):
+            hose(C, [(x, -0.72, 0.22), (x, -0.72, 0.45), (x * 0.65, -0.5, 0.42)], 0.055, "light")
+        box((0.26, 0.2, 0.36), (0, -0.82, 0.4), C["body"], 0.04, top=0.75)
+        for i in range(4):
+            box((0.16, 0.02, 0.025), (0, -0.93 + i * 0.008, 0.3 + i * 0.06), C["neon"], 0.003)
+    elif level == 3:
+        for x, y in ((-0.78, -0.3), (0.78, -0.3), (0, 0.84)):
+            box((0.16, 0.16, 2.2), (x, y, 1.3), C["body"], 0.03)
+            box((0.035, 0.02, 1.7), (x, y - 0.085, 1.3), C["neon"], 0.003)
+        ax_ring(C, 1.45, 0.8)
+        ax_ring(C, 2.35, 0.8)
+        ax_orb(C, (0, 0, 2.05), 0.34, 7)
+        ax_bolt(C, (0, 0, 0.45), (0, 0, 1.75), 11, 0.016)
+        ax_bolt(C, (0.1, 0, 0.45), (-0.15, 0, 1.72), 12, 0.009, 0.14)
+        for x, y in ((-0.82, -0.82), (0.82, -0.82), (0.86, 0.6)):
+            ax_box(C, x, y, 0.2, 0.3, 0.28, 0.3)
+            for d in (-0.07, 0.07):
+                bushing(C, x + d, y, 0.5)
+            hose(C, [(x, y, 0.62), (x * 0.75, y * 0.75, 0.72), (x * 0.55, y * 0.55, 0.45)], 0.03, "ochre")
+    else:
+        ax_rail(C, side)
+        for x, y in ((-1.02, -0.62), (-0.62, -1.02), (1.02, -0.3), (1.02, 0.66), (0.3, 1.02), (-0.66, 1.02)):
+            box((0.26, 0.26, 0.2), (x, y, 0.3), C["steel"], 0.05, top=0.8)
+            box((0.19, 0.19, 1.45), (x, y, 1.1), C["body"], 0.025, top=0.55)
+            box((0.03, 0.02, 1.0), (x, y - 0.085, 0.95), C["neon"], 0.003)
+            cyl(0.0, 0.09, 0.16, (x, y, 2.03), C["neon"], 4, 0.002)
+            cyl(0.09, 0.0, 0.16, (x, y, 1.87), C["neon"], 4, 0.002)
+            hose(C, [(x * 0.85, y * 0.85, 0.24), (x * 0.45, y * 0.45, 0.26)], 0.025, "ochre")
+        ax_ring(C, 1.25, 0.6, 0.065)
+        ax_ring(C, 1.95, 0.6, 0.065)
+        ax_orb(C, (0, 0, 2.72), 0.46, 9)
+        ring(0.66, 0.012, (0, 0, 2.72), C["neon"])
+        ring(0.62, 0.01, (0, 0, 2.72), C["hot"], (0.5, 0.35, 0))
+        cyl(0.05, 0.05, 1.9, (0, 0, 1.4), C["hot"], 10, 0.002)
+        for i, (x, y) in enumerate(((-0.4, -0.2), (0.4, -0.2), (0, 0.42))):
+            ax_bolt(C, (x * 0.6, y * 0.6, 0.45), (x, y, 1.9), 50 + i, 0.011, 0.11)
+        ax_box(C, -0.5, -0.88, 0.2, 0.34, 0.24, 0.3)
+        ax_box(C, 0.6, -0.8, 0.2, 0.3, 0.3, 0.34)
+
+
+def ax_dish(C, x, y, z, r):
+    cyl(r * 0.32, r * 0.2, r * 0.3, (x, y, z + r * 0.15), C["dark"], 16)
+    rod((x, y, z + r * 0.25), (x, y, z + r * 0.8), r * 0.14, r * 0.1, C["steel"], 8)
+    n = Vector((0.62, -0.42, 0.66)).normalized()
+    c = Vector((x, y, z + r))
+    rot = n.to_track_quat("Z", "Y").to_euler()
+    cyl(r * 0.3, r, r * 0.3, c, C["steel"], 32, 0.008, rot)
+    cyl(r * 0.88, r * 0.88, 0.012, c + n * r * 0.16, C["plate"], 32, 0.002, rot)
+    tip = c + n * r * 0.72
+    rod(c + n * r * 0.15, tip, r * 0.035, r * 0.025, C["steel"], 6)
+    u = n.orthogonal().normalized()
+    for k in range(3):
+        d = u.copy()
+        d.rotate(mathutils.Quaternion(n, k * math.tau / 3))
+        rod(c + n * r * 0.17 + d * r * 0.85, tip, r * 0.014, r * 0.014, C["steel"], 4)
+    ball(r * 0.08, tip, C["neon"])
+
+
+def ax_antenna(C, x, y, z, h, w=0.2):
+    ax_lattice(C, x, y, z, w, h * 0.72, 0.016)
+    top = z + h * 0.72
+    rod((x, y, top), (x, y, z + h), 0.012, 0.006, C["dark"])
+    ball(0.028, (x, y, z + h), C["warm"])
+    for d in (-0.1, 0.1):
+        box((0.04, 0.04, 0.22), (x + d, y, top - 0.02), C["white"], 0.008)
+        rod((x, y, top - 0.02), (x + d, y, top - 0.02), 0.008, 0.008, C["steel"], 4)
+
+
+def ax_house(C, x, y, z, w, d, h, m="wall", windows_=0, door=False):
+    """Módulo do centro de pesquisa, com borda de telhado, janelas e porta na frente."""
+    block((w, d, h), (x, y, z + h / 2), C[m], inset=0.04)
+    box((w * 1.04, d * 1.04, 0.07), (x, y, z + h), C["steel"], 0.02)
+    for sx in (-1, 1):
+        box((0.07, 0.07, h), (x + sx * w / 2, y - d / 2, z + h / 2), C["trim"], 0.015)
+    for i in range(windows_):
+        zz = z + h * (0.72 - i * 0.32)
+        box((w * 0.7, 0.02, 0.09), (x, y - d / 2 - 0.012, zz), C["pane"], 0.004)
+        box((w * 0.66, 0.02, 0.04), (x, y - d / 2 - 0.018, zz), C["neon"], 0.003)
+    if door:
+        box((0.26, 0.03, 0.34), (x, y - d / 2 - 0.012, z + 0.17), C["trim"], 0.015)
+        box((0.18, 0.02, 0.28), (x, y - d / 2 - 0.03, z + 0.15), C["dark"], 0.008)
+        box((0.24, 0.02, 0.025), (x, y - d / 2 - 0.035, z + 0.36), C["neon"], 0.003)
+
+
+def ax_research(M, C, level):
+    side = (1.6, 2.1, 2.4, 2.65)[level - 1]
+    plate_base(C, side)
+    if level == 1:
+        ax_house(C, 0, 0, 0.2, 1.0, 0.92, 0.74, "body", door=True)
+        for sx in (-1, 1):
+            box((0.05, 0.03, 0.14), (sx * 0.4, -0.49, 0.42), C["neon"], 0.004)
+        box((0.6, 0.02, 0.05), (0, -0.48, 0.84), C["neon"], 0.004)
+        box((0.09, 0.03, 0.14), (-0.26, -0.48, 0.5), C["green"], 0.008)
+        box((0.11, 0.03, 0.12), (0.27, -0.48, 0.52), C["cyan"], 0.008)
+        box((0.48, 0.48, 0.1), (0, 0.02, 1.02), C["trim"], 0.04, top=0.82)
+        ax_dish(C, 0, 0.02, 1.06, 0.46)
+        rod((0.36, 0.3, 0.96), (0.36, 0.3, 1.4), 0.012, 0.008, C["dark"])
+        ball(0.028, (0.36, 0.3, 1.4), C["light"])
+    elif level == 2:
+        ax_house(C, -0.38, 0.2, 0.2, 0.92, 0.86, 0.7, door=True)
+        ax_dish(C, -0.5, 0.2, 0.96, 0.42)
+        ax_antenna(C, -0.1, 0.45, 0.94, 1.0, 0.16)
+        cyl(0.44, 0.44, 0.48, (0.56, -0.12, 0.44), C["wall"], 28)
+        ring(0.45, 0.03, (0.56, -0.12, 0.69), C["steel"])
+        ball(0.4, (0.56, -0.12, 0.69), C["orb"], scale=(1, 1, 0.82))
+        for i in range(3):
+            ring(0.405, 0.009, (0.56, -0.12, 0.69), C["hot"], (math.pi / 2, 0, i * math.pi / 3 + 0.3))
+        box((0.2, 0.03, 0.3), (0.56, -0.57, 0.37), C["trim"], 0.012)
+        ax_house(C, -0.08, -0.62, 0.2, 0.5, 0.4, 0.36)
+        cyl(0.05, 0.19, 0.14, (-0.08, -0.62, 0.66), C["cyan"], 4, 0.004, (0, 0, math.pi / 4))
+    elif level == 3:
+        ax_house(C, -0.45, 0.32, 0.2, 1.05, 0.95, 0.82, door=True)
+        ax_dish(C, -0.68, 0.22, 1.08, 0.5)
+        ax_antenna(C, -0.1, 0.55, 1.06, 1.65, 0.24)
+        x, y = 0.62, -0.18
+        cyl(0.5, 0.5, 0.82, (x, y, 0.61), C["wall"], 32)
+        for z in (0.34, 0.98):
+            ring(0.51, 0.03, (x, y, z), C["steel"])
+        ball(0.48, (x, y, 1.02), C["white"], scale=(1, 1, 0.92))
+        for dx in (-0.13, 0.13):
+            ring(0.482, 0.028, (x + dx * 0.1, y, 1.02), C["trim"], (math.pi / 2, 0, math.pi / 2 + dx * 2.4))
+        rod((x, y - 0.3, 1.25), (x + 0.02, y - 0.62, 1.42), 0.11, 0.1, C["dark"], 16)
+        ball(0.075, (x + 0.02, y - 0.62, 1.42), C["lens"])
+        box((0.22, 0.03, 0.36), (x, y - 0.5, 0.4), C["trim"], 0.012)
+        ax_house(C, -0.2, -0.66, 0.2, 0.62, 0.48, 0.42, windows_=1)
+        cyl(0.2, 0.13, 0.12, (-0.2, -0.66, 0.68), C["neon"], 4, 0.02, (0, 0, math.pi / 4))
+    else:
+        ax_house(C, 0.0, 0.3, 0.2, 1.9, 1.2, 0.5, "body")
+        cyl(0.66, 0.56, 0.34, (0, 0.3, 0.9), C["body"], 8, 0.03, (0, 0, math.pi / 8))
+        ax_ring(C, 1.12, 0.62, 0.055, 0.0, 0.3, 8)
+        ax_geo(C, (0, 0.3, 1.55), 0.66)
+        for i in range(3):
+            ring(0.68, 0.028, (0, 0.3, 1.55), C["body"], (math.pi / 2, 0, i * math.pi / 3 + 0.25))
+        cyl(0.14, 0.14, 0.07, (0, 0.3, 2.22), C["neon"], 16)
+        ax_house(C, -0.86, -0.56, 0.2, 0.62, 0.6, 0.72, windows_=2)
+        ax_dish(C, -0.95, 0.5, 0.74, 0.4)
+        for dx in (-0.14, 0.14):
+            ax_dish(C, -0.86 + dx, -0.56, 0.95, 0.14)
+        ax_house(C, 0.0, -0.78, 0.2, 0.62, 0.5, 0.56, door=True)
+        for dx in (-0.14, 0.14):
+            box((0.2, 0.2, 0.05), (dx, -0.78, 0.8), C["dark"], 0.01)
+        ax_house(C, 0.84, -0.5, 0.2, 0.7, 0.72, 0.56, windows_=2)
+        ax_antenna(C, 0.95, 0.42, 0.72, 2.3, 0.3)
+        ball(0.2, (0.84, -0.5, 0.82), C["orb"], scale=(1, 1, 0.8))
+        ring(0.2, 0.012, (0.84, -0.5, 0.82), C["hot"])
+        stripes(C, 0, -side / 2 - 0.006, 0.1, 0.5, 0.13)
+
+
+@ax_thin
+def ax_recycle(C, y, z, r):
+    """Três setas em triângulo, numa face voltada para -Y."""
+    for k in range(3):
+        a = k * math.tau / 3
+        c, s = math.cos(a), math.sin(a)
+        pt = lambda u, v: ((u * c - v * s) * r, y, z + (u * s + v * c) * r)
+        quad([pt(-0.62, -0.62), pt(0.18, -0.62), pt(0.18, -0.34), pt(-0.46, -0.34)], C["neon"])
+        quad([pt(0.18, -0.86), pt(0.64, -0.48), pt(0.18, -0.1)], C["neon"])
+
+
+def ax_converter(M, C, level):
+    side = (1.6, 1.85, 2.1, 2.4)[level - 1]
+    plate_base(C, side)
+    if level == 1:
+        w = 0.98
+        block((w, w, 0.82), (0, 0, 0.61), C["body"], inset=0.06)
+        box((w * 0.98, w * 0.98, 0.1), (0, 0, 1.06), C["trim"], 0.04, top=0.9)
+        cyl(0.3, 0.3, 0.18, (0, 0, 1.2), C["neon"], 24, 0.004)
+        cyl(0.36, 0.34, 0.2, (0, 0, 1.39), C["body"], 24, 0.04)
+        box((0.64, 0.03, 0.6), (0, -w / 2 - 0.012, 0.6), C["dark"], 0.02)
+        ax_recycle(C, -w / 2 - 0.035, 0.6, 0.29)
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                box((0.14, 0.14, 0.86), (sx * w / 2, sy * w / 2, 0.63), C["steel"], 0.035)
+            box((0.03, 0.05, 0.14), (sx * (w / 2 + 0.075), -w / 2, 0.75), C["warm"], 0.004)
+        box((0.03, 0.2, 0.3), (w / 2 + 0.012, 0, 0.55), C["steel"], 0.01)
+        box((0.02, 0.08, 0.1), (w / 2 + 0.03, 0, 0.6), C["neon"], 0.004)
+        hose(C, [(-0.68, -0.3, 0.22), (-0.68, -0.3, 0.55), (-0.5, -0.3, 0.6)], 0.045)
+    elif level in (2, 3):
+        w, h = (1.0, 1.05) if level == 2 else (1.08, 1.08)
+        block((w * 0.86, w * 0.86, h), (0, 0, 0.2 + h / 2), C["body"], inset=0.05)
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                x, y = sx * w * 0.44, sy * w * 0.44
+                box((0.24, 0.24, h * 0.82), (x, y, 0.2 + h * 0.41), C["steel"], 0.06)
+                box((0.3, 0.3, 0.22), (x, y, 0.2 + h * 0.89), C["body"], 0.07, top=0.7)
+                box((0.07, 0.02, h * 0.55), (x, y - 0.125, 0.2 + h * 0.43), C["neon"], 0.004)
+        front = -w * 0.43 - 0.012
+        top = 0.2 + h
+        box((w * 0.5, 0.03, 0.46), (0, front, 0.2 + h * 0.55), C["dark"], 0.02)
+        ax_recycle(C, front - 0.025, 0.2 + h * 0.55, 0.2 if level == 2 else 0.25)
+        louver(C, 0, front - 0.02, 0.36, 0.34, 0.2)
+        rg, hg = (0.36, 0.42) if level == 2 else (0.34, 0.72)
+        cyl(rg * 1.2, rg * 1.1, 0.14, (0, 0, top + 0.07), C["body"], 24, 0.02)
+        cyl(rg * 0.86, rg * 0.86, hg, (0, 0, top + 0.14 + hg / 2), C["orb"], 24, 0.004)
+        cyl(rg * 0.3, rg * 0.3, hg * 0.8, (0, -rg * 0.62, top + 0.14 + hg / 2), C["hot"], 12, 0.004)
+        for a, q in around(4 if level == 2 else 8, rg * 0.94, top + 0.14 + hg / 2, math.pi / 4):
+            box((0.07, 0.09, hg), q, C["steel"], 0.015, (0, 0, a))
+        cap = top + 0.14 + hg
+        cyl(rg * 1.14, rg * 1.14, 0.12, (0, 0, cap + 0.06), C["body"], 24, 0.02)
+        ring(rg * 1.15, 0.014, (0, 0, cap + 0.06), C["neon"])
+        cyl(rg * 0.95, rg * 0.66, 0.14, (0, 0, cap + 0.19), C["trim"], 24, 0.02)
+        ring(rg * 0.42, 0.03, (0, 0, cap + 0.27), C["steel"])
+        cyl(rg * 0.4, rg * 0.4, 0.02, (0, 0, cap + 0.265), C["neon"], 20, 0.002)
+        if level == 3:
+            for x, y in ((0.82, -0.2), (-0.82, 0.25)):
+                cyl(0.13, 0.13, 0.4, (x, y, 0.72), C["orb"], 16, 0.004)
+                for z in (0.5, 0.95):
+                    cyl(0.15, 0.15, 0.08, (x, y, z), C["steel"], 16)
+                hose(C, [(x, y, 0.98), (x, y, top + 0.3), (x * 0.45, y * 0.45, top + 0.36)], 0.06, "ochre")
+                pipe([(x, y, 0.98), (x, y, top + 0.3), (x * 0.45, y * 0.45, top + 0.36)], 0.068, C["neon"])
+                hose(C, [(x, y, 0.5), (x * 0.95, y * 0.95, 0.24), (x * 0.6, y * 0.6, 0.26)], 0.05, "light")
+    else:
+        w = 1.14
+        cyl(0.82, 0.76, 0.72, (0, 0, 0.56), C["body"], 8, 0.04, (0, 0, math.pi / 8))
+        cyl(0.86, 0.86, 0.14, (0, 0, 0.99), C["steel"], 8, 0.02, (0, 0, math.pi / 8))
+        ring(0.8, 0.022, (0, 0, 1.09), C["neon"])
+        cyl(0.72, 0.6, 0.3, (0, 0, 1.2), C["body"], 24, 0.03)
+        for a, q in around(14, 0.69, 1.19):
+            box((0.09, 0.1, 0.32), q, C["steel"], 0.02, (0, 0, a))
+        box((0.7, 0.16, 0.62), (0, -0.77, 0.54), C["trim"], 0.04)
+        box((0.54, 0.03, 0.5), (0, -0.855, 0.52), C["dark"], 0.012)
+        ax_recycle(C, -0.88, 0.52, 0.27)
+        box((0.66, 0.02, 0.04), (0, -0.855, 0.83), C["neon"], 0.004)
+        for sx in (-1, 1):
+            box((0.07, 0.03, 0.46), (sx * 0.45, -0.77, 0.52), C["neon"], 0.004)
+        ax_geo(C, (0, 0, 1.92), 0.55)
+        ax_ring(C, 1.88, 0.62, 0.05, clamps=4)
+        for a, q in around(4, 0.62, 1.88, 0.35):
+            rod((math.cos(a) * 0.42, math.sin(a) * 0.42, 1.34), (q[0], q[1], 1.88), 0.04, 0.035, C["body"], 6)
+        for x, y in ((0.92, -0.38), (-0.92, 0.38)):
+            cyl(0.14, 0.14, 0.36, (x, y, 0.6), C["orb"], 16, 0.004)
+            for z in (0.4, 0.82):
+                cyl(0.17, 0.17, 0.09, (x, y, z), C["trim"], 16)
+            hose(C, [(x, y, 0.86), (x, y, 1.12), (x * 0.66, y * 0.66, 1.2)], 0.06, "light")
+            hose(C, [(x, y, 0.4), (x, y, 0.24), (x * 0.7, y * 0.7, 0.26)], 0.04, "ochre")
+        for x in (-0.72, 0.72):
+            ax_box(C, x, -0.84, 0.2, 0.3, 0.24, 0.24)
+
+
+AUX = {"matter_converter": ax_converter, "research_center": ax_research, "recovery_station": ax_collector, "space_elevator": ax_elevator}
+
+
+def ax_build(kind, level):
+    M, C = ax_materials()
+    AUX[kind](M, C, level)
+    outlines(1.5)
+    thin = bpy.data.collections.get("fino")
+    if thin:
+        lineset = bpy.context.view_layer.freestyle_settings.linesets[0]
+        lineset.select_by_collection = True
+        lineset.collection = thin
+        lineset.collection_negation = "EXCLUSIVE"
+
+
 # --- Fontes de orbes -------------------------------------------------------------
 def rock(loc, size, m, seed):
     bm = bmesh.new()
@@ -2527,6 +3038,12 @@ def run(args):
                 name = "building_%s_n%d" % (kind, level)
                 if wanted(name):
                     sprite(name, lambda M: ex_build(kind, level), shadow=0)
+    if "auxiliaries" in args:
+        for kind in AUX:
+            for level in (1, 2, 3, 4):
+                name = "building_%s_n%d" % (kind, level)
+                if wanted(name):
+                    sprite(name, lambda M: ax_build(kind, level), shadow=0)
     if "mg" in args:
         for level in (1, 2, 3, 4):
             for view in ("game", "side"):
