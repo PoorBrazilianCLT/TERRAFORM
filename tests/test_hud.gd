@@ -140,8 +140,12 @@ func _test_hud_scene() -> void:
 	hud.refresh(manager, 1000)
 	_check(hud._ship_values["energy"].text == "10", "nave deve mostrar a energia enviada (recebido '%s')" % hud._ship_values["energy"].text)
 	_check(hud._ship_values["biomass"].text == "0", "nave sem envio de biomassa deve mostrar 0")
-	_check(OrbBar.fills(150, PackedInt32Array([100, 200, 300])) == PackedFloat32Array([1.0, 0.5, 0.0]), "barra enche um bloco de cada vez")
-	_check(OrbBar.fills(450, PackedInt32Array([100, 200, 300])) == PackedFloat32Array([1.0, 1.0, 1.0]), "barra cheia acima da maior meta")
+	var orb_bar := OrbBar.new()
+	orb_bar.sent = 150
+	_check(is_equal_approx(orb_bar.progress, 0.5), "barra vai até a meta Ouro")
+	orb_bar.sent = 450
+	_check(orb_bar.progress == 1.0, "barra cheia acima da maior meta")
+	orb_bar.free()
 
 	# 3) Painel superior direito: estoque local com os números do gerenciador.
 	hud.refresh(manager, 1000)

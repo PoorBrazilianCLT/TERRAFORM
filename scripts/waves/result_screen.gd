@@ -21,7 +21,7 @@ var _bars: Array[Dictionary] = []
 
 func show_result(medal: int, sent: Dictionary, balance: Dictionary, goals: PackedInt32Array, reason := "") -> void:
 	_medal = medal
-	color = Color(0.0, 0.02, 0.04, 0.82)
+	color = Color(0, 0, 0, 0.65)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	position = Vector2.ZERO
 	size = get_viewport_rect().size
@@ -31,13 +31,18 @@ func show_result(medal: int, sent: Dictionary, balance: Dictionary, goals: Packe
 	add_child(center)
 	var panel := PanelContainer.new()
 	var frame := PanelBox.new()
-	frame.edge = MEDAL_COLORS[medal - 1] if medal > 0 else Color(0.85, 0.30, 0.28)
-	frame.set_content_margin_all(22.0)
+	frame.edge = MEDAL_COLORS[medal - 1] if medal > 0 else UiStyle.ALERT
+	frame.bg.a = 0.86
+	frame.set_content_margin_all(0.0)
 	panel.add_theme_stylebox_override("panel", frame)
 	center.add_child(panel)
+	var margins := MarginContainer.new()
+	for side in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
+		margins.add_theme_constant_override(side, 24)
+	panel.add_child(margins)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
-	panel.add_child(box)
+	margins.add_child(box)
 	var brand := _label("Terraform", 18)
 	UiStyle.tab_title(brand)
 	brand.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -60,41 +65,47 @@ func show_result(medal: int, sent: Dictionary, balance: Dictionary, goals: Packe
 	var top := goals[goals.size() - 1] * 2
 	for resource: String in ConstructionManager.RESOURCES:
 		top = maxi(top, sent[resource])
+	# Três colunas fixas: nome, barra e número.
+	var table := GridContainer.new()
+	table.columns = 3
+	table.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	table.add_theme_constant_override("h_separation", 14)
+	table.add_theme_constant_override("v_separation", 10)
+	box.add_child(table)
 	for resource: String in ConstructionManager.RESOURCES:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		var name_label := _label(ConstructionConfig.RESOURCE_LABELS[resource].capitalize(), 17)
-		name_label.custom_minimum_size = Vector2(90, 0)
-		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var bar := ProgressBar.new()
-		bar.custom_minimum_size = Vector2(340, 18)
-		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		bar.max_value = top
-		bar.draw.connect(func():
-			for goal in goals:
-				var x: float = bar.size.x * goal / top
-				bar.draw_line(Vector2(x, 2), Vector2(x, bar.size.y - 2), Color(1, 1, 1, 0.6), 2.0))
-		bar.show_percentage = false
-		var fill := StyleBoxFlat.new()
-		fill.bg_color = {"biomass": ConstructionArt.COLOR_BIOMASS, "energy": ConstructionArt.COLOR_ENERGY, "ore": ConstructionArt.COLOR_ORE}[resource]
-		fill.set_corner_radius_all(4)
-		bar.add_theme_stylebox_override("fill", fill)
-		var value := _label("0", 17)
-		value.custom_minimum_size = Vector2(60, 0)
+		var tint := UiStyle.resource_color(resource)
+		var name_cell := HBoxContainer.new()
+		name_cell.custom_minimum_size = Vector2(120, 0)
 		var icon := TextureRect.new()
 		icon.texture = UiStyle.icon(resource)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.custom_minimum_size = Vector2(20, 20)
+		name_cell.add_child(icon)
+		name_cell.add_child(_label(ConstructionConfig.RESOURCE_LABELS[resource].capitalize(), 17))
+		var bar := SciFiProgressBar.new()
+		bar.custom_minimum_size = Vector2(360, 18)
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		bar.fill_color = tint
+		var marks: Array[float] = []
+		for goal in goals:
+			marks.append(float(goal) / top)
+		bar.milestones = marks
+		var value_cell := HBoxContainer.new()
+		value_cell.custom_minimum_size = Vector2(92, 0)
+		var value := _label("0", 17)
+		value.custom_minimum_size = Vector2(60, 0)
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		value.add_theme_font_override("font", UiStyle.bold())
-		value.add_theme_color_override("font_color", fill.bg_color.lightened(0.3))
+		value.add_theme_color_override("font_color", tint.lightened(0.3))
 		var check := _label("✔" if sent[resource] >= goals[goals.size() - 1] else "", 17)
 		check.custom_minimum_size = Vector2(22, 0)
 		check.add_theme_color_override("font_color", MEDAL_COLORS[2])
-		for node in [icon, name_label, bar, value, check]:
-			row.add_child(node)
-		box.add_child(row)
-		_bars.append({"bar": bar, "value": value, "sent": sent[resource]})
+		value_cell.add_child(value)
+		value_cell.add_child(check)
+		for node in [name_cell, bar, value_cell]:
+			table.add_child(node)
+		_bars.append({"bar": bar, "value": value, "sent": sent[resource], "top": top})
 	var lines := PackedStringArray()
 	if reason != "":
 		lines.append(reason)
@@ -114,7 +125,7 @@ func show_result(medal: int, sent: Dictionary, balance: Dictionary, goals: Packe
 	chips.add_theme_constant_override("separation", 8)
 	chips.add_child(_label("SALDO DA NAVE-MÃE", 15))
 	for resource: String in ConstructionManager.RESOURCES:
-		var tint: Color = {"biomass": ConstructionArt.COLOR_BIOMASS, "energy": ConstructionArt.COLOR_ENERGY, "ore": ConstructionArt.COLOR_ORE}[resource]
+		var tint := UiStyle.resource_color(resource)
 		var chip := PanelContainer.new()
 		chip.add_theme_stylebox_override("panel", UiStyle.frame(Color(tint.darkened(0.75), 0.95), Color(tint.darkened(0.85), 0.95), tint.darkened(0.2), 4.0))
 		chip.add_child(_label("%s: %d" % [ConstructionConfig.RESOURCE_LABELS[resource].capitalize(), balance[resource]], 15))
@@ -149,7 +160,7 @@ func _process(delta: float) -> void:
 	var t := clampf((_time - 0.3) / 1.6, 0.0, 1.0)
 	for entry in _bars:
 		var shown := roundi(entry.sent * t)
-		entry.bar.value = shown
+		entry.bar.progress = float(shown) / entry.top
 		entry.value.text = str(shown)
 	_art.queue_redraw()
 

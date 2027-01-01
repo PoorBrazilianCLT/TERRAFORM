@@ -270,7 +270,10 @@ func _ensure_ui() -> void:
 	if _title != null:
 		return
 	theme = UiStyle.theme()
-	add_theme_stylebox_override("panel", UiStyle.panel())
+	# Modal: fundo um pouco mais fechado que o do HUD.
+	var modal := PanelBox.new()
+	modal.bg.a = 0.86
+	add_theme_stylebox_override("panel", modal)
 	var margin := MarginContainer.new()
 	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
 		margin.add_theme_constant_override(side, PADDING)

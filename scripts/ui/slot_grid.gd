@@ -24,5 +24,4 @@ func show_queue(items: Array, slots: int) -> void:
 	for i in get_child_count():
 		var cell := get_child(i) as ColorRect
 		cell.visible = i < slots
-		cell.color = EMPTY if i >= items.size() else {"biomass": ConstructionArt.COLOR_BIOMASS,
-			"energy": ConstructionArt.COLOR_ENERGY, "ore": ConstructionArt.COLOR_ORE}[items[i]]
+		cell.color = EMPTY if i >= items.size() else UiStyle.resource_color(items[i])

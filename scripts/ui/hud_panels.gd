@@ -17,7 +17,7 @@ const MARGIN := 10.0
 const PANEL_BG := Color(0.04, 0.07, 0.10, 0.82)
 const PANEL_EDGE := Color(0.20, 0.85, 0.95, 0.75)
 
-const COLOR_WARNING := Color(1.00, 0.35, 0.30)
+const COLOR_WARNING := UiStyle.ALERT
 
 @export var feedback_path: NodePath = ^"Feedback"
 
@@ -216,7 +216,7 @@ func _build_ship_panel() -> void:
 		value.add_theme_font_size_override("font_size", 24)
 		_ship_values[resource] = value
 		var bar := OrbBar.new()
-		bar.color = _resource_color(resource)
+		bar.fill_color = _resource_color(resource)
 		var column := VBoxContainer.new()
 		column.add_theme_constant_override("separation", 0)
 		var caption := _info(ConstructionConfig.RESOURCE_LABELS[resource].capitalize())
@@ -430,6 +430,11 @@ func _build_wave_panel() -> void:
 		button.add_theme_font_size_override("font_size", 13)
 		button.icon = UiStyle.icon("music" if button == _music_button else "sound")
 		button.add_theme_constant_override("icon_max_width", 15)
+		# Ligado = borda verde-ciano; mudo = cinza escuro.
+		var on := UiStyle.frame(Color(0.06, 0.28, 0.28), Color(0.04, 0.20, 0.22), Color(0.18, 0.90, 0.78))
+		button.add_theme_stylebox_override("normal", UiStyle.frame(Color(0.10, 0.12, 0.15), Color(0.07, 0.09, 0.12), Color(0.30, 0.34, 0.38)))
+		button.add_theme_stylebox_override("pressed", on)
+		button.add_theme_stylebox_override("hover_pressed", on)
 		audio_row.add_child(button)
 	_planets_button = _command_button("Planetas", planets_pressed)
 	_planets_button.visible = false
@@ -522,9 +527,9 @@ func _icon_row(name: String, label: Label) -> HBoxContainer:
 ## Linha dentro de uma moldura fina.
 func _boxed(row: Control, edge: Color) -> PanelContainer:
 	var holder := PanelContainer.new()
-	var style := UiStyle.frame(Color(0.05, 0.13, 0.20), Color(0.03, 0.08, 0.14), edge.darkened(0.45)).duplicate() as StyleBoxFlat
-	style.set_content_margin_all(2)
-	style.shadow_size = 0
+	var style := UiStyle.make_box(Color(0.04, 0.10, 0.17, 0.90), edge.darkened(0.35))
+	style.set_content_margin_all(3)
+	style.glow = 0.0
 	holder.add_theme_stylebox_override("panel", style)
 	holder.add_child(row)
 	return holder
@@ -543,12 +548,7 @@ func _resource_row(resource: String, with_caption := true) -> HBoxContainer:
 
 
 func _resource_color(resource: String) -> Color:
-	match resource:
-		"biomass":
-			return ConstructionArt.COLOR_BIOMASS
-		"energy":
-			return ConstructionArt.COLOR_ENERGY
-	return ConstructionArt.COLOR_ORE
+	return UiStyle.resource_color(resource)
 
 
 func _title(text: String) -> Label:

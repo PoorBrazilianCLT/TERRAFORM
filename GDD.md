@@ -219,13 +219,13 @@ Mísseis: um alvo por disparo, teleguiados, lançamento a cada 1,5s em todos os 
 Alcance medido em blocos, a partir do centro da torre. Base no N1 (aprovada em 23/12/2026, a balancear): lança-chamas 5; laser 5; metralhadora 6; mísseis 8. Progressão sobre a base, igual para todas: N2 +10%; N3 +20%; N4 +30%. Mostrar círculo de alcance quando selecionada/posicionada. Dano contínuo independente de FPS. Criaturas têm barra de vida; ao chegar a zero, caem/desaparecem e os orbes retornam.
 
 ## 9-A. Interface
-- **Envio de orbes (alto, à esquerda):** uma linha por recurso, com botão de envio, barra em três blocos (as metas 100/200/300) do tom mais claro ao mais escuro, e o total enviado.
+- **Envio de orbes (alto, à esquerda):** uma linha por recurso, com botão de envio, barra na cor do recurso, com riscos nas metas 100/200/300, e o total enviado.
 - **Conversor (abaixo do envio, só com conversor construído):** botões biomassa → energia e minério → energia; fila em quadrados, em duas fileiras.
 - **Elevador:** fila em quadrados, em duas fileiras.
 - **Estoque (alto, à direita):** só ícone e quantidade; o aviso de energia baixa continua.
 - **Elevador (base, à esquerda)** e **ondas (base, à direita).** As abas Instalações/Conversões foram removidas.
 - **Obras e avisos:** abaixo do estoque, só aparecem quando há conteúdo.
-- **Molduras:** azul-escuro, filete ciano, cantoneiras douradas e título em aba.
+- **Molduras (revisadas em 31/12/2026):** painéis e botões chanfrados em 45°, fundo azul-ardósia translúcido, borda com brilho em camadas e filete interno; título em aba. Cores: ciano (geral), dourado (conquistas/energia), verde (biomassa), azul (minério), coral (alerta).
 - **Insígnias:** hexágono na cor da categoria, com um símbolo próprio por construção: amarelo/dourado para as que coletam recursos (minério: picareta; biomassa: planta; energia: raio), vermelho para as de ataque e roxo para as de auxílio.
 - **Construção sem confirmação:** escolher o tipo no menu já constrói e debita; o custo aparece no título do menu.
 

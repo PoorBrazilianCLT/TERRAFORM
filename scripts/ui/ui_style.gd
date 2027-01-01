@@ -2,8 +2,11 @@
 class_name UiStyle
 extends RefCounted
 
-const EDGE := Color(0.20, 0.80, 0.98)
-const GOLD := Color(1.00, 0.76, 0.20)
+const EDGE := Color("38bdf8")
+const GOLD := Color("facc15")
+const BIOMASS := Color("22c55e")
+const ORE := Color("3b82f6")
+const ALERT := Color("f87171")
 const TEXT := Color(0.90, 0.97, 1.0)
 
 static var _theme: Theme
@@ -12,24 +15,41 @@ static var _boxes := {}
 static var _icons := {}
 
 
-## Moldura no estilo da referência: fundo azul-escuro, filete neon com brilho e cantos chanfrados.
-static func frame(top: Color, bottom: Color, edge: Color, margin := 10.0) -> StyleBoxFlat:
+## Moldura chanfrada (PanelBox) nas cores pedidas; usada em botões e caixas pequenas.
+static func frame(top: Color, bottom: Color, edge: Color, margin := 10.0) -> PanelBox:
 	var key := "%s%s%s%s" % [top, bottom, edge, margin]
 	if not _boxes.has(key):
-		var box := StyleBoxFlat.new()
-		box.bg_color = top.lerp(bottom, 0.5)
-		box.border_color = edge
-		box.set_border_width_all(2)
-		box.set_corner_radius_all(9)
-		box.corner_detail = 1
-		box.shadow_color = Color(edge, 0.28)
-		box.shadow_size = 5
-		box.set_content_margin_all(maxf(margin, 8.0))
-		if margin < 12.0:
-			box.content_margin_left = 14.0
-			box.content_margin_right = 14.0
-		_boxes[key] = box
+		_boxes[key] = make_box(top.lerp(bottom, 0.5), edge, margin)
 	return _boxes[key]
+
+
+static func make_box(bg: Color, edge: Color, margin := 10.0) -> PanelBox:
+	var box := PanelBox.new()
+	box.bg = bg
+	box.edge = edge
+	box.chamfer = 8.0
+	box.glow = 0.6
+	box.inner = false
+	box.set_content_margin_all(maxf(margin, 8.0))
+	if margin < 12.0:
+		box.content_margin_left = 14.0
+		box.content_margin_right = 14.0
+	return box
+
+
+static func resource_color(resource: String) -> Color:
+	return {"biomass": BIOMASS, "energy": GOLD, "ore": ORE}[resource]
+
+
+## Botão pressionado: o mesmo visual, 1 px abaixo.
+static func sunk(box: PanelBox) -> PanelBox:
+	var down := box.duplicate() as PanelBox
+	for property in ["chamfer", "bg", "edge", "glow", "inner"]:
+		down.set(property, box.get(property))
+	down.press = 1.0
+	down.content_margin_top += 1.0
+	down.content_margin_bottom -= 1.0
+	return down
 
 
 ## Ícone de art/ui/icons.
@@ -80,7 +100,8 @@ static func tab_title(label: Label, color := Color(0.85, 0.97, 1.0)) -> void:
 static func paint_button(button: Button, color: Color) -> void:
 	for state in ["normal", "hover", "pressed", "hover_pressed"]:
 		var lit := 0.0 if state == "normal" else 0.15
-		button.add_theme_stylebox_override(state, frame(color.darkened(0.68 - lit), color.darkened(0.8 - lit), color.lightened(lit)))
+		var box := frame(color.darkened(0.68 - lit), color.darkened(0.8 - lit), color.lightened(lit * 2.0))
+		button.add_theme_stylebox_override(state, sunk(box) if state.ends_with("pressed") else box)
 	button.add_theme_font_override("font", bold())
 
 
@@ -90,8 +111,8 @@ static func theme() -> Theme:
 	_theme = Theme.new()
 	_theme.set_stylebox("normal", "Button", frame(Color(0.18, 0.34, 0.43), Color(0.07, 0.15, 0.22), EDGE.darkened(0.35)))
 	_theme.set_stylebox("hover", "Button", frame(Color(0.24, 0.45, 0.55), Color(0.09, 0.20, 0.29), EDGE))
-	_theme.set_stylebox("pressed", "Button", frame(Color(0.08, 0.30, 0.36), Color(0.14, 0.55, 0.60), Color(0.75, 1.0, 1.0)))
-	_theme.set_stylebox("hover_pressed", "Button", frame(Color(0.08, 0.30, 0.36), Color(0.14, 0.55, 0.60), Color(0.75, 1.0, 1.0)))
+	_theme.set_stylebox("pressed", "Button", sunk(frame(Color(0.08, 0.30, 0.36), Color(0.14, 0.55, 0.60), Color(0.75, 1.0, 1.0))))
+	_theme.set_stylebox("hover_pressed", "Button", sunk(frame(Color(0.08, 0.30, 0.36), Color(0.14, 0.55, 0.60), Color(0.75, 1.0, 1.0))))
 	_theme.set_stylebox("disabled", "Button", frame(Color(0.12, 0.14, 0.17, 0.92), Color(0.06, 0.07, 0.09, 0.92), Color(0.30, 0.34, 0.38)))
 	_theme.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	_theme.set_color("font_color", "Button", TEXT)
