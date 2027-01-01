@@ -2,15 +2,15 @@
 class_name SciFiProgressBar
 extends Control
 
-var progress := 0.0:
+@export var progress := 0.0:
 	set(value):
 		progress = clampf(value, 0.0, 1.0)
 		queue_redraw()
-var fill_color := Color.WHITE:
+@export var fill_color := Color.WHITE:
 	set(value):
 		fill_color = value
 		queue_redraw()
-var milestones: Array[float] = [0.33, 0.66, 1.0]:
+@export var milestones: Array[float] = [0.33, 0.66, 1.0]:
 	set(value):
 		milestones = value
 		queue_redraw()

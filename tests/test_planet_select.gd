@@ -20,6 +20,16 @@ func _run() -> void:
 	_check(not screen.buttons[0].disabled, "Veridia disponível")
 	_check(screen.buttons.slice(1).all(func(b: Button) -> bool: return b.disabled), "demais planetas desabilitados")
 	_check(screen.audio.music.stream != null and screen.audio.music_on, "música ambiente carregada")
+	var card: SciFiPanel = screen.cards[1]
+	card.mouse_entered.emit()
+	await create_timer(0.3).timeout
+	_check(card.scale.is_equal_approx(Vector2.ONE * 1.025) and is_equal_approx(card.glow_strength, 1.2), "card cresce e acende com o mouse")
+	card.mouse_exited.emit()
+	await create_timer(0.3).timeout
+	_check(card.scale.is_equal_approx(Vector2.ONE) and is_equal_approx(card.glow_strength, 0.4), "card volta ao normal")
+	var glow: float = screen.cards[0].glow_strength
+	await create_timer(0.3).timeout
+	_check(not is_equal_approx(glow, screen.cards[0].glow_strength), "card escolhido pulsa")
 	screen.select(3)
 	_check(screen.audio.last_played == "locked" and not screen._leaving, "planeta bloqueado só toca a recusa")
 	screen.select(0)

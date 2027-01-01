@@ -237,13 +237,12 @@ func _make_row_button(row: HBoxContainer, resource: String, clicked: Signal, hin
 	button.custom_minimum_size = Vector2(46, 34)
 	button.tooltip_text = hint
 	button.disabled = true
-	for state in ["normal", "hover", "pressed", "disabled"]:
-		var style := StyleBoxFlat.new()
-		style.set_corner_radius_all(8)
-		style.set_border_width_all(0 if state == "disabled" else 2)
-		style.border_color = _resource_color(resource)
-		style.bg_color = Color(_resource_color(resource), {"normal": 0.18, "hover": 0.30, "pressed": 0.55, "disabled": 0.0}[state])
-		button.add_theme_stylebox_override(state, style)
+	var tint := _resource_color(resource)
+	var normal := _slot_box(Color(tint, 0.18), tint)
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", _slot_box(Color(tint, 0.30), tint.lightened(0.4)))
+	button.add_theme_stylebox_override("pressed", UiStyle.sunk(_slot_box(Color(tint, 0.55), tint)))
+	button.add_theme_stylebox_override("disabled", _slot_box(Color(tint, 0.0), Color(tint, 0.25)))
 	button.pressed.connect(func(): clicked.emit(resource))
 	var icon := row.get_child(0) as Control
 	row.remove_child(icon)
@@ -294,12 +293,7 @@ func _build_convert_panel() -> void:
 		cell.add_child(arrow)
 		var result := PanelContainer.new()
 		result.custom_minimum_size = Vector2(46, 34)
-		var frame := StyleBoxFlat.new()
-		frame.set_corner_radius_all(8)
-		frame.set_border_width_all(2)
-		frame.border_color = _resource_color("energy")
-		frame.bg_color = Color(_resource_color("energy"), 0.18)
-		result.add_theme_stylebox_override("panel", frame)
+		result.add_theme_stylebox_override("panel", _slot_box(Color(_resource_color("energy"), 0.18), _resource_color("energy")))
 		result.add_child(_icon("energy", 24))
 		cell.add_child(result)
 		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -522,6 +516,14 @@ func _icon_row(name: String, label: Label) -> HBoxContainer:
 	row.add_child(_icon(name, 18))
 	row.add_child(label)
 	return row
+
+
+## Caixa pequena chanfrada, sem margem interna para não crescer.
+func _slot_box(bg: Color, edge: Color) -> PanelBox:
+	var box := UiStyle.make_box(bg, edge)
+	box.set_content_margin_all(0)
+	box.glow = 0.4
+	return box
 
 
 ## Linha dentro de uma moldura fina.
